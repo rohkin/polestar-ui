@@ -30,6 +30,8 @@ stub.tokenResult = 0
 -- Short of money: Buy held.
 stub.money = 100
 stub.fire("PLAYER_MONEY")
+-- Prices follow the money on the next frame.
+stub.advance(0)
 assert(not f.footerButtons.right[1]:IsEnabled(), "Buy with too little money")
 stub.money = 50000000
 stub.fire("PLAYER_MONEY")

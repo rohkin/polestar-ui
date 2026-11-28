@@ -62,13 +62,17 @@ assert(tostring(r[2].Cells[2].Money.psParts[2].text:GetText()) == "4", "the lowe
 assert(f.Subtitle:GetText() == "Auctioneer Beardo \194\183 2 results", "subtitle: " .. tostring(f.Subtitle:GetText()))
 assert(r[1].Line:GetText() == "" and select(3, r[1].Name:GetPoint(1)) == "RIGHT", "a one-line row not centred")
 
--- A category narrows by its item classes; All lifts it.
+-- A category click only picks it, as the stock list's (OnFilterClicked): no query until Enter or Search;
+-- then it narrows by its item classes; All lifts it.
 f.Search:SetText("")
 stub.RunScript(f.Search, "OnTextChanged", true)
 local weapons
 for _, b in ipairs(f.navButtons) do if b:IsShown() and tostring(b.Label:GetText()) == "Weapons" then weapons = b end end
+local sent = stub.browseQuery
 weapons:Click()
-assert(stub.browseQuery.itemClassFilters[1].classID == 2 and tostring(f.Title:GetText()) == "Weapons", "the category not searched")
+assert(stub.browseQuery == sent and tostring(f.Title:GetText()) == "Weapons" and #rows() == 2, "a category click searched, or not picked")
+f.psSearchGo:Click()
+assert(stub.browseQuery ~= sent and stub.browseQuery.itemClassFilters[1].classID == 2 and tostring(f.Title:GetText()) == "Weapons", "the category not searched")
 r = rows()
 assert(#r == 2 and tostring(r[2].Name:GetText()) == "Krol Blade" and tostring(r[2].Cells[1].Text:GetText()) == "40", "the weapons, their required level in the column")
 f.navButtons[1]:Click()
@@ -79,6 +83,7 @@ assert(tostring(axe.Name:GetText()) == "Whirlwind Axe (42)", "the level after th
 stub.money = 100
 stub.fire("PLAYER_MONEY")
 f.navButtons[1]:Click()
+f.psSearchGo:Click()
 assert(#stub.browseQuery.itemClassFilters == 0 and #rows() == 4, "All")
 
 -- Sortable headers: a click sorts by that column first and asks again; a second click turns it; kept for the account.

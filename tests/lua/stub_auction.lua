@@ -109,7 +109,10 @@ function AH.GetFilterGroups()
 	return { { category = 1, filters = { 2, 4 } }, { category = 2, filters = { 6, 7, 8, 9, 10, 11 } } }
 end
 function AH.GetAuctionItemSubClasses(c) return stub.ahSubclasses[c] or {} end
+-- An item in stub.ahPending has no info yet (the client asks for it and sends ITEM_KEY_ITEM_INFO_RECEIVED).
+stub.ahPending = {}
 function AH.GetItemKeyInfo(k)
+	if stub.ahPending[k.itemID] then return nil end
 	local it = stub.ahItems[k.itemID]
 	if it then return { itemID = k.itemID, battlePetSpeciesID = 0, itemName = it[1], iconFileID = it[2], quality = it[3], isCommodity = it[4], isPet = false, isEquipment = not it[4] } end
 end
@@ -345,12 +348,13 @@ function C_Item.GetItemInfo(id, ...)
 	if n then return itemInfoByLink(n) end
 	return itemInfoByLink(id, ...)
 end
--- Pages: stub.morePages more browse pages wait (RequestMoreBrowseResults adds a copy of the list).
-stub.morePages, stub.moreAsked = 0, 0
+-- Pages: stub.morePages more browse pages wait; RequestMoreBrowseResults adds stub.moreBrowse (browse entries) to the list.
+stub.morePages, stub.moreAsked, stub.moreBrowse = 0, 0, nil
 function AH.HasFullBrowseResults() return stub.morePages == 0 end
 function AH.RequestMoreBrowseResults()
 	stub.moreAsked = stub.moreAsked + 1
 	stub.morePages = stub.morePages - 1
+	for _, b in ipairs(stub.moreBrowse or {}) do stub.browse[#stub.browse + 1] = b end
 	stub.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 end
 function AH.HasFullItemSearchResults() return true end

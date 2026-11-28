@@ -141,8 +141,11 @@ local quote -- a commodity purchase waiting on its quote: { id, n, unit, total, 
 local sell = { n = 1, price = 0, bid = 0, buyoutOnly = true } -- loc, key, commodity, touched, multi
 local pendingPost, bidAmount
 local rows = {}
+-- The list shown: n results from `top` down, a pool of rows over the visible
+-- ones only (refilled on scroll); fill(row, i) writes result i into a row.
+local list = { n = 0, top = 0 }
 local M = { reloadOff = true } -- ns.Interaction: hiding the stock window ends the interaction
-local paint, moreResults
+local paint, paintPage, later, moreResults, sellState, paintSellForm, toTop
 
 local coins = ns.Coins
 
@@ -341,17 +344,19 @@ local browseFailed
 local function browse()
 	tab, view, searched, browseFailed = "buy", nil, true, nil
 	local c = picked()
-	paint()
 	local o = options()
+	toTop()
 	AH.SendBrowseQuery({ searchString = f.Search:GetText() or "", sorts = sorts(browseCtx()), itemClassFilters = c and c.filters or {},
 		filters = filterList(), minLevel = o.minLevel, maxLevel = o.maxLevel })
+	paint()
 end
 
 -- The favorites list (QueryAll(AllFavorites)): the stock star search.
 local function favorites()
 	tab, view, searched, sel, browseFailed = "buy", nil, "fav", {}, nil
-	paint()
+	toTop()
 	AH.SearchForFavorites(sorts(browseCtx()))
+	paint()
 end
 
 -- A favorite set or not, as the stock star (AuctionHouseFavoriteButtonBaseMixin):
@@ -380,8 +385,9 @@ local function open(key)
 	local info = AH.GetItemKeyInfo(key)
 	if not info then return end
 	view = { key = key, info = info, n = 1 }
-	paint()
+	toTop()
 	research()
+	paint()
 end
 
 -- n of a commodity at its listed prices, cheapest first, leaving out the
@@ -604,12 +610,14 @@ local function modifiedRow(r)
 end
 
 local MAX_COLS = 5
+local NOINFO = {}
+local itemLook = {} -- ns.PaintItem's argument, reused: no table per row
 
 local function row(k)
 	local r = rows[k]
 	if r then return r end
 	r = CreateFrame("Button", nil, f.Body)
-	r:SetSize(f.BodyWidth, ROW_H)
+	r:SetHeight(ROW_H)
 	W.Hover(r)
 	r.Well = ns.ItemWell(r, 36)
 	r.Well:SetPoint("LEFT", r, "LEFT", 6, 0)
@@ -632,6 +640,8 @@ local function row(k)
 	for i = 1, MAX_COLS do
 		local c = { Text = W.Text(r, "label", "text"), Money = ns.Money(r) }
 		c.Text:SetJustifyH("RIGHT")
+		c.Text:Hide()
+		c.Money:Hide()
 		r.Cells[i] = c
 	end
 	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -645,15 +655,146 @@ local function row(k)
 	return r
 end
 
--- The columns' right edges, right to left from the row's end; and where the
--- name column ends.
+-- The columns' right edges, right to left from the row's end, and where the
+-- name column ends; kept on the column set until the body's width changes.
 local function edges(cols)
-	local out, x = {}, f.BodyWidth - 10
-	for i = #cols, 1, -1 do
-		out[i] = x
-		x = x - cols[i].w
+	if cols.psW ~= f.BodyWidth then
+		local out, x = cols.psRight or {}, f.BodyWidth - 10
+		for i = #cols, 1, -1 do
+			out[i] = x
+			x = x - cols[i].w
+		end
+		cols.psRight, cols.psNameEnd, cols.psW = out, x - 12, f.BodyWidth
 	end
-	return out, x - 12
+	return cols.psRight, cols.psNameEnd
+end
+
+-- A pooled row laid out for a column set: anchored once, until the set or
+-- the body's width changes.
+local function layoutRow(r, cols)
+	if r.psCols == cols and r.psW == f.BodyWidth then return end
+	local right, nameEnd = edges(cols)
+	r:SetWidth(f.BodyWidth)
+	for i, c in ipairs(r.Cells) do
+		c.Text:ClearAllPoints()
+		c.Money:ClearAllPoints()
+		if right[i] then
+			c.Text:SetPoint("RIGHT", r, "LEFT", right[i], 0)
+			c.Money:SetPoint("RIGHT", r, "LEFT", right[i], 0)
+		end
+	end
+	r.Line:SetPoint("RIGHT", r, "LEFT", nameEnd, 0)
+	r.Fav:ClearAllPoints()
+	r.Fav:SetPoint("RIGHT", r, "LEFT", right[#cols], 0)
+	r.psCols, r.psW, r.psNameEnd, r.psOne = cols, f.BodyWidth, nameEnd, nil
+end
+
+-- A row's item: the well, the name (`name`, else the item's), a line under
+-- it (none: the name in the row's middle), dimmed or not; `fav` true or
+-- false shows the favorite star (nil: none).
+local favAvail, favMax
+local function rowItem(r, key, info, name, line, dim, fav)
+	r.psKey = key
+	itemLook.icon, itemLook.quality, itemLook.desat = info.iconFileID, info.quality, dim
+	ns.PaintItem(r.Well, itemLook)
+	r.Name:SetText(name or info.itemName or "")
+	local cr, cg, cb = ns.QualityRGB(info.quality)
+	W.Uncolor(r.Name)
+	if dim then W.Color(r.Name, "textMuted")
+	elseif cr and info.quality ~= 1 then r.Name:SetTextColor(Polestar.Theme.Legible(cr, cg, cb))
+	else W.Color(r.Name, "text") end
+	line = line or ""
+	r.Line:SetText(line)
+	local one = line == ""
+	if r.psOne ~= one then
+		r.psOne = one
+		r.Name:ClearAllPoints()
+		if one then r.Name:SetPoint("LEFT", r.Well, "RIGHT", 10, 0) else r.Name:SetPoint("BOTTOMLEFT", r.Well, "RIGHT", 10, 2) end
+		r.Name:SetPoint("RIGHT", r, "LEFT", r.psNameEnd, 0)
+	end
+	r.Fav:SetShown(fav ~= nil)
+	if fav ~= nil then
+		W.SetIconState(r.Fav, fav)
+		ns.SetEnabled(r.Fav, favAvail and (fav or not favMax), not favAvail and "Favorites are not available now."
+			or (AUCTION_HOUSE_FAVORITES_MAXED_TOOLTIP or "You have the most favorites allowed."))
+	end
+end
+
+-- Cell i: a text, or a money line; each written only when it changed.
+local function cellText(r, i, text, color)
+	local c = r.Cells[i]
+	c.Money:Hide()
+	c.Text:Show()
+	if c.psText ~= text then
+		c.psText = text
+		c.Text:SetText(text)
+	end
+	color = color or "text"
+	if c.psColor ~= color then
+		c.psColor = color
+		W.Color(c.Text, color)
+	end
+end
+local function cellMoney(r, i, copper, color)
+	local c = r.Cells[i]
+	c.Text:Hide()
+	c.Money:Show()
+	if c.psCopper ~= copper or c.psMoneyColor ~= color then
+		c.psCopper, c.psMoneyColor = copper, color
+		ns.SetMoney(c.Money, copper, color)
+	end
+end
+-- A price the player cannot pay is red.
+local function cellCost(r, i, copper) cellMoney(r, i, copper, copper > GetMoney() and "danger" or nil) end
+-- Cells from i on: none.
+local function cellsEnd(r, i)
+	for k = i, MAX_COLS do
+		r.Cells[k].Text:Hide()
+		r.Cells[k].Money:Hide()
+	end
+end
+
+-- The visible rows, from the list's data: the pool holds enough rows to fill
+-- the view (and one more), each placed at its result's place in the scroll
+-- child. A scroll within the same first row changes nothing.
+local function refill(force)
+	if not f then return end
+	if not list.fill then
+		for _, r in ipairs(rows) do r:Hide() end
+		return
+	end
+	local first = math.max(1, math.floor((f.Scroll:GetVerticalScroll() - list.top) / ROW_H) + 1)
+	if not force and first == list.first then return end
+	list.first = first
+	favAvail, favMax = AH.FavoritesAreAvailable(), AH.HasMaxFavorites()
+	local count = math.ceil(f.psViewH / ROW_H) + 1
+	for k = 1, count do
+		local i = first + k - 1
+		local r = i <= list.n and row(k) or rows[k]
+		if r then
+			if i <= list.n then
+				layoutRow(r, list.cols)
+				if r.psIndex ~= i or r.psTop ~= list.top then
+					r.psIndex, r.psTop = i, list.top
+					r:ClearAllPoints()
+					r:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -(list.top + (i - 1) * ROW_H))
+				end
+				r:SetShown(list.fill(r, i) ~= false)
+			else
+				r:Hide()
+			end
+		end
+	end
+	for k = count + 1, #rows do rows[k]:Hide() end
+end
+
+-- An item's info come in (ITEM_KEY_ITEM_INFO_RECEIVED, EXTRA_BROWSE_INFO_RECEIVED): its rows only.
+local function refillItem(id)
+	if not (f and f:IsShown() and list.fill) then return end
+	favAvail, favMax = AH.FavoritesAreAvailable(), AH.HasMaxFavorites()
+	for _, r in ipairs(rows) do
+		if r:IsShown() and r.psKey and r.psKey.itemID == id then r:SetShown(list.fill(r, r.psIndex) ~= false) end
+	end
 end
 
 local heads = {}
@@ -668,97 +809,59 @@ local function head(i)
 	h:SetScript("OnClick", function(self)
 		sortBy(self.psCtx, self.psSort)
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		toTop()
 		self.psRequery()
+		-- The arrow at once; the rows follow with the results.
+		paintPage()
 	end)
 	heads[i] = h
 	return h
 end
 
--- The header row at `top`: the name column's label, then each column's,
--- right-aligned over it. A sortable one's arrow shows while it sorts first.
--- -> the top of the rows under it.
-local function header(top, name, cols, ctx, requery)
-	local right = edges(cols)
+-- The header row at `top`: the name column's label (`label`, sorting by
+-- `sort`), then each column's, right-aligned over it. A sortable one's arrow
+-- shows while it sorts first. Laid out again only when something in it
+-- changed. -> the top of the rows under it.
+local headKey, headUsed
+local function header(top, label, sort, cols, ctx, requery)
+	headUsed = true
 	local first = ctx and sorts(ctx)[1]
-	local all = { { label = name.label, sort = name.sort, left = 6 } }
-	for i, c in ipairs(cols) do all[#all + 1] = { label = c.label, sort = c.sort, right = right[i] } end
-	for i, c in ipairs(all) do
+	local key = ("%s:%s:%s:%s:%s:%s:%s"):format(tostring(cols), top, label, tostring(ctx), first and first.sortOrder or "",
+		first and tostring(first.reverseSort) or "", f.BodyWidth)
+	if key == headKey then return top + 28 end
+	headKey = key
+	local right = edges(cols)
+	for i = 1, #cols + 1 do
+		local c = cols[i - 1]
 		local h = head(i)
 		h:ClearAllPoints()
-		h.Text:SetText(c.label or "")
+		h.Text:SetText((i == 1 and label or c and c.label) or "")
 		h.Text:ClearAllPoints()
 		h.Arrow:ClearAllPoints()
 		h:SetWidth(math.ceil(h.Text:GetStringWidth()) + 14)
-		if c.left then
-			h:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad + c.left, -top)
+		if i == 1 then
+			h:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad + 6, -top)
 			h.Text:SetPoint("LEFT", h, "LEFT", 0, 0)
 			h.Arrow:SetPoint("LEFT", h.Text, "RIGHT", 4, 0)
 		else
-			h:SetPoint("TOPRIGHT", f.Body, "TOPLEFT", f.psPad + c.right, -top)
+			h:SetPoint("TOPRIGHT", f.Body, "TOPLEFT", f.psPad + right[i - 1], -top)
 			h.Text:SetPoint("RIGHT", h, "RIGHT", 0, 0)
 			h.Arrow:SetPoint("RIGHT", h.Text, "LEFT", -4, 0)
 		end
-		local sortable = ctx ~= nil and c.sort ~= nil
+		local s = sort
+		if i > 1 then s = c.sort end
+		local sortable = ctx ~= nil and s ~= nil
 		h:EnableMouse(sortable)
-		h.psCtx, h.psSort, h.psRequery = ctx, c.sort, requery
-		local on = sortable and first ~= nil and first.sortOrder == c.sort
+		h.psCtx, h.psSort, h.psRequery = ctx, s, requery
+		local on = sortable and first ~= nil and first.sortOrder == s
 		h.Arrow:SetShown(on)
 		if on then h.Arrow:SetTexture(Polestar.Theme.Media(first.reverseSort and "chevron-down" or "chevron-up")) end
 		W.Color(h.Text, on and "text" or "textDim")
 		h:Show()
 	end
+	for i = #cols + 2, #heads do heads[i]:Hide() end
 	return top + 28
 end
-
--- o = { key, name (else the item's), line, cells = { { text, color } or { money, color } }, click, hint, data, dim }
-local function fill(k, top, o, cols)
-	local r = row(k)
-	r:ClearAllPoints()
-	r:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -(top + (k - 1) * ROW_H))
-	local info = AH.GetItemKeyInfo(o.key) or {}
-	ns.PaintItem(r.Well, { icon = info.iconFileID, quality = info.quality, desat = o.dim })
-	r.Name:SetText(o.name or info.itemName or "")
-	local cr, cg, cb = ns.QualityRGB(info.quality)
-	W.Uncolor(r.Name)
-	if o.dim then W.Color(r.Name, "textMuted")
-	elseif cr and info.quality ~= 1 then r.Name:SetTextColor(Polestar.Theme.Legible(cr, cg, cb))
-	else W.Color(r.Name, "text") end
-	r.Line:SetText(o.line or "")
-	local right, nameEnd = edges(cols)
-	-- One line (nothing under the name) sits in the row's middle.
-	r.Name:ClearAllPoints()
-	if (o.line or "") == "" then r.Name:SetPoint("LEFT", r.Well, "RIGHT", 10, 0) else r.Name:SetPoint("BOTTOMLEFT", r.Well, "RIGHT", 10, 2) end
-	r.Name:SetPoint("RIGHT", r, "LEFT", nameEnd, 0)
-	r.Line:SetPoint("RIGHT", r, "LEFT", nameEnd, 0)
-	for i, c in ipairs(r.Cells) do
-		local v = (o.cells or {})[i]
-		c.Text:SetShown(v ~= nil and v.text ~= nil)
-		c.Money:SetShown(v ~= nil and v.money ~= nil)
-		if v and v.text then
-			c.Text:ClearAllPoints()
-			c.Text:SetPoint("RIGHT", r, "LEFT", right[i], 0)
-			c.Text:SetText(v.text)
-			W.Color(c.Text, v.color or "text")
-		elseif v and v.money then
-			ns.SetMoney(c.Money, v.money, v.color)
-			c.Money:ClearAllPoints()
-			c.Money:SetPoint("RIGHT", r, "LEFT", right[i], 0)
-		end
-	end
-	r.Fav:SetShown(o.fav ~= nil)
-	if o.fav ~= nil then
-		r.Fav:ClearAllPoints()
-		r.Fav:SetPoint("RIGHT", r, "LEFT", right[#cols], 0)
-		W.SetIconState(r.Fav, o.fav)
-		ns.SetEnabled(r.Fav, canFavorite(o.key), not AH.FavoritesAreAvailable() and "Favorites are not available now."
-			or (AUCTION_HOUSE_FAVORITES_MAXED_TOOLTIP or "You have the most favorites allowed."))
-	end
-	r.psKey, r.psClick, r.psHint, r.psData = o.key, o.click, o.hint, o.data
-	r:Show()
-end
-
--- A price the player cannot pay is red.
-local function cost(copper) return { money = copper, color = copper > GetMoney() and "danger" or nil } end
 
 local function count(n) return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n) end
 -- "1 result", "3 results": a band subtitle's count.
@@ -766,14 +869,53 @@ local function many(n, one, more) return (n == 1 and one or more):format(count(n
 
 -- The time left: a band (AuctionHouseUtil.GetTimeLeftBandText, short in
 -- red), or seconds as the stock TimeLeftFormatter writes them (one unit,
--- red under an hour).
-local function band(t) return { text = BANDS[t] or "", color = t == 0 and "danger" or "textDim" } end
+-- red under an hour). -> text, color
+local function band(t) return BANDS[t] or "", t == 0 and "danger" or "textDim" end
 local function left(sec, sold)
 	local text
 	if sec >= 86400 then text = ("%dd"):format(math.floor(sec / 86400))
 	elseif sec >= 3600 then text = ("%dh"):format(math.floor(sec / 3600))
 	else text = ("%dm"):format(math.ceil(sec / 60)) end
-	return { text = text, color = (sold or sec >= 3600) and "textDim" or "danger" }
+	return text, (sold or sec >= 3600) and "textDim" or "danger"
+end
+-- A row's time left: its seconds when known, else its band.
+local function timeLeft(r, i, d, sold)
+	if d.timeLeftSeconds then cellText(r, i, left(d.timeLeftSeconds, sold)) else cellText(r, i, band(d.timeLeft)) end
+end
+
+-- Each list's columns (the stock tables' layouts), made once: a row is
+-- anchored again only when its list's set changes.
+local COLS
+local function makeCols()
+	local S = Enum.AuctionHouseSortOrder
+	local function c(label, w, sort) return { label = label, w = w, sort = sort } end
+	local BID, BUYOUT, TL = AUCTION_HOUSE_HEADER_BID_PRICE or "Bid", AUCTION_HOUSE_HEADER_BUYOUT_PRICE or "Buyout", TIME_LEFT or "Time Left"
+	COLS = {
+		-- The stock commodity list: unit price and quantity, unsorted.
+		commodity = { c(AUCTION_HOUSE_HEADER_UNIT_PRICE or "Unit Price", 170), c(AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Quantity", 110) },
+		-- The stock item list: current bid, buyout, quantity, time left.
+		item = { c(AUCTION_HOUSE_HEADER_CURRENT_BID or "Current Bid", 150, S.Bid), c(BUYOUT, 150, S.Buyout), c("", 50), c(TL, 90) },
+		sellItem = { c(BID, 150, S.Bid), c(BUYOUT, 150, S.Buyout), c("", 60) },
+		ownItem = { c(BID, 150, S.Bid), c(BUYOUT, 150, S.Buyout), c("", 60), c(TL, 90) },
+		-- The stock auctions list: name, bid, buyout, time left.
+		owned = { c(BID, 150, S.Bid), c(BUYOUT, 150, S.Buyout), c(TL, 90, S.TimeRemaining) },
+		bids = { c(BID, 150, S.Bid), c(BUYOUT, 150, S.Buyout), c(TL, 110) },
+		browse = {},
+	}
+end
+-- The browse columns: the one a category adds (required level, slots,
+-- skill), as the stock layout, then how many, the price and the star.
+local function browseCols(detail)
+	local k = detail or ""
+	if not COLS.browse[k] then
+		local S, cols = Enum.AuctionHouseSortOrder, {}
+		if detail then cols[#cols + 1] = { label = detail, sort = S.Level, w = 90 } end
+		cols[#cols + 1] = { label = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Available", w = 90 }
+		cols[#cols + 1] = { label = AUCTION_HOUSE_BROWSE_HEADER_PRICE or "Price", sort = S.Price, w = 170 }
+		cols[#cols + 1] = { label = "", w = 34 }
+		COLS.browse[k] = cols
+	end
+	return COLS.browse[k]
 end
 
 -- The name as the stock list shows it: an equipment's required level after
@@ -794,8 +936,26 @@ local function sellers(r)
 	return ""
 end
 
--- Each page fills its rows and returns how many, where they start, and the
--- text shown when there are none.
+-- The footer, built again only when its key changes (a page, a button's
+-- label or state); `build` returns its left and right specs.
+local footKey
+local function footer(key, build)
+	if footKey == key then return end
+	footKey = key
+	ns.Footer(f, build())
+end
+local function noFooter() return {}, {} end
+
+-- A bid cell: the bid in green when it is the player's, red once outbid
+-- (SetBidsFrameBidTextColor); no bid yet: the least one, muted.
+local function bidCell(r, i, d, status)
+	local amount = d.bidAmount or d.minBid
+	if amount then cellMoney(r, i, amount, BID_COLOR[status] or (d.bidAmount and "textDim" or "textMuted")) else cellText(r, i, "") end
+end
+
+-- Each page sets its title, footer and header and returns how many rows,
+-- where they start, the text shown when there are none, how a row is
+-- filled (fill(row, i), false: no such result) and its columns.
 -- The WoW Token, a category of its own where the client shows it
 -- (C_WowTokenUI.ShouldDisplayInAuctionHouse), as the stock token results:
 -- the market price, and Buy (C_WowTokenPublic.BuyToken, from its click),
@@ -812,6 +972,7 @@ local function buyToken()
 	C_WowTokenPublic.BuyToken()
 	PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
 end
+local function tokenFooter() return {}, { { label = BUYOUT or "Buy", onClick = buyToken, opts = { primary = true } } } end
 local function paintToken()
 	local price = C_WowTokenPublic.GetCurrentMarketPrice()
 	local line
@@ -821,7 +982,7 @@ local function paintToken()
 	else line = ("Market price: %s"):format(coins(price)) end
 	title(TOKEN_FILTER_LABEL or "WoW Token", line)
 	local why = (token.disabled or token.noneUntil) and line or price and GetMoney() < price and (ERR_NOT_ENOUGH_MONEY or "You don't have enough money.") or nil
-	ns.Footer(f, {}, { price and { label = BUYOUT or "Buy", onClick = buyToken, opts = { primary = true } } or nil })
+	footer(price and "token" or "none", price and tokenFooter or noFooter)
 	if price then ns.SetEnabled(f.footerButtons.right[1], not why, why) end
 	-- Under the price, what a token is for (TUTORIAL_TOKEN_ABOUT_TOKENS is only the stock help's title).
 	return 0, 24, "Bought with gold, a WoW Token can be redeemed for game time."
@@ -836,7 +997,7 @@ local function tokenBought(_, result)
 		token.noneUntil = GetTime() + 60
 		C_Timer.After(60, function()
 			token.noneUntil = nil
-			if f:IsShown() then paint() end
+			if f:IsShown() then paintPage() end
 		end)
 		ask({ title = TOKEN_FILTER_LABEL or "WoW Token", text = TOKEN_NONE_FOR_SALE or "None for sale now.", action = "OK" })
 	elseif result == LE_TOKEN_RESULT_ERROR_AUCTIONABLE_TOKEN_OWNED then
@@ -853,51 +1014,55 @@ local function tokenBought(_, result)
 		system((ERR_AUCTION_WON_S or "You won an auction for %s"):format(C_Item.GetItemInfo(WOW_TOKEN_ITEM_ID or 122284) or ""))
 		C_WowTokenPublic.UpdateTokenCount()
 	end
-	if f and f:IsShown() then paint() end
+	if f and f:IsShown() then paintPage() end
+end
+
+-- A browse row: a click opens its listings, a right-click the stock
+-- favorite menu (AuctionHouseFavoritableLineTemplate).
+local BROWSE_HINT = "Click to see its listings; right-click to set it as a favorite."
+local function browseClick(r, button)
+	if button == "RightButton" then return favoriteMenu(r, r.psKey) end
+	open(r.psKey)
+end
+local function fillBrowse(r, i)
+	local b = list.data[i]
+	if not b then return false end
+	local info = AH.GetItemKeyInfo(b.itemKey) or NOINFO
+	local none, c = b.totalQuantity == 0, 1
+	rowItem(r, b.itemKey, info, displayName(b.itemKey, info, list.detail ~= nil), b.containsOwnerItem and "Yours among them" or nil,
+		none, AH.IsFavoriteItem(b.itemKey))
+	if list.detail then
+		-- Equipment shows its required level (AuctionHouseTableCellLevelMixin).
+		local extra = AH.GetExtraBrowseInfo(b.itemKey)
+		if info.isEquipment then extra = math.max(1, AH.GetItemKeyRequiredLevel(b.itemKey) or 0) end
+		cellText(r, 1, extra and tostring(extra) or "")
+		c = 2
+	end
+	cellText(r, c, count(b.totalQuantity), none and "textMuted" or nil)
+	if none then cellText(r, c + 1, AUCTION_HOUSE_NONE_AVAILABLE or "None available", "textMuted") else cellCost(r, c + 1, b.minPrice) end
+	cellsEnd(r, c + 2)
+	r.psClick, r.psHint, r.psData = browseClick, BROWSE_HINT, nil
 end
 
 local function paintBrowse()
 	local favs = searched == "fav"
-	local list = searched and AH.GetBrowseResults() or {}
+	-- The results, read once per page paint (a scroll reads them from here).
+	list.data = searched and not browseFailed and AH.GetBrowseResults() or NOINFO
+	local n = #list.data
 	title(favs and (FAVORITES or "Favorites") or picked() and picked().name or "Browse",
-		searched and not browseFailed and many(#list, "%s result", "%s results") or nil)
-	ns.Footer(f, {}, {})
-	-- The column a category adds (required level, slots, skill), as the stock layout.
-	local detail = sel[1] and tree[sel[1]].detail
-	local S = Enum.AuctionHouseSortOrder
-	local cols = {}
-	if detail then cols[#cols + 1] = { label = detail, sort = S.Level, w = 90 } end
-	cols[#cols + 1] = { label = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Available", w = 90 }
-	cols[#cols + 1] = { label = AUCTION_HOUSE_BROWSE_HEADER_PRICE or "Price", sort = S.Price, w = 170 }
-	cols[#cols + 1] = { label = "", w = 34 }
+		searched and not browseFailed and many(n, "%s result", "%s results") or nil)
+	footer("none", noFooter)
+	list.detail = sel[1] and tree[sel[1]].detail
+	local cols = browseCols(list.detail)
 	local y = 24
-	if searched then y = header(y, { label = AUCTION_HOUSE_BROWSE_HEADER_NAME or "Name", sort = S.Name }, cols, browseCtx(), favs and favorites or browse) end
-	for i, b in ipairs(list) do
-		local info = AH.GetItemKeyInfo(b.itemKey) or {}
-		local none = b.totalQuantity == 0
-		local cells = {}
-		if detail then
-			-- Equipment shows its required level (AuctionHouseTableCellLevelMixin).
-			local extra = AH.GetExtraBrowseInfo(b.itemKey)
-			if info.isEquipment then extra = math.max(1, AH.GetItemKeyRequiredLevel(b.itemKey) or 0) end
-			cells[#cells + 1] = { text = extra and tostring(extra) or "" }
-		end
-		cells[#cells + 1] = { text = count(b.totalQuantity), color = none and "textMuted" or nil }
-		cells[#cells + 1] = none and { text = AUCTION_HOUSE_NONE_AVAILABLE or "None available", color = "textMuted" } or cost(b.minPrice)
-		fill(i, y, { key = b.itemKey, name = displayName(b.itemKey, info, detail ~= nil), cells = cells, dim = none,
-			line = b.containsOwnerItem and "Yours among them" or nil, fav = AH.IsFavoriteItem(b.itemKey),
-			-- A right-click: the stock favorite menu (AuctionHouseFavoritableLineTemplate).
-			click = function(r, button)
-				if button == "RightButton" then return favoriteMenu(r, b.itemKey) end
-				open(b.itemKey)
-			end, hint = "Click to see its listings; right-click to set it as a favorite." }, cols)
-	end
-	if browseFailed then return 0, y, ERR_AUCTION_DATABASE_ERROR or "The auction house could not search. Try again." end
-	return #list, y, searched and "Nothing found." or (AUCTION_HOUSE_BROWSE_FAVORITES_TIP or "Tip: right-click an item to set it as a favorite.")
+	if searched then y = header(y, AUCTION_HOUSE_BROWSE_HEADER_NAME or "Name", Enum.AuctionHouseSortOrder.Name, cols, browseCtx(), favs and favorites or browse) end
+	if browseFailed then return 0, y, ERR_AUCTION_DATABASE_ERROR or "The auction house could not search. Try again.", fillBrowse, cols end
+	return n, y, searched and "Nothing found." or (AUCTION_HOUSE_BROWSE_FAVORITES_TIP or "Tip: right-click an item to set it as a favorite."), fillBrowse, cols
 end
 
 local function back()
 	view = nil
+	toTop()
 	paint()
 end
 
@@ -915,6 +1080,7 @@ local function viewFooter()
 		canFavorite(k) and { label = on and (AUCTION_HOUSE_DROPDOWN_REMOVE_FAVORITE or "Remove favorite") or (AUCTION_HOUSE_DROPDOWN_SET_FAVORITE or "Set favorite"),
 			onClick = function() setFavorite(k, not on) end, opts = { icon = "star" } } or nil }
 end
+local function viewKey() return ("view:%s:%s:%s"):format(tostring(view.key), tostring(canFavorite(view.key)), tostring(AH.IsFavoriteItem(view.key))) end
 
 -- A listing clicked: every unit up to its price, the player's own left out
 -- (AggregateCommoditySearchResultsByMaxPrice).
@@ -926,7 +1092,19 @@ local function pickPrice(row)
 		n = n + r.quantity - (r.numOwnerItems or 0)
 	end
 	view.n = math.max(1, n)
-	paint()
+	paintPage()
+end
+
+local PICK_HINT = "Click to buy every one listed up to this price."
+local function fillCommodity(r, i)
+	local d = AH.GetCommoditySearchResultInfo(view.info.itemID, i)
+	if not d then return false end
+	local who = sellers(d)
+	rowItem(r, view.key, view.info, nil, (d.numOwnerItems or 0) > 0 and ("%s (%d yours)"):format(who, d.numOwnerItems) or who)
+	cellMoney(r, 1, d.unitPrice)
+	cellText(r, 2, count(d.quantity))
+	cellsEnd(r, 3)
+	r.psClick, r.psHint, r.psData = pickPrice, PICK_HINT, d
 end
 
 local function paintCommodity()
@@ -936,53 +1114,41 @@ local function paintCommodity()
 	local got, total = aggregate(id, view.n)
 	-- The stock refresh frame: how many are up, and the list asked for again.
 	title(view.info.itemName, (AUCTION_HOUSE_QUANTITY_AVAILABLE_FORMAT or "%s available"):format(count(AH.GetCommoditySearchResultsQuantity(id))))
-	ns.Footer(f, viewFooter(),
-		{ got > 0 and { label = ("Buy %d (%s)"):format(got, coins(total)), onClick = buyCommodity, opts = { primary = true } } or nil })
+	local label = got > 0 and ("Buy %d (%s)"):format(got, coins(total))
+	footer(viewKey() .. ":" .. (label or ""), function()
+		return viewFooter(), { label and { label = label, onClick = buyCommodity, opts = { primary = true } } or nil }
+	end)
 	-- More than the player has: off, as the stock buy button.
 	if got > 0 then ns.SetEnabled(f.footerButtons.right[1], total <= GetMoney(), ERR_NOT_ENOUGH_MONEY or "You don't have enough money.") end
 	local strip = f.psBuy
 	strip.Stepper.Paint()
 	ns.SetMoney(strip.Total, total, total > GetMoney() and "danger" or nil)
 	ns.SetMoney(strip.Unit, got > 0 and math.ceil(total / got) or 0)
-	-- The stock commodity list: unit price and quantity, unsorted.
-	local cols = { { label = AUCTION_HOUSE_HEADER_UNIT_PRICE or "Unit Price", w = 170 }, { label = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Quantity", w = 110 } }
-	local y = header(72, { label = AUCTION_HOUSE_HEADER_ITEM or "Item" }, cols)
-	local n = AH.GetNumCommoditySearchResults(id)
-	for i = 1, n do
-		local r = AH.GetCommoditySearchResultInfo(id, i)
-		local mine = (r.numOwnerItems or 0) > 0
-		local who = sellers(r)
-		fill(i, y, { key = view.key, line = mine and ("%s (%d yours)"):format(who, r.numOwnerItems) or who,
-			cells = { { money = r.unitPrice }, { text = count(r.quantity) } }, data = r, click = pickPrice,
-			hint = "Click to buy every one listed up to this price." }, cols)
-	end
-	return n, y, "None listed."
+	local y = header(72, AUCTION_HOUSE_HEADER_ITEM or "Item", nil, COLS.commodity)
+	return AH.GetNumCommoditySearchResults(id), y, "None listed.", fillCommodity, COLS.commodity
+end
+
+local BUY_HINT = "Click to buy out, right-click to bid."
+local function fillItem(r, i)
+	local d = AH.GetItemSearchResultInfo(view.key, i)
+	if not d then return false end
+	local mine, status = d.containsOwnerItem, bidStatus(d)
+	local who = sellers(d)
+	if not d.buyoutAmount then who = who ~= "" and who .. ", bid only" or "Bid only" end
+	rowItem(r, view.key, view.info, nil, BID_TEXT[status] or who)
+	bidCell(r, 1, d, status)
+	if not d.buyoutAmount then cellText(r, 2, "") elseif mine then cellMoney(r, 2, d.buyoutAmount) else cellCost(r, 2, d.buyoutAmount) end
+	cellText(r, 3, (d.quantity or 1) > 1 and count(d.quantity) or "")
+	cellText(r, 4, band(d.timeLeft))
+	cellsEnd(r, 5)
+	r.psClick, r.psHint, r.psData = auctionClick, not mine and BUY_HINT or nil, d
 end
 
 local function paintItem()
 	title(view.info.itemName, (AUCTION_HOUSE_QUANTITY_AVAILABLE_FORMAT or "%s available"):format(count(AH.GetItemSearchResultsQuantity(view.key))))
-	ns.Footer(f, viewFooter(), {})
-	local S = Enum.AuctionHouseSortOrder
-	-- The stock item list: current bid, buyout, quantity, time left.
-	local cols = { { label = AUCTION_HOUSE_HEADER_CURRENT_BID or "Current Bid", sort = S.Bid, w = 150 },
-		{ label = AUCTION_HOUSE_HEADER_BUYOUT_PRICE or "Buyout", sort = S.Buyout, w = 150 },
-		{ label = "", w = 50 }, { label = TIME_LEFT or "Time Left", w = 90 } }
-	local y = header(24, { label = AUCTION_HOUSE_HEADER_ITEM or "Item" }, cols, "item:buy", research)
-	local n = AH.GetNumItemSearchResults(view.key)
-	for i = 1, n do
-		local r = AH.GetItemSearchResultInfo(view.key, i)
-		local mine, status = r.containsOwnerItem, bidStatus(r)
-		local who = sellers(r)
-		if not r.buyoutAmount then who = who ~= "" and who .. ", bid only" or "Bid only" end
-		fill(i, y, { key = view.key, line = BID_TEXT[status] or who,
-			-- The bid in green when it is the player's, red once outbid
-			-- (SetBidsFrameBidTextColor); no bid yet: the least one, muted.
-			cells = { (r.bidAmount or r.minBid) and { money = r.bidAmount or r.minBid, color = BID_COLOR[status] or (r.bidAmount and "textDim" or "textMuted") } or { text = "" },
-				r.buyoutAmount and (mine and { money = r.buyoutAmount } or cost(r.buyoutAmount)) or { text = "" },
-				{ text = (r.quantity or 1) > 1 and count(r.quantity) or "" }, band(r.timeLeft) },
-			click = auctionClick, data = r, hint = not mine and "Click to buy out, right-click to bid." or nil }, cols)
-	end
-	return n, y, "None listed."
+	footer(viewKey(), function() return viewFooter(), {} end)
+	local y = header(24, AUCTION_HOUSE_HEADER_ITEM or "Item", nil, COLS.item, "item:buy", research)
+	return AH.GetNumItemSearchResults(view.key), y, "None listed.", fillItem, COLS.item
 end
 
 ---------------------------------------------------------------------------
@@ -1032,13 +1198,14 @@ local function setItem(loc)
 		if sell.commodity then sell.n = math.max(1, math.min(C_Item.GetStackCount(loc) or 1, AH.GetAvailablePostCount(loc))) end
 		f.psSell.Price.Set(sell.price)
 		f.psSell.Bid.Set(0)
+		toTop()
 		AH.SendSellSearchQuery(sell.listKey, sorts(sell.commodity and "commodity:sell" or "item:sell"), true)
 	else
 		sell.price = 0
 		f.psSell.Price.Set(0)
 		f.psSell.Bid.Set(0)
 	end
-	paint()
+	paintPage()
 	return true
 end
 
@@ -1140,7 +1307,7 @@ local function durationMenu(self)
 	for i, label in ipairs(DURATIONS) do
 		items[i] = { text = label, checked = duration() == i, onClick = function()
 			SetCVar("auctionHouseDurationDropdown", i)
-			paint()
+			paintSellForm()
 		end }
 	end
 	W.ShowMenu(self, items, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", minWidth = 140, current = true })
@@ -1180,13 +1347,13 @@ local function buildSell()
 	end
 	local y = 24 + 56 + 24
 	s.QuantityCaption = caption(s, AUCTION_HOUSE_QUANTITY_LABEL or "Quantity", x, y)
-	s.Stepper = ns.Stepper(s, { get = function() return sell.n end, set = function(n) sell.n = n; paint() end,
+	s.Stepper = ns.Stepper(s, { get = function() return sell.n end, set = function(n) sell.n = n; sellState() end,
 		max = function() return sell.loc and AH.GetAvailablePostCount(sell.loc) or 1 end })
 	s.Stepper:SetPoint("TOPLEFT", s, "TOPLEFT", x, -(y + 18))
 	s.PriceCaption = caption(s, "", x2, y)
 	s.Price = ns.MoneyInput(s, function(c)
 		sell.price, sell.touched = c, true
-		paint()
+		sellState()
 	end)
 	y = y + SELL_ROW
 	caption(s, AUCTION_HOUSE_DURATION_LABEL or "Duration", x, y)
@@ -1196,7 +1363,7 @@ local function buildSell()
 	s.BidCaption = caption(s, AUCTION_HOUSE_STARTING_PRICE_LABEL or "Starting price", x2, y)
 	s.Bid = ns.MoneyInput(s, function(c)
 		sell.bid = c
-		paint()
+		sellState()
 	end)
 	s.psRows = { y - SELL_ROW, y }
 	y = y + SELL_ROW
@@ -1216,7 +1383,7 @@ local function buildSell()
 		sell.bid = 0
 		s.Bid.Set(0)
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-		paint()
+		paintSellForm()
 	end
 	bo.Box = W.Checkbox(bo, toggle)
 	bo.Box:SetPoint("LEFT", bo, "LEFT", 0, 0)
@@ -1249,52 +1416,74 @@ local function pickListing(row)
 	if not sell.loc then return end
 	sell.touched = true
 	takePrice(row.psData)
-	paint()
+	sellState()
+end
+local TAKE_HINT = "Click to take its price."
+local function fillSellCommodity(r, i)
+	local k = sell.listKey
+	local d = AH.GetCommoditySearchResultInfo(k.itemID, i)
+	if not d then return false end
+	rowItem(r, k, AH.GetItemKeyInfo(k) or NOINFO, nil, sellers(d))
+	cellMoney(r, 1, d.unitPrice)
+	cellText(r, 2, count(d.quantity))
+	cellsEnd(r, 3)
+	r.psClick, r.psHint, r.psData = pickListing, sell.loc and TAKE_HINT or nil, d
+end
+local function fillSellItem(r, i)
+	local k = sell.listKey
+	local d = AH.GetItemSearchResultInfo(k, i)
+	if not d then return false end
+	local key = d.itemKey or k
+	rowItem(r, key, AH.GetItemKeyInfo(key) or NOINFO, nil, sellers(d))
+	if d.bidAmount then cellMoney(r, 1, d.bidAmount, "textDim") else cellText(r, 1, "") end
+	if d.buyoutAmount then cellMoney(r, 2, d.buyoutAmount) else cellText(r, 2, "") end
+	cellText(r, 3, (d.quantity or 1) > 1 and count(d.quantity) or "")
+	cellsEnd(r, 4)
+	r.psClick, r.psHint, r.psData = pickListing, sell.loc and TAKE_HINT or nil, d
 end
 local function paintSellList(top)
 	local k = sell.listKey
 	if not k then return 0, top, nil end
-	local S = Enum.AuctionHouseSortOrder
-	local cols, y, n
-	local hint = sell.loc and "Click to take its price." or nil
+	local none = AUCTION_HOUSE_NONE_AVAILABLE or "None listed."
+	local item = AUCTION_HOUSE_HEADER_ITEM or "Item"
 	if sell.listCommodity then
-		cols = { { label = AUCTION_HOUSE_HEADER_UNIT_PRICE or "Unit Price", w = 170 }, { label = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Quantity", w = 110 } }
-		y = header(top, { label = AUCTION_HOUSE_HEADER_ITEM or "Item" }, cols)
-		n = AH.GetNumCommoditySearchResults(k.itemID)
-		for i = 1, n do
-			local r = AH.GetCommoditySearchResultInfo(k.itemID, i)
-			fill(i, y, { key = k, line = sellers(r), cells = { { money = r.unitPrice }, { text = count(r.quantity) } },
-				data = r, click = pickListing, hint = hint }, cols)
-		end
-	else
-		cols = { { label = AUCTION_HOUSE_HEADER_BID_PRICE or "Bid", sort = S.Bid, w = 150 },
-			{ label = AUCTION_HOUSE_HEADER_BUYOUT_PRICE or "Buyout", sort = S.Buyout, w = 150 }, { label = "", w = 60 } }
-		y = header(top, { label = AUCTION_HOUSE_HEADER_ITEM or "Item" }, cols, "item:sell", sellRequery)
-		n = AH.GetNumItemSearchResults(k)
-		for i = 1, n do
-			local r = AH.GetItemSearchResultInfo(k, i)
-			fill(i, y, { key = r.itemKey or k, line = sellers(r),
-				cells = { r.bidAmount and { money = r.bidAmount, color = "textDim" } or { text = "" },
-					r.buyoutAmount and { money = r.buyoutAmount } or { text = "" }, { text = (r.quantity or 1) > 1 and count(r.quantity) or "" } },
-				data = r, click = pickListing, hint = hint }, cols)
-		end
+		return AH.GetNumCommoditySearchResults(k.itemID), header(top, item, nil, COLS.commodity), none, fillSellCommodity, COLS.commodity
 	end
-	return n, y, AUCTION_HOUSE_NONE_AVAILABLE or "None listed."
+	return AH.GetNumItemSearchResults(k), header(top, item, nil, COLS.sellItem, "item:sell", sellRequery), none, fillSellItem, COLS.sellItem
 end
 
-local function paintSell()
+-- What the quantity, price and duration change: the deposit, the total, why
+-- Post cannot go yet, and Post (a keystroke repaints only these).
+function sellState()
+	if not (f and f:IsShown() and tab == "sell") then return end
 	local s, loc = f.psSell, sell.loc
-	local info = loc and AH.GetItemKeyInfo(sell.key) or {}
-	ns.PaintItem(s.Well, loc and { icon = info.iconFileID, quality = info.quality })
+	local bid, buy = prices()
+	-- A buyout at or under the starting price is red (the stock PriceError).
+	W.Color(s.PriceCaption, bid and buy and buy <= bid and "danger" or "textDim")
+	local d = deposit()
+	ns.SetMoney(s.Deposit, d, d > GetMoney() and "danger" or nil)
+	ns.SetMoney(s.Total, loc and sell.n * (buy or bid or 0) or 0)
+	local why = cannotPost()
+	-- A price a silver under a listing's: the stock undercut tip.
+	local tip = not why and sell.from and sell.price == sell.from - SILVER and (AUCTION_HOUSE_UNDERCUT_TUTORIAL or "Undercutting by a silver is enough.")
+	s.Reason:SetText(sell.multi and (AUCTION_CREATING or "Creating auction %d of %d"):format(sell.multi[1], sell.multi[2]) or loc and (why or tip) or "")
+	W.Color(s.Reason, (sell.multi or tip) and "textDim" or "danger")
+	local p = f.footerButtons.right[1]
+	if loc and p then ns.SetEnabled(p, not why, why ~= "" and why or nil) end
+end
+
+-- The form: the item, the fields it shows and where.
+function paintSellForm()
+	local s, loc = f.psSell, sell.loc
+	local info = loc and AH.GetItemKeyInfo(sell.key) or NOINFO
+	if loc then itemLook.icon, itemLook.quality, itemLook.desat = info.iconFileID, info.quality, nil end
+	ns.PaintItem(s.Well, loc and itemLook)
 	s.Name:SetText(loc and info.itemName or "No item")
 	s.Line:SetText(not loc and "Drop an item from your bags here, or right-click it in your bags." or sell.commodity and "Sold by the unit; buyers take any amount."
 		or "Each one is posted as its own auction.")
 	local item = loc and not sell.commodity
 	s.PriceCaption:SetText(sell.commodity and (AUCTION_HOUSE_UNIT_PRICE_LABEL or "Unit price")
 		or (item and not sell.buyoutOnly) and (AUCTION_HOUSE_BUYOUT_OPTIONAL_LABEL or "Buyout (optional)") or (AUCTION_HOUSE_BUYOUT_LABEL or "Buyout"))
-	local bid, buy = prices()
-	-- A buyout at or under the starting price is red (the stock PriceError).
-	W.Color(s.PriceCaption, bid and buy and buy <= bid and "danger" or "textDim")
 	-- Quantity only when more than one could go (as the stock QuantityInput).
 	local many = loc and AH.GetAvailablePostCount(loc) > 1
 	s.QuantityCaption:SetShown(many)
@@ -1312,20 +1501,19 @@ local function paintSell()
 		t[2]:SetPoint("TOPLEFT", s, "TOPLEFT", x2, -(t[3] + 18))
 	end
 	W.SetButtonText(s.Duration, DURATIONS[duration()])
-	local d = deposit()
-	ns.SetMoney(s.Deposit, d, d > GetMoney() and "danger" or nil)
-	ns.SetMoney(s.Total, loc and sell.n * (buy or bid or 0) or 0)
-	local why = cannotPost()
-	-- A price a silver under a listing's: the stock undercut tip.
-	local tip = not why and sell.from and sell.price == sell.from - SILVER and (AUCTION_HOUSE_UNDERCUT_TUTORIAL or "Undercutting by a silver is enough.")
-	s.Reason:SetText(sell.multi and (AUCTION_CREATING or "Creating auction %d of %d"):format(sell.multi[1], sell.multi[2]) or loc and (why or tip) or "")
-	W.Color(s.Reason, (sell.multi or tip) and "textDim" or "danger")
+	sellState()
+end
+
+local function clearSell() setItem(nil) end
+local function paintSell()
+	local loc = sell.loc
 	title("Sell", loc and ("%s in your bags"):format(count(AH.GetAvailablePostCount(loc))) or "No item chosen")
-	ns.Footer(f, { loc and not sell.multi and { label = "Clear", onClick = function() setItem(nil) end } or nil },
-		{ loc and { label = "Post", onClick = post, opts = { primary = true } } or nil })
-	local p = f.footerButtons.right[1]
-	if loc and p then ns.SetEnabled(p, not why, why ~= "" and why or nil) end
-	return paintSellList(s.psHeight)
+	footer(("sell:%s:%s"):format(tostring(loc ~= nil), tostring(sell.multi ~= nil)), function()
+		return { loc and not sell.multi and { label = "Clear", onClick = clearSell } or nil },
+			{ loc and { label = "Post", onClick = post, opts = { primary = true } } or nil }
+	end)
+	paintSellForm()
+	return paintSellList(f.psSell.psHeight)
 end
 
 -- Several of an item post one by one (AUCTION_MULTISELL_*): their progress
@@ -1343,7 +1531,7 @@ local function multisell(e, done, total)
 		sell.multi = nil
 		setItem(nil)
 	end
-	if f and f:IsShown() then paint() end
+	if f and f:IsShown() then paintPage() end
 end
 
 ---------------------------------------------------------------------------
@@ -1358,6 +1546,26 @@ local function cancel(row)
 		onAccept = function() AH.CancelAuction(o.auctionID) end })
 end
 
+local function queryOwned() AH.QueryOwnedAuctions(sorts("owned:auctions")) end
+local function ownedFooter() return { { label = REFRESH or "Refresh", onClick = queryOwned, opts = { icon = "reload" } } }, {} end
+local CANCEL_HINT = "Click to cancel it."
+local function fillOwned(r, i)
+	local o = AH.GetOwnedAuctionInfo(i)
+	if not o then return false end
+	local sold = o.status == Enum.AuctionStatus.Sold
+	rowItem(r, o.itemKey, AH.GetItemKeyInfo(o.itemKey) or NOINFO, nil, ("\195\151%d"):format(o.quantity), sold)
+	-- A bid shows green once someone bid; a sold one's money is on its way.
+	if sold then cellText(r, 1, AUCTION_HOUSE_INCOMING_AMOUNT or "Incoming", "textDim")
+	elseif o.bidAmount then cellMoney(r, 1, o.bidAmount, o.bidder and "success" or "textDim")
+	else cellText(r, 1, "") end
+	if o.buyoutAmount then cellMoney(r, 2, o.buyoutAmount, sold and "textDim" or nil) else cellText(r, 2, "") end
+	if o.timeLeftSeconds then cellText(r, 3, left(o.timeLeftSeconds, sold))
+	elseif sold then cellText(r, 3, "Sold", "textDim")
+	else cellText(r, 3, band(o.timeLeft)) end
+	cellsEnd(r, 4)
+	r.psClick, r.psHint, r.psData = cancel, sold and "Its money comes by mail." or CANCEL_HINT, o
+end
+
 local function paintOwned()
 	local n, sold = AH.GetNumOwnedAuctions(), 0
 	for i = 1, n do
@@ -1366,26 +1574,9 @@ local function paintOwned()
 	end
 	title("Your auctions", many(n, "%s auction", "%s auctions") .. (sold > 0 and (" \194\183 %d sold"):format(sold) or ""))
 	-- The stock list's refresh button.
-	ns.Footer(f, { { label = REFRESH or "Refresh", onClick = function() AH.QueryOwnedAuctions(sorts("owned:auctions")) end, opts = { icon = "reload" } } }, {})
-	local S = Enum.AuctionHouseSortOrder
-	-- The stock auctions list: name, bid, buyout, time left.
-	local cols = { { label = AUCTION_HOUSE_HEADER_BID_PRICE or "Bid", sort = S.Bid, w = 150 },
-		{ label = AUCTION_HOUSE_HEADER_BUYOUT_PRICE or "Buyout", sort = S.Buyout, w = 150 },
-		{ label = TIME_LEFT or "Time Left", sort = S.TimeRemaining, w = 90 } }
-	local y = header(24, { label = AUCTION_HOUSE_HEADER_ITEM or "Item", sort = S.Name }, cols, "owned:auctions",
-		function() AH.QueryOwnedAuctions(sorts("owned:auctions")) end)
-	for i = 1, n do
-		local o = AH.GetOwnedAuctionInfo(i)
-		local sold = o.status == Enum.AuctionStatus.Sold
-		-- A bid shows green once someone bid; a sold one's money is on its way.
-		local bidCell = sold and { text = AUCTION_HOUSE_INCOMING_AMOUNT or "Incoming", color = "textDim" }
-			or o.bidAmount and { money = o.bidAmount, color = o.bidder and "success" or "textDim" } or { text = "" }
-		fill(i, y, { key = o.itemKey, line = ("\195\151%d"):format(o.quantity), dim = sold,
-			cells = { bidCell, o.buyoutAmount and { money = o.buyoutAmount, color = sold and "textDim" or nil } or { text = "" },
-				o.timeLeftSeconds and left(o.timeLeftSeconds, sold) or (sold and { text = "Sold", color = "textDim" } or band(o.timeLeft)) },
-			click = cancel, data = o, hint = sold and "Its money comes by mail." or "Click to cancel it." }, cols)
-	end
-	return n, y, "You have no auctions."
+	footer("owned", ownedFooter)
+	local y = header(24, AUCTION_HOUSE_HEADER_ITEM or "Item", Enum.AuctionHouseSortOrder.Name, COLS.owned, "owned:auctions", queryOwned)
+	return n, y, "You have no auctions.", fillOwned, COLS.owned
 end
 
 -- One item of the player's auctions or bids, picked in the sidebar (the
@@ -1397,44 +1588,57 @@ local function queryOwn()
 	local info = own and AH.GetItemKeyInfo(own)
 	if info then AH.SendSearchQuery(own, sorts(ownCtx(info)), true) end
 end
+local function ownFooter() return { { label = REFRESH or "Refresh", onClick = queryOwn, opts = { icon = "reload" } } }, {} end
+
+local function fillOwnCommodity(r, i)
+	local d = AH.GetCommoditySearchResultInfo(own.itemID, i)
+	if not d then return false end
+	local mine = d.containsOwnerItem
+	rowItem(r, own, AH.GetItemKeyInfo(own) or NOINFO, nil, sellers(d))
+	cellMoney(r, 1, d.unitPrice, not mine and "textDim" or nil)
+	cellText(r, 2, count(d.quantity))
+	cellsEnd(r, 3)
+	r.psClick, r.psHint, r.psData = mine and cancel or nil, mine and CANCEL_HINT or nil, d
+end
+local function fillOwnItem(r, i)
+	local d = AH.GetItemSearchResultInfo(own, i)
+	if not d then return false end
+	local mine, status = d.containsOwnerItem, bidStatus(d)
+	local key = d.itemKey or own
+	rowItem(r, key, AH.GetItemKeyInfo(key) or NOINFO, nil, BID_TEXT[status] or sellers(d))
+	bidCell(r, 1, d, status)
+	if d.buyoutAmount then cellMoney(r, 2, d.buyoutAmount) else cellText(r, 2, "") end
+	cellText(r, 3, (d.quantity or 1) > 1 and count(d.quantity) or "")
+	timeLeft(r, 4, d)
+	cellsEnd(r, 5)
+	r.psClick, r.psHint, r.psData = mine and cancel or auctionClick, mine and CANCEL_HINT or "Click to buy it out, right-click to bid.", d
+end
 
 local function paintOwnItem()
-	local info = AH.GetItemKeyInfo(own) or {}
+	local info = AH.GetItemKeyInfo(own) or NOINFO
 	local listed = info.isCommodity and AH.GetNumCommoditySearchResults(own.itemID) or AH.GetNumItemSearchResults(own)
 	title(displayName(own, info) or "", many(listed, "%s listing", "%s listings"))
-	ns.Footer(f, { { label = REFRESH or "Refresh", onClick = queryOwn, opts = { icon = "reload" } } }, {})
-	local S = Enum.AuctionHouseSortOrder
-	local cols, y, n
-	if info.isCommodity then
-		cols = { { label = AUCTION_HOUSE_HEADER_UNIT_PRICE or "Unit Price", w = 170 }, { label = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Quantity", w = 110 } }
-		y = header(24, { label = AUCTION_HOUSE_HEADER_ITEM or "Item" }, cols)
-		n = AH.GetNumCommoditySearchResults(own.itemID)
-		for i = 1, n do
-			local r = AH.GetCommoditySearchResultInfo(own.itemID, i)
-			local mine = r.containsOwnerItem
-			fill(i, y, { key = own, line = sellers(r), cells = { { money = r.unitPrice, color = not mine and "textDim" or nil }, { text = count(r.quantity) } },
-				data = r, click = mine and cancel or nil, hint = mine and "Click to cancel it." or nil }, cols)
-		end
-	else
-		cols = { { label = AUCTION_HOUSE_HEADER_BID_PRICE or "Bid", sort = S.Bid, w = 150 },
-			{ label = AUCTION_HOUSE_HEADER_BUYOUT_PRICE or "Buyout", sort = S.Buyout, w = 150 },
-			{ label = "", w = 60 }, { label = TIME_LEFT or "Time Left", w = 90 } }
-		y = header(24, { label = AUCTION_HOUSE_HEADER_ITEM or "Item" }, cols, ownCtx(info), queryOwn)
-		n = AH.GetNumItemSearchResults(own)
-		for i = 1, n do
-			local r = AH.GetItemSearchResultInfo(own, i)
-			local mine, status = r.containsOwnerItem, bidStatus(r)
-			fill(i, y, { key = r.itemKey or own, line = BID_TEXT[status] or sellers(r),
-				cells = { (r.bidAmount or r.minBid) and { money = r.bidAmount or r.minBid, color = BID_COLOR[status] or (r.bidAmount and "textDim" or "textMuted") } or { text = "" },
-					r.buyoutAmount and { money = r.buyoutAmount } or { text = "" }, { text = (r.quantity or 1) > 1 and count(r.quantity) or "" },
-					r.timeLeftSeconds and left(r.timeLeftSeconds) or band(r.timeLeft) },
-				data = r, click = mine and cancel or auctionClick, hint = mine and "Click to cancel it." or "Click to buy it out, right-click to bid." }, cols)
-		end
-	end
-	return n, y, "None listed."
+	footer("own", ownFooter)
+	local item = AUCTION_HOUSE_HEADER_ITEM or "Item"
+	if info.isCommodity then return listed, header(24, item, nil, COLS.commodity), "None listed.", fillOwnCommodity, COLS.commodity end
+	return listed, header(24, item, nil, COLS.ownItem, ownCtx(info), queryOwn), "None listed.", fillOwnItem, COLS.ownItem
 end
 
 -- Bids: the auctions the player bid on (QueryBids), as the stock Bids tab.
+local BID_HINT = "Click to buy it out, right-click to bid."
+local function bidsFooter() return { { label = REFRESH or "Refresh", onClick = queryBids, opts = { icon = "reload" } } }, {} end
+local function fillBid(r, i)
+	local b = AH.GetBidInfo(i)
+	if not b then return false end
+	local status = bidStatus(b)
+	rowItem(r, b.itemKey, AH.GetItemKeyInfo(b.itemKey) or NOINFO, nil, BID_TEXT[status])
+	if b.bidAmount then cellMoney(r, 1, b.bidAmount, BID_COLOR[status] or "textDim") else cellText(r, 1, "") end
+	if b.buyoutAmount then cellCost(r, 2, b.buyoutAmount) else cellText(r, 2, "") end
+	cellText(r, 3, band(b.timeLeft))
+	cellsEnd(r, 4)
+	r.psClick, r.psHint, r.psData = auctionClick, BID_HINT, b
+end
+
 local function paintBids()
 	local n, lost = AH.GetNumBids(), 0
 	for i = 1, n do
@@ -1442,21 +1646,9 @@ local function paintBids()
 		if b and bidStatus(b) == "outbid" then lost = lost + 1 end
 	end
 	title(AUCTION_HOUSE_BIDS_SUB_TAB or "Bids", many(n, "%s bid", "%s bids") .. (lost > 0 and (" \194\183 %d outbid"):format(lost) or ""))
-	ns.Footer(f, { { label = REFRESH or "Refresh", onClick = queryBids, opts = { icon = "reload" } } }, {})
-	local S = Enum.AuctionHouseSortOrder
-	local cols = { { label = AUCTION_HOUSE_HEADER_BID_PRICE or "Bid", sort = S.Bid, w = 150 },
-		{ label = AUCTION_HOUSE_HEADER_BUYOUT_PRICE or "Buyout", sort = S.Buyout, w = 150 },
-		{ label = TIME_LEFT or "Time Left", w = 110 } }
-	local y = header(24, { label = AUCTION_HOUSE_HEADER_ITEM or "Item", sort = S.Name }, cols, "owned:bids", queryBids)
-	for i = 1, n do
-		local b = AH.GetBidInfo(i)
-		local status = bidStatus(b)
-		fill(i, y, { key = b.itemKey, line = BID_TEXT[status],
-			cells = { b.bidAmount and { money = b.bidAmount, color = BID_COLOR[status] or "textDim" } or { text = "" },
-				b.buyoutAmount and cost(b.buyoutAmount) or { text = "" }, band(b.timeLeft) },
-			click = auctionClick, data = b, hint = "Click to buy it out, right-click to bid." }, cols)
-	end
-	return n, y, "You have no bids."
+	footer("bids", bidsFooter)
+	local y = header(24, AUCTION_HOUSE_HEADER_ITEM or "Item", Enum.AuctionHouseSortOrder.Name, COLS.bids, "owned:bids", queryBids)
+	return n, y, "You have no bids.", fillBid, COLS.bids
 end
 
 ---------------------------------------------------------------------------
@@ -1467,6 +1659,7 @@ local TABS = { { key = "buy", label = "Buy" }, { key = "sell", label = "Sell" },
 
 local function selectTab(k)
 	tab, own = k, nil
+	toTop()
 	if k == "auctions" then AH.QueryOwnedAuctions(sorts("owned:auctions")) end
 	if k == "bids" then queryBids() end
 	paint()
@@ -1491,7 +1684,11 @@ local function build()
 	f.NavScroll:SetPoint("BOTTOMRIGHT", f.Sidebar, "BOTTOMRIGHT", -1, 0)
 	-- Enter searches: each query counts against the client's throttle, so not per keystroke.
 	f.Search:HookScript("OnEnterPressed", browse)
-	f.Scroll:HookScript("OnVerticalScroll", function() moreResults() end)
+	-- A scroll refills the pooled rows (only when the first one shown changes).
+	f.Scroll:HookScript("OnVerticalScroll", function()
+		refill()
+		moreResults()
+	end)
 	-- The search options at the tab row's end, the search in their dropdown,
 	-- lit while a search is typed or an option set.
 	ns.SearchInFilter(f, filterMenu)
@@ -1516,7 +1713,7 @@ local function build()
 	local strip = CreateFrame("Frame", nil, f.Body)
 	strip:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -24)
 	strip:SetSize(f.BodyWidth, 28)
-	strip.Stepper = ns.Stepper(strip, { get = function() return view.n end, set = function(n) view.n = n; paint() end,
+	strip.Stepper = ns.Stepper(strip, { get = function() return view.n end, set = function(n) view.n = n; paintPage() end,
 		max = function() return math.max(1, aggregate(view.info.itemID, math.huge)) end })
 	strip.Stepper:SetPoint("LEFT", strip, "LEFT", 0, 0)
 	local t = W.Text(strip, "small", "textDim")
@@ -1572,8 +1769,9 @@ local function paintNav()
 		if own and not found then own = nil end
 		W.ShellNav(f, nav, found or "all", function(k)
 			own = keys[k]
-			paint()
+			toTop()
 			queryOwn()
+			paint()
 		end)
 		for _, b in ipairs(f.navButtons) do
 			b.Icon:ClearAllPoints()
@@ -1593,7 +1791,7 @@ local function paintNav()
 	end
 	walk(tree, "", 0)
 	if tokenShown() then nav[#nav + 1] = { key = "token", label = TOKEN_FILTER_LABEL or "WoW Token" } end
-	local active = tab == "buy" and not view and searched and ((searched == "fav" or searched == "token") and searched or table.concat(sel, ".") .. (#sel > 0 and "." or "")) or false
+	local active = tab == "buy" and not view and (searched or #sel > 0) and ((searched == "fav" or searched == "token") and searched or table.concat(sel, ".") .. (#sel > 0 and "." or "")) or false
 	W.ShellNav(f, nav, active, function(k)
 		if k == "token" then return tokenPage() end
 		if k == "fav" then
@@ -1606,8 +1804,11 @@ local function paintNav()
 		local on = #path > 0
 		for d, i in ipairs(path) do on = on and sel[d] == i end
 		if on then table.remove(path) end
-		sel = path
-		browse()
+		-- Only picked, as the stock OnFilterClicked: the search goes on Enter or Search.
+		sel, tab = path, "buy"
+		if view then view = nil; toTop() end
+		if searched == "fav" or searched == "token" then searched, browseFailed = nil, nil end
+		paint()
 	end)
 	for i, b in ipairs(f.navButtons) do
 		local d = depth[i] or 0
@@ -1621,8 +1822,8 @@ end
 -- for (the stock lists' refresh callbacks, RequestMore*Results), once per page.
 local askedMore
 function moreResults()
-	local l = f.psList
-	if not l or l.n == 0 or tab ~= "buy" then return end
+	local l = list
+	if l.n == 0 or tab ~= "buy" then return end
 	local last = (f.Scroll:GetVerticalScroll() + f.psViewH - l.top) / ROW_H
 	if l.n - last >= 30 then return end
 	local mark = (view and view.key.itemID or "browse") .. ":" .. l.n
@@ -1637,6 +1838,39 @@ function moreResults()
 	end
 end
 
+-- The page shown: its title, footer and header (each laid out again only
+-- when it changed) and its rows. What a data event repaints.
+local function page()
+	if tab == "sell" then return paintSell()
+	elseif own and (tab == "auctions" or tab == "bids") then return paintOwnItem()
+	elseif tab == "auctions" then return paintOwned()
+	elseif tab == "bids" then return paintBids()
+	elseif searched == "token" and not view then return paintToken()
+	elseif not view then return paintBrowse()
+	elseif view.info.isCommodity then return paintCommodity() end
+	return paintItem()
+end
+
+function paintPage()
+	headUsed = false
+	local n, top, empty, fill, cols = page()
+	if not headUsed then
+		for _, h in ipairs(heads) do h:Hide() end
+		headKey = nil
+	end
+	list.n, list.top, list.fill, list.cols = n, top, fill, cols
+	f.psEmpty:ClearAllPoints()
+	f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -top)
+	f.psEmpty:SetText(empty or "")
+	W.Color(f.psEmpty, browseFailed and tab == "buy" and not view and "danger" or "textDim")
+	f.psEmpty:SetShown(n == 0 and empty ~= nil)
+	W.ShellBody(f, top + math.max(1, n) * ROW_H + 24)
+	refill(true)
+	moreResults()
+end
+
+-- Everything: the tabs, the sidebar, the tab row's tools, then the page.
+-- For a change of page, tab or category.
 function paint()
 	ns.TopNav(f, TABS, tab, selectTab)
 	-- W.ShellNav sizes its rows' view to the shell's footer line; ours runs to the column's foot.
@@ -1646,32 +1880,40 @@ function paint()
 	W.SetIconState(f.psFilter, on > 0 or (f.Search:GetText() or "") ~= "")
 	f.psFilter.psTip = on > 0 and ("Search and filter (%d on)"):format(on) or "Search and filter"
 	ns.SetMoney(money, GetMoney())
-	local commodity = tab == "buy" and view and view.info.isCommodity
 	f.psSell:SetShown(tab == "sell")
-	f.psBuy:SetShown(commodity and true or false)
-	for _, h in ipairs(heads) do h:Hide() end
-	local n, top, empty
-	if tab == "sell" then n, top, empty = paintSell()
-	elseif own and (tab == "auctions" or tab == "bids") then n, top, empty = paintOwnItem()
-	elseif tab == "auctions" then n, top, empty = paintOwned()
-	elseif tab == "bids" then n, top, empty = paintBids()
-	elseif searched == "token" and not view then n, top, empty = paintToken()
-	elseif not view then n, top, empty = paintBrowse()
-	elseif commodity then n, top, empty = paintCommodity()
-	else n, top, empty = paintItem() end
-	for k = n + 1, #rows do rows[k]:Hide() end
-	f.psEmpty:ClearAllPoints()
-	f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -top)
-	f.psEmpty:SetText(empty or "")
-	W.Color(f.psEmpty, browseFailed and tab == "buy" and not view and "danger" or "textDim")
-	f.psEmpty:SetShown(n == 0 and empty ~= nil)
-	W.ShellBody(f, top + math.max(1, n) * ROW_H + 24)
-	f.psList = { n = n, top = top }
-	moreResults()
+	f.psBuy:SetShown(tab == "buy" and view and view.info.isCommodity and true or false)
+	paintPage()
+end
+
+-- What the client sends (results, item info) repaints at most once a frame,
+-- the next one: `full` for the sidebar too (the items among the player's
+-- auctions and bids, the favorites).
+local queued
+function later(full)
+	if not (f and f:IsShown()) then return end
+	if queued then
+		if full then queued = "full" end
+		return
+	end
+	queued = full and "full" or "page"
+	C_Timer.After(0, function()
+		local q = queued
+		queued = nil
+		if not f:IsShown() then return end
+		if q == "full" then paint() else paintPage() end
+	end)
+end
+
+-- A new result set starts at its top; more rows added keep the offset.
+function toTop()
+	if not f then return end
+	list.first = nil
+	f.Scroll:SetVerticalScroll(0)
 end
 
 function M.Show()
 	tree = tree or buildTree()
+	if not COLS then makeCols() end
 	if not f then build() end
 	tab = "buy"
 	paint()
@@ -1745,39 +1987,64 @@ function M.Enable()
 	ns.Interaction("auction", { Enum.PlayerInteractionType.Auctioneer }, { frame = NAME, bags = true,
 		close = function() C_AuctionHouse.CloseAuctionHouse() end, internal = { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }, events = { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" } })
 	local function shown() return f and f:IsShown() end
-	local function changed() if shown() then paint() end end
 	bagDoor(shown)
-	for _, e in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "ITEM_KEY_ITEM_INFO_RECEIVED",
-		"OWNED_AUCTIONS_UPDATED", "PLAYER_MONEY", "AUCTION_HOUSE_FAVORITES_UPDATED", "BID_ADDED",
-		"AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT",
-		"ITEM_SEARCH_RESULTS_ADDED", "COMMODITY_SEARCH_RESULTS_ADDED", "EXTRA_BROWSE_INFO_RECEIVED" }) do
-		Polestar.RegisterEvent(e, changed)
-	end
-	Polestar.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, id) listed(id); changed() end)
-	Polestar.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key) listed(key and key.itemID); changed() end)
+	-- Each event repaints only the part it changes (later: once a frame).
+	local function browsing() return tab == "buy" and not view end
+	local function browseChanged() if browsing() then later() end end
+	Polestar.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", browseChanged)
+	Polestar.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", browseChanged)
+	-- An item's listings: the item's view, one of the player's, or Sell's.
+	local function listingsChanged() if view or own or tab == "sell" then later() end end
+	Polestar.RegisterEvent("ITEM_SEARCH_RESULTS_ADDED", listingsChanged)
+	Polestar.RegisterEvent("COMMODITY_SEARCH_RESULTS_ADDED", listingsChanged)
+	Polestar.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, id) listed(id); listingsChanged() end)
+	Polestar.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key) listed(key and key.itemID); listingsChanged() end)
+	-- One item's info, once per item: its rows; the sidebar and band only where they name it.
+	Polestar.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, id)
+		if not shown() then return end
+		refillItem(id)
+		if tab == "auctions" or tab == "bids" or (view and view.key.itemID == id) or (tab == "sell" and sell.key and sell.key.itemID == id) then later(true) end
+	end)
+	Polestar.RegisterEvent("EXTRA_BROWSE_INFO_RECEIVED", function(_, id) refillItem(id) end)
+	Polestar.RegisterEvent("OWNED_AUCTIONS_UPDATED", function() if tab == "auctions" then later(true) end end)
+	Polestar.RegisterEvent("BID_ADDED", function() if tab == "bids" or view or own then later() end end)
+	Polestar.RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED", function() if tab == "buy" then later(true) end end)
+	-- Money: its line; Sell's deposit and Post at once; the prices' colours.
+	Polestar.RegisterEvent("PLAYER_MONEY", function()
+		if not shown() then return end
+		ns.SetMoney(money, GetMoney())
+		if tab == "sell" then sellState() else later() end
+	end)
+	-- The throttle: only Sell's Post.
+	Polestar.RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", sellState)
+	Polestar.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", sellState)
 	Polestar.RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total) quoted(unit, total) end)
 	Polestar.RegisterEvent("COMMODITY_PRICE_UNAVAILABLE", function() if quote then lost("None left at that price. Search again.") end end)
 	Polestar.RegisterEvent("COMMODITY_PURCHASE_FAILED", function() lost("The purchase failed. Search again.") end)
 	Polestar.RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function()
 		PlaySound(SOUNDKIT.LOOT_WINDOW_COIN_SOUND)
 		-- Back to one, as the stock buy display after a purchase.
-		if view then view.n = 1 end
-		research()
+		-- The listings refreshed in place, as the stock buy dialog's OnHide.
+		if view then
+			view.n = 1
+			refresh()
+			if shown() then paintPage() end
+		end
 	end)
-	Polestar.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", research)
+	Polestar.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() if view then refresh() end end)
 	Polestar.RegisterEvent("TOKEN_BUY_RESULT", tokenBought)
 	Polestar.RegisterEvent("TOKEN_MARKET_PRICE_UPDATED", function(_, result)
 		if result == LE_TOKEN_RESULT_ERROR_DISABLED then token.disabled = true end
-		changed()
+		if searched == "token" then later() end
 	end)
 	Polestar.RegisterEvent("TOKEN_STATUS_CHANGED", function()
 		token.disabled = C_WowTokenPublic and not C_WowTokenPublic.GetCommerceSystemStatus()
 		if shown() and searched == "token" then C_WowTokenPublic.UpdateMarketPrice() end
-		changed()
+		if searched == "token" then later() end
 	end)
 	Polestar.RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function()
 		browseFailed = true
-		changed()
+		browseChanged()
 	end)
 	-- A bidder's name come in: the tooltip showing it, again.
 	Polestar.RegisterEvent("OWNED_AUCTION_BIDDER_INFO_RECEIVED", function(_, id, name)
@@ -1801,7 +2068,8 @@ function M.Enable()
 	end) end
 	Polestar.RegisterEvent("BIDS_UPDATED", function()
 		bidsUpdated()
-		changed()
+		-- The Bids tab and its sidebar; the outbid marks on a listing.
+		if tab == "bids" then later(true) elseif view or own then later() end
 	end)
 	-- Someone outbid the player, or bid on theirs: asked again, as the stock Auctions tab.
 	Polestar.RegisterEvent("AUCTION_HOUSE_NEW_BID_RECEIVED", function()

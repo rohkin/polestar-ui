@@ -29,11 +29,28 @@ ours is on.
   (`RequestOwnedAuctionBidderInfo`). Ctrl-click dresses up, shift-click links
   in chat. Long lists ask for their next page within 30 rows of the end
   (`RequestMore*Results`).
+- **Performance:** every list is virtual: a pool of rows as many as the view
+  holds (and one more), placed at their results' places in a scroll child as
+  tall as the whole list, filled again only when a scroll changes the first
+  row shown (browse results read once per page paint, listings by index). A
+  row is anchored once per column set (each list's set made once,
+  `makeCols`) and writes a cell only when its value changed. The tabs,
+  sidebar and filter glyph repaint on a change of page, tab or category
+  (`paint`); the footer and header rebuild only when their key changes.
+  Events go to what they change: `ITEM_KEY_ITEM_INFO_RECEIVED` and
+  `EXTRA_BROWSE_INFO_RECEIVED` refill only that item's rows; results,
+  listings, owned auctions and bids repaint the page (or the sidebar too) at
+  most once a frame (`later`, `C_Timer.After(0)`); the throttle events only
+  Sell's Post; `PLAYER_MONEY` the money line, Sell's Post at once and the
+  prices' colours. Sell's fields repaint only the deposit, total, reason and
+  Post (`sellState`). A new search, sort, page or item starts the list at its
+  top; rows added keep the place.
 - **Buy:** the category column is the stock category tree, built as Camelot's
   `Blizzard_AuctionData.lua` builds it (names from the client): a category
   picked opens its subcategories under it, a subcategory its own, indented;
-  a click on one on the picked path closes it. Each searches with its item
-  class filters. All, Favorites (dimmed with none), and the WoW Token where
+  a click on one on the picked path closes it. A click only picks it, as the
+  stock `OnFilterClicked`; the search (Enter, or the Search button) goes with
+  its item class filters. All, Favorites (dimmed with none), and the WoW Token where
   the client shows it (`C_WowTokenUI.ShouldDisplayInAuctionHouse`). The
   search sends on Enter (closing the dropdown); a link shift-clicked with no chat line open
   fills it. The sliders button holds the stock search options: a level
@@ -108,7 +125,9 @@ ours is on.
   `auction-categories`, `auction-filters`, `auction-favorites`,
   `auction-commodity`, `auction-item`, `auction-sell`, `auction-sell-list`,
   `auction-bags`, `auction-owned`, `auction-owned-item`, `auction-bids`,
-  `auction-links`, `auction-token`, `auction-game-looks` (Forever's looks:
+  `auction-links`, `auction-scroll` (500 results: the pool, a scroll's
+  refill, an item's info repainting only its rows, the next page keeping the
+  place), `auction-token`, `auction-game-looks` (Forever's looks:
   the skin's tab row and pad, the tab row's parts, no lockup). They also check the band's counts,
   the one-line row, the filter count and Clear filters, Post's reason in its
   tooltip, the well's hint and no bag button while targeting.

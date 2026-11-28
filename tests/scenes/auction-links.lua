@@ -59,4 +59,6 @@ assert(tip():find("High bidder: Thrall", 1, true), "the bidder not shown as it c
 f.tabButtons[1]:Click()
 search("bread")
 stub.fire("AUCTION_HOUSE_BROWSE_FAILURE")
+-- The client's answers repaint on the next frame (once however many come).
+stub.advance(0)
 assert(f.psEmpty:IsShown() and tostring(f.psEmpty:GetText()):find("could not", 1, true), "the failure not said")

@@ -53,5 +53,7 @@ f.tabButtons[3]:Click()
 nav("Wool Cloth"):Click()
 table.remove(stub.owned, 1)
 stub.fire("OWNED_AUCTIONS_UPDATED")
+-- The client's answers repaint on the next frame.
+stub.advance(0)
 assert(tostring(f.Title:GetText()) == "Your auctions" and nav("All auctions").Selected:IsShown(), "not back to all")
 nav("Whirlwind Axe (42)"):Click()

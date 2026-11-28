@@ -1668,9 +1668,12 @@ function ns.Interaction(key, types, o)
 	if not RegisterPlayerInteraction then return end
 	for _, e in ipairs(o.internal or {}) do GameEvent.UnregisterInternalEvent(e) end
 	local hooked, ended
+	local function shown() return _G[o.frame] and _G[o.frame]:IsShown() end
 	local info = {
 		frame = o.frame,
 		showFunc = function()
+			-- Already open (the other route came first): not opened again.
+			if shown() then return end
 			ns.Show(key)
 			local f = _G[o.frame]
 			-- Not opened: end the interaction, as the stock show does.
@@ -1692,7 +1695,6 @@ function ns.Interaction(key, types, o)
 		end,
 	}
 	for _, t in ipairs(types) do RegisterPlayerInteraction(t, info) end
-	local function shown() return _G[o.frame] and _G[o.frame]:IsShown() end
 	if o.events then
 		Polestar.RegisterEvent(o.events[1], function() if not shown() then info.showFunc() end end)
 		Polestar.RegisterEvent(o.events[2], function() if shown() then info.hideFunc() end end)
