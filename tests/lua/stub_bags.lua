@@ -43,6 +43,22 @@ stub.used, stub.picked, stub.sortedBags = {}, nil, 0
 C_Container = C_Container or {}
 function C_Container.GetContainerNumSlots(bag) return stub.bagSlots[bag] or 0 end
 function GetKeyRingSize() return stub.bagSlots[-2] end
+stub.bagNames = { [0] = "Backpack", "Netherweave Bag", "Mooncloth Bag", "Traveler's Backpack", "Runecloth Bag", "Satchel of Reagents" }
+function C_Container.GetBagName(bag) return stub.bagNames[bag] end
+-- A bag's settings (Enum.BagSlotFlags as mainline's); stub.bagFlags["bag:flag"], stub.backpackFlags.
+Enum.BagSlotFlags = { DisableAutoSort = 1, ClassEquipment = 2, ClassConsumables = 4, ClassProfessionGoods = 8, ClassJunk = 16,
+	ClassQuestItems = 32, ExcludeJunkSell = 64, ClassReagents = 128 }
+stub.bagFlags, stub.backpackFlags = {}, {}
+function C_Container.GetBagSlotFlag(bag, flag) return stub.bagFlags[bag .. ":" .. flag] or false end
+function C_Container.SetBagSlotFlag(bag, flag, on)
+	stub.bagFlags[bag .. ":" .. flag] = on or nil
+	stub.fire("BAG_SLOT_FLAGS_UPDATED", bag)
+end
+function C_Container.GetBackpackAutosortDisabled() return stub.backpackFlags.sort or false end
+function C_Container.SetBackpackAutosortDisabled(on) stub.backpackFlags.sort = on end
+function C_Container.GetBackpackSellJunkDisabled() return stub.backpackFlags.junk or false end
+function C_Container.SetBackpackSellJunkDisabled(on) stub.backpackFlags.junk = on end
+function IsInventoryItemProfessionBag(unit, inv) return inv == 34 end -- bag 4 (inventory slot 34): no assign rows
 local function slotOf(bag, slot) return (stub.bags[bag] or {})[slot] end
 function C_Container.GetContainerItemInfo(bag, slot)
 	local s = slotOf(bag, slot)
@@ -249,7 +265,7 @@ end
 stub.bindings.OPENALLBAGS, stub.bindings.TOGGLEBACKPACK, stub.bindings.TOGGLEBAG2 = { "B" }, { "F12" }, { "F10" }
 stub.bindingRun.OPENALLBAGS = function() ToggleAllBags() end
 stub.bindingRun.TOGGLEBACKPACK = function() ToggleBackpack() end
-stub.bindingRun.TOGGLEBAG2 = function() ToggleBag(2) end
+stub.bindingRun.TOGGLEBAG2 = function() ToggleBag(3) end -- Bindings: TOGGLEBAG1 is bag 4
 function stub.clickBackpack() if IsShiftKeyDown() then ToggleAllBags() else ToggleBackpack() end end
 function stub.clickBagSlot(id) ToggleBag(id) end
 -- An enchant chosen, waiting for its item (GameEvent.HandleEnchantSpellSelected).

@@ -1823,6 +1823,17 @@ function ns.SetDocked(on)
 	layout()
 end
 
+-- The bags dock on their own (PolestarUIDB.bagsFree turns it off): docked, they
+-- open where the game's do, each bag's window stacked on the last, and none
+-- drags; free, each is dragged where the player likes and kept there
+-- (Modules/Bags.lua, M.Restack).
+function ns.BagsDocked() return not PolestarUIDB.bagsFree end
+function ns.SetBagsDocked(on)
+	PolestarUIDB.bagsFree = not on or nil
+	local m = ns.modules.bags
+	if m and m.Restack then m.Restack() end
+end
+
 -- W.Shell parents to Polestar's layer (Polestar.UIParent), which hiding
 -- Polestar hides; ours stand in for the game's windows, so they hang off
 -- UIParent (no secure child: allowed in combat too).
@@ -1839,7 +1850,7 @@ hooksecurefunc(Polestar.Widgets, "Modal", function() if PolestarModal:GetParent(
 -- right, clear of the right action bars), then draggable and kept where the
 -- player leaves it (PolestarUIDB.pos, by its name). Polestar's Move frames
 -- (Polestar.Movers) places it too, through that same saved place; `label`
--- names its box there.
+-- names its box there; `enabled()` false: no box (a docked bag's window).
 local function floatPoint(f)
 	local p = PolestarUIDB.pos[f:GetName()]
 	if p then return "TOPLEFT", "BOTTOMLEFT", p[1], p[2] end
@@ -1850,7 +1861,7 @@ local function floatPlace(f)
 	f:ClearAllPoints()
 	f:SetPoint(point, UIParent, rel, x, y)
 end
-function ns.Float(f, label)
+function ns.Float(f, label, enabled)
 	offLayer(f)
 	local key = f:GetName()
 	floatPlace(f)
@@ -1865,7 +1876,7 @@ function ns.Float(f, label)
 	local Movers = Polestar.Movers
 	if not Movers then return end
 	local function k() return f:GetEffectiveScale() / UIParent:GetEffectiveScale() end
-	Movers.Register({ key = key, label = label or key, frame = function() return f end,
+	Movers.Register({ key = key, label = label or key, frame = function() return f end, enabled = enabled,
 		anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
 		get = function()
 			local point, rel, x, y = floatPoint(f)
@@ -2166,10 +2177,13 @@ if not Polestar.GamepadUI() then
 		if key == "dock" then
 			if state == "on" or state == "off" then ns.SetDocked(state == "on") end
 			say("windows " .. (ns.Docked() and "dock as the game's do" or "move freely") .. " (/pui dock on|off)")
+		elseif key == "bagdock" then
+			if state == "on" or state == "off" then ns.SetBagsDocked(state == "on") end
+			say("bags " .. (ns.BagsDocked() and "stack as the game's do" or "move freely") .. " (/pui bagdock on|off)")
 		elseif key == "" then
 			ns.ShowSettings()
 		elseif not ns.modules[key] then
-			say("/pui opens the settings. Windows (on: Polestar's, off: the game's): /pui <window> on|off, /pui dock on|off")
+			say("/pui opens the settings. Windows (on: Polestar's, off: the game's): /pui <window> on|off, /pui dock on|off, /pui bagdock on|off")
 			for _, k in ipairs(ns.order) do say("  " .. k .. ": " .. stateOf(k)) end
 		elseif state == "on" or state == "off" then
 			ns.Switch(key, state == "on")

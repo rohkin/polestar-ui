@@ -1,5 +1,6 @@
 #### Bags (`ContainerFrameCombinedBags`, `ContainerFrame1`..`N`) — Risk: high
-**Stage 1 built** (`Modules/Bags.lua`); stages 2-4 below are still the plan.
+**Stage 1 built** (`Modules/Bags.lua`), plus the separate look (a window per
+bag); the rest of stages 2-4 below is still the plan.
 Made with the `stock-to-polestar` skill.
 
 ## As built (stage 1)
@@ -14,10 +15,36 @@ Made with the `stock-to-polestar` skill.
   secret free count is read).
 - **First row:** the equipped bags (backpack, bags 1-4, reagent bag; 28px
   wells, icon and `SetInventoryItem` tooltip only) and the money (`ns.Money`).
-- **Grid:** one grid whatever `combinedBags` says: backpack and bags 1-4,
+- **Grid (combined, `combinedBags` 1):** one grid: backpack and bags 1-4,
   then the reagent bag on a new row, then the keyring (while
-  `C_ActionBar.ShouldShowKeyring()` and `showKeyring`) on a new row, so every
-  bag is reachable before stage 2's sections. Each slot is the stock
+  `C_ActionBar.ShouldShowKeyring()` and `showKeyring`) on a new row
+  (deviation: stock gives the reagent bag and keyring frames of their own in
+  this look too).
+- **Separate (`combinedBags` 0), a window per bag as stock's
+  `ContainerFrameN`, as small** (user feedback: the shell's band, tab row and
+  footer per bag were far too big): not a `W.Shell` but a plain frame of
+  ours, `Theme.Skin(f, "window")`, on the Menu scale (`ui.menuScale` x
+  `W.SETTINGS_SCALE_BASE`, followed on `SETTING_CHANGED`): a 24 head (the
+  shell's band and rim through `H.Head`, repainted on `Theme.OnChanged`; the
+  bag's name, `C_Container.GetBagName`, in `label`, on a button doing the
+  stock portrait's job (below); a 20 close; while unlocked dragged by the
+  head or the name with `StartMoving`, dropped as `TOPLEFT` off UIParent's
+  `BOTTOMLEFT` so `ns.Float` keeps it), then the grid at 4 columns (stock's),
+  8 padding. Wells are the combined window's (36, 4 apart). Size: 172 wide
+  (stock 178), a 12-slot bag 152 high (stock about 170). The backpack's
+  window (`PolestarUIBagsBackpack`) adds a 22 row with the search
+  (`W.SearchBox`) and Clean up (a "layers" icon button), the money under the
+  grid, and the "..." menu (Combine bags, Use game window); no strip (the
+  game's bag bar is on screen) and no free count, as stock. Bags 1-4 and the
+  reagent bag are `PolestarUIBagsBag<n>`, the keyring
+  `PolestarUIBagsKeyring`. Each is `ns.Float`ed (its own `PolestarUIDB.pos`
+  and Move frames label: "Backpack", "Bag 1".."Bag 4", "Reagent bag",
+  "Keyring"); the shown ones stack as `UpdateContainerFrameAnchors`: in open
+  order, up from the bottom right (`-(right bars + 10)`, 85), 8 apart, a new
+  column 11 to the left when the screen height runs out; a closed one leaves
+  no gap. A bag's holder frame is moved to
+  the grid of the window showing it (one set of wells per bag, whatever the
+  look). Each slot is the stock
   `ContainerFrameItemButtonTemplate`, named `PolestarUIBagsItem<n>`, on a
   holder frame per bag (`holder:SetID(bag)`), `SetID(slot)`,
   `RegisterForClicks("AnyUp")` (live check 5: the template's own does not
@@ -31,17 +58,52 @@ Made with the `stock-to-polestar` skill.
   accent edge on a child frame, pulsing, from `C_NewItems` (kept past a
   stock close, which clears the flags); hover clears it (hooked `OnEnter`), closing ours
   clears every flag (`RemoveNewItem`, as `UpdateNewItemList`).
+- **Docking (`ns.BagsDocked`, `PolestarUIDB.bagsFree`; default docked),
+  as the windows' dock but its own:** docked, every shown bag window (and
+  the combined one, at the stock combined frame's place, the stack's first)
+  is placed by the stack, none drags (the head's drag and the shell's
+  `IsMovable` refuse), Move frames shows no box (`ns.Float(f, label,
+  enabled)`, the mover spec's `enabled`), and a saved place is ignored but
+  kept. Unlocked: each drags (head; the shell's header for the combined
+  one) and Move frames places it, a saved place is kept and the stack
+  skips it; one never dragged still stacks. Locking again snaps them all
+  back (`M.Restack`). Switched by "Unlock bags" / "Lock bags" in the
+  "..." menu (combined window and separate backpack), `/pui bagdock on|off`,
+  and "Dock bags" under Docking on our settings page.
+- **Bag settings (the stock portrait's menu, `ContainerFrame_OnLoad`):** a
+  separate window's name is a button: hover shows the stock portrait's
+  tooltip (the bag's name in its quality colour, its key, "Assigned to: ...",
+  "Click for Bag Settings"), a click opens the menu: "Assign to Bag:"
+  Equipment, Consumables, Profession Goods, Junk, Quest Items, Reagents
+  (bags 1-4 only, not a profession bag: `ContainerFrame_CanContainerUseFilterMenu`),
+  "Ignore this bag": Cleanup, Sell Junk (the backpack's through
+  `C_Container.Get/SetBackpackAutosortDisabled` / `...SellJunkDisabled`,
+  a bag's through `DisableAutoSort` / `ExcludeJunkSell`), then "Convert to
+  combined bag" (backpack and bags 1-4). No menu on the keyring. Each row
+  writes `C_Container.SetBagSlotFlag` directly, never the stock
+  `ContainerFrameSettingsManager` (our write would taint it). Combined, a
+  right-click on a strip bag opens that bag's menu (stock's combined
+  portrait lists every bag as a submenu); the strip's tooltip lists its
+  filters too. Not built: the stock portrait's filter icon.
 - **Footer:** "Clean up" (`UI_BAG_SORTING_01`, `C_Container.SortBags`).
-- **"..." menu:** "Combine bags" / "Separate bags" (`combinedBags`), then
-  "Use game window" (live: ours closes, the game's keys and bag bar show
-  the stock bags at once). Until stage 2 the separate look still
-  draws one grid in ours; the CVar is what the game's own bags follow.
-- **Doors:** `ns.Doors` keys `OPENALLBAGS`, `TOGGLEBACKPACK`,
-  `TOGGLEBAG1`..`4`, `TOGGLEREAGENTBAG1`: each toggles the whole window
-  (until stage 2's sections), checked against `ContainerFrame_AllowedToOpenBags`.
+- **"..." menu:** "Combine bags" / "Separate bags" (`combinedBags`), on the
+  combined window and the separate backpack's, then "Use game window" (live: ours closes, the game's keys
+  and bag bar show the stock bags at once). Switching is live, as
+  `OnCombinedBagSettingChanged`: every bag closes, the CVar changes, and the
+  bags that were open open again in the new look. `CVAR_UPDATE` for
+  `combinedBags` (the game's own setting) does the same.
+- **Doors:** `ns.Doors` keys `OPENALLBAGS` (stock `ToggleAllBags`: the open
+  bags close; unless all were open, the backpack and bags 1-5 open, not the
+  keyring), `TOGGLEBACKPACK` and `TOGGLEBAG1`..`4` (bags 4..1, as
+  `Bindings_Camelot.xml`), `TOGGLEREAGENTBAG1` (bag 5): stock `ToggleBag`,
+  that bag's window only; an open backpack closes every bag. Combined, each
+  toggles the one window. Checked against `ContainerFrame_AllowedToOpenBags`.
   Post-hooks (only while on): toggles `ToggleAllBags`, `ToggleBackpack`,
   `ToggleBag`; opens `OpenBag`, `OpenBackpack`, `OpenAllBags(frame)`,
-  `OpenAllBagsMatchingContext(frame)`; close `CloseAllBags(frame)`. The
+  `OpenAllBagsMatchingContext(frame)`; close `CloseAllBags(frame)`; each
+  records its bag id. Settled at the frame's end, outermost first:
+  `ToggleAllBags`, `ToggleBackpack`, `ToggleBag(id)`s, `OpenAllBags`, the
+  `OpenBag(id)`s (a context open naming none: the backpack), a close. The
   stock frames (`ContainerFrameCombinedBags`,
   `ContainerFrame1`..`NUM_CONTAINER_FRAMES`) are parked under a hidden frame
   of ours while on (docs/CLIENT.md rule 19): the game's calls open and close
@@ -52,8 +114,8 @@ Made with the `stock-to-polestar` skill.
   from ours. Ours plays the open and close sounds (the parked frames play
   none: that is their `OnShow`/`OnHide`).
 - **Opener:** `ns.OpenBags(f)` / `ns.CloseBags(f)` (Core): `ns.Interaction`'s
-  `o.bags` (Merchant, Bank, Mail, Auction) opens ours with `f` as opener, and
-  closes it only if `f` opened it; a hook's `OpenAllBags(frame)` and
+  `o.bags` (Merchant, Bank, Mail, Auction) opens every bag (unless one is
+  open) with `f` as opener, and closes them all only if `f` opened them; a hook's `OpenAllBags(frame)` and
   `OpenAllBagsMatchingContext(frame)` record the opener only when ours was
   closed.
 - **Enchants:** Forever opens the bags for an enchant through
@@ -77,8 +139,8 @@ Made with the `stock-to-polestar` skill.
   lights (it was the stock `OnShow`'s); with the Bag bar module on, every
   bag bar slot wears the accent while ours shows instead
   ([bagbar.md](bagbar.md)).
-- **Not in stage 1** (stage 2/3 below): sections (separate look, reagent bag,
-  keyring), the strip's equip/pick-up/hover light/filter menu, the backpack's
+- **Not built yet** (stage 2/3 below): the reagent bag and keyring as their
+  own windows in the combined look, the strip's equip/pick-up/hover light/filter menu, the backpack's
   locked extra slots, currencies, junk coin, crafting quality and warbound
   overlays, Polestar's upgrade arrow, step glow and quest mark. The split is
   the template's stock `StackSplitFrame` (decided); no search sync with the
@@ -93,7 +155,8 @@ Made with the `stock-to-polestar` skill.
   The layout, window height and footer (`relayout`) only on open, on
   `BAG_CONTAINER_UPDATE`, from the menu, and when a repaint finds a bag's
   slot count is no longer its wells'.
-- **Scenes:** `bags`, `bags-barclick`, `bags-combat`, `bags-npc`,
+- **Scenes:** `bags`, `bags-docked` (the stack without a gap, drag refused while docked, unlock, a drop kept, `/pui bagdock on` snapping back, the combined window's place and drag), `bags-separate` (keys, bag bar, B, the backpack's search and sort, sizes, the stack, bag settings, a
+  dragged window, the menu's swap both ways), `bags-barclick`, `bags-combat`, `bags-npc`,
   `bags-targeting`, `bags-off`, `bags-sort` (the events of a sort, by item
   reads counted), and the second `auction-bags` panel.
 
@@ -441,7 +504,7 @@ their change.
   too for one look (not in this plan)?
 - The bank, opened beside ours, still deposits a right-clicked item into the
   stock bank's active type (bank.md); it stays a gap.
-- A separate-look section per bag inside one window, not a window per bag:
-  confirm that look.
+- Separate look: settled, a window per bag, as stock (the user's choice),
+  not sections in one window.
 - Bags and Bank share one client search: should either window's box show the
   other's text while both are open?

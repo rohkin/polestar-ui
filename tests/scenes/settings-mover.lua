@@ -1,12 +1,16 @@
 --@ title: Settings: the Bags in Polestar's Move frames, placed through our saved place
 --@ roots: PolestarUIBags
 --@ stubs: stub_npc.lua, stub_bags.lua
--- Polestar's movers (absent in the preview, which loads only Polestar's Core and Theme): a stand-in records the registration.
+-- Polestar's movers (absent in the preview, which loads only Polestar's Core and Theme): a stand-in records the registration. Docked (the default), no box; unlocked (Lock bags off), Move frames and the header place it.
 local spec
 Polestar.Movers = { Register = function(s) spec = s; return true end }
 PolestarUI.Show("bags")
 assert(spec and spec.key == "PolestarUIBags" and spec.label == "Bags", "no mover for the bags")
 assert(spec.frame() == PolestarUIBags, "mover frame")
+-- Docked (the bags' default) Move frames shows no box for it and its header does not drag; unlocked, both place it.
+assert(spec.enabled and not spec.enabled(), "a mover box while the bags are docked")
+PolestarUI.SetBagsDocked(false)
+assert(spec.enabled(), "no mover box once the bags are unlocked")
 local point = spec.get()
 assert(point == "BOTTOMRIGHT", "default place: " .. tostring(point))
 -- A move lands in PolestarUIDB.pos as our own drag saves it.

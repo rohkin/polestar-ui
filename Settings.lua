@@ -292,6 +292,9 @@ Polestar.OnLogin(function()
 		{ kind = "toggle", label = "Dock windows", search = "dock, move, /pui dock",
 			help = "On: the windows line up from the top left as the game's do. Off: drag each where you like.",
 			get = function() return ns.Docked() end, set = function(v) ns.SetDocked(v ~= false) end },
+		{ kind = "toggle", label = "Dock bags", search = "dock, move, bags, lock, /pui bagdock",
+			help = "On: the bags open at the bottom right, each bag's window stacked on the last, as the game's. Off: drag each where you like.",
+			get = function() return ns.BagsDocked() end, set = function(v) ns.SetBagsDocked(v ~= false) end },
 	} })
 	register({ tab = HUD, section = "HUD", controls = hud })
 	-- The HUD's look, per group (ns.HUD: Edge, ShadowColor, GroundAlpha): Polestar's

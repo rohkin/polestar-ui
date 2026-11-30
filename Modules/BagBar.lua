@@ -5,7 +5,7 @@
 -- padding stay the game's; clicks, drag and drop, equipping a bag and the
 -- tooltips stay the buttons' own. The bar's frame art and dividers are faded; the open-bag
 -- highlight is faded and lights our accent instead (while our Bags window
--- shows, when it is on: the parked stock bags never light it). The game
+-- holding that bag shows, when it is on: the parked stock bags never light it). The game
 -- re-sets the hover's alpha with every icon (UpdateTextures), so the driver
 -- fades it again. A bag slot with no bag shows the empty slot's star (as the
 -- action bars) over its faded empty-bag art, repainted on BAG_UPDATE_DELAYED,
@@ -26,9 +26,14 @@ local SLOTS = { CharacterBag0Slot = true, CharacterBag1Slot = true, CharacterBag
 
 local function on() return ns.Enabled("bagbar") end
 
--- Our Bags window open lights every slot (it shows them all); else the game's own highlight.
+-- The bag each button opens.
+local BAG = { MainMenuBarBackpackButton = 0, CharacterBag0Slot = 1, CharacterBag1Slot = 2, CharacterBag2Slot = 3,
+	CharacterBag3Slot = 4, CharacterReagentBag0Slot = 5, KeyRingButton = -2 }
+
+-- Our window holding the slot's bag open lights it (combined: one window, every slot); else the game's own highlight.
 local function lit(b)
-	if ns.Enabled("bags") and rawget(_G, "PolestarUIBags") then return PolestarUIBags:IsShown() end
+	local bags = ns.modules.bags
+	if ns.Enabled("bags") and bags.ready then return bags.IsOpen(BAG[b:GetName()] or 0) end
 	local h = rawget(b, "SlotHighlightTexture")
 	return h and h:IsShown()
 end
