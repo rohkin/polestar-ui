@@ -20,6 +20,7 @@ and `GameSmallHeaderTooltip` (`Modules/Tooltips.lua`).
   `GameTooltipText`, `GameTooltipTextSmall`) in Polestar's face (heading, body
   and small weights) at the game's sizes. Line colours stay the game's
   (quality, red requirements).
+- **Unit lines:** a `TooltipDataProcessor` post-call on `Unit` tooltips rewrites only clean lines (a secret one stays the game's): the guild as `<Guild>` in `ChatTypeInfo.GUILD`, Horde/Alliance in `PLAYER_FACTION_COLORS`, and on the level line the level by difficulty (`GetContentDifficultyCreatureForPlayer`, as TargetFrame; `??` red), a player's class in `RAID_CLASS_COLORS` (on the level line, or Forever's own line after it), Elite gold, Rare silver, Boss red. Names keep the game's colour, but a recent ally's (`C_RecentAllies.IsRecentAllyByGUID`) is light blue (a placeholder `FRIENDS_BNET_NAME_COLOR` until the overhead colour is captured).
 - **Not changed:** the item tooltip's border (the stock one shows no quality
   colour), special styles' overlays (`TopOverlay`, `BottomOverlay`).
 - **Switch:** `/pui tooltips on|off`, live: off gives back the stock pieces,

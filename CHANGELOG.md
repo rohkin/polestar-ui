@@ -11,6 +11,7 @@
 - Auction House: "Searching…" shows while results are on their way, instead of the last results or "Nothing found."
 - Auction House: the level range is typed straight into the filter dropdown, and ticking a filter keeps the dropdown open.
 - Auction House: Back (or the Buy tab) from an item returns to the results where you had scrolled; a long list keeps loading after the server's throttle.
+- Tooltips: on players and NPCs the guild shows as <Guild> in guild green, Horde and Alliance in their colours, the level coloured by difficulty (?? in red), a player's class in its class colour, Elite, Rare and Boss in gold, silver and red, and a recent ally's name in light blue.
 - Fixed: an NPC window (Auction House, Bank, Mail, Merchant, Trainer) opened by both of the game's routes is no longer opened twice.
 
 ## 0.3.1
