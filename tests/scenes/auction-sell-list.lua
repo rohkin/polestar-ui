@@ -1,7 +1,7 @@
 --@ title: Auction House: listings while selling
 --@ roots: PolestarUIAuction
 --@ stubs: stub_npc.lua, stub_auction.lua
--- The stock sell lists under the form: an item's or a commodity's current listings (SendSellSearchQuery), its unit price, quantity and sellers, or an item's bid, buyout and sellers under sortable headers. The price starts at the best one (an item's cheapest buyout at its own level); a listing clicked takes its price, and a price a silver under it shows the stock undercut tip. After a post the listings stay, as the stock list keeps the last item's. Shown last: Linen Cloth posted, its listings still shown.
+-- The stock sell lists under the form (the form and the header row fixed, the listings scrolling under them): an item's or a commodity's current listings (SendSellSearchQuery), its unit price, quantity and sellers, or an item's bid, buyout and sellers under sortable headers. The price starts at the best one (an item's cheapest buyout at its own level); a listing clicked takes its price, and a price a silver under it shows the stock undercut tip. After a post the listings stay, as the stock list keeps the last item's. Shown last: Linen Cloth posted, its listings still shown.
 local T = Enum.PlayerInteractionType
 stub.interact(T.Auctioneer)
 local f = PolestarUIAuction
@@ -30,7 +30,7 @@ r[3]:Click()
 assert(coins(s.Total) == "200", "the clicked listing's price not taken")
 -- Sortable: Bid first asks again.
 local bidHead
-for _, h in ipairs({ f.Body:GetChildren() }) do if rawget(h, "Arrow") and h:IsShown() and tostring(h.Text:GetText()) == "Bid" then bidHead = h end end
+for _, h in ipairs({ f.psFixed:GetChildren() }) do if rawget(h, "Arrow") and h:IsShown() and tostring(h.Text:GetText()) == "Bid" then bidHead = h end end
 bidHead:Click()
 assert(stub.sellQuery.sorts[1].sortOrder == Enum.AuctionHouseSortOrder.Bid, "the sell list not sorted")
 s.Well:Click("RightButton")

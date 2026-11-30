@@ -10,9 +10,10 @@ ours is on.
   list: Polestar's lockup and version line parked, its rows from the top.
   The pages are top tabs (`ns.TopNav`, the stock bottom text tabs, no
   icons): Buy, Sell, Auctions, Bids (the stock Auctions tab's two sub-tabs as
-  tabs of their own). The tab row's right end: the player's money, the
-  stock Search button, the search options (the search at the top of their
-  dropdown, `ns.SearchInFilter`). The auctioneer
+  tabs of their own). The tab row's right end, as the stock search bar: the
+  player's money, the search box (always shown; its width fitted to what
+  the row leaves, 200 at most), the filters (sliders) and the Search button.
+  The auctioneer
   (`UnitName("npc")`) leads the band's one-line subtitle, then a count: the
   results, how many of the item are in the bags, the auctions and how many
   sold, an item's listings, the bids and how many are outbid; what a click
@@ -28,7 +29,18 @@ ours is on.
   left, the player's bid status, the high bidder or buyer of the player's own
   (`RequestOwnedAuctionBidderInfo`). Ctrl-click dresses up, shift-click links
   in chat. Long lists ask for their next page within 30 rows of the end
-  (`RequestMore*Results`).
+  (`RequestMore*Results`), once per page; a request the client dropped
+  under its throttle is asked again on `AUCTION_HOUSE_THROTTLED_SYSTEM_READY`.
+  The header row (and the commodity panel, the bid bar, the Sell form over
+  it) stays put as the rows scroll: it lies in the shell's preview slot
+  (`W.ShellPreview`, `f.psFixed`), the scroll frame under it (`f.psListH`,
+  the list's own view height). A click on an auction picks it, as the stock
+  lists' selection: highlighted (the selected wash, `r.Sel`), kept by its
+  auctionID so the highlight follows it through the pooled rows; a new
+  list (search, sort, item, tab) picks nothing. While a query's results are
+  on their way (none listed and not full: the stock ResultsPending) the
+  list says "Searching…" instead of stale rows or "Nothing found.", and the
+  band leaves the count out.
 - **Performance:** every list is virtual: a pool of rows as many as the view
   holds (and one more), placed at their results' places in a scroll child as
   tall as the whole list, filled again only when a scroll changes the first
@@ -52,36 +64,45 @@ ours is on.
   stock `OnFilterClicked`; the search (Enter, or the Search button) goes with
   its item class filters. All, Favorites (dimmed with none), and the WoW Token where
   the client shows it (`C_WowTokenUI.ShouldDisplayInAuctionHouse`). The
-  search sends on Enter (closing the dropdown); a link shift-clicked with no chat line open
-  fills it. The sliders button holds the stock search options: a level
-  range, the client's filter groups (`GetFilterGroups`: usable, upgrades,
-  the rarities), kept per character, the glyph lit while one is set or a
-  search typed, its tooltip counting them ("Search and filter (2 on)"), and Clear filters. Results:
+  search sends on Enter; a link shift-clicked with no chat line open
+  fills it. The sliders button holds the stock filter dropdown: the level
+  range as two boxes in the dropdown itself (laid over a blank row of the
+  shared menu while ours shows), the client's filter groups
+  (`GetFilterGroups`: usable, upgrades, the rarities; a toggle shows the
+  menu again at once, open), kept per character, the glyph lit while one
+  is set, its tooltip counting them ("Filters (2 on)"), and Clear filters. Results:
   name, the category's column (required level, slots, skill), available,
   lowest price (red over the player's money), a favorite star; a right-click
   is the stock favorite menu. The window opens on the favorites when there
   are any.
   - A commodity: its listings (unit price, quantity, sellers), how many are
-    up, a quantity stepper with unit price and total; a listing clicked
-    picks every unit up to its price. Buy is `StartCommoditiesPurchase` then
+    up, and over them the stock buy panel: a quantity stepper (eight digits,
+    `ns.Stepper`'s `digits`), the unit price, the total and Buy; the rows
+    that quantity buys from are highlighted; a listing clicked picks every
+    unit up to its price. Buy is `StartCommoditiesPurchase` then
     `ConfirmCommoditiesPurchase` on the quote in `W.Modal` (Buy off, saying
     why, when the total is over the player's money), its last ten
     seconds counting down in the title (`GetQuoteDurationRemaining`), closed
     and dropped at none left; a quote over 5% dearer is refused.
   - An item: its auctions (current or least bid, buyout, quantity, time
-    left; the player's bid green, outbid red). A click buys out, a
-    right-click (or no buyout) bids, as the stock bid and buyout frames: the
-    highest bidder cannot bid again, a bid at the buyout buys out, one under
-    the least is refused. The footer: Back, Refresh, Set/Remove favorite.
+    left; the player's bid green, outbid red). A click picks one; over the
+    list the stock bid and buyout frames: a bid field set to the picked
+    one's least bid, Bid, the buyout and Buyout, each off with its reason
+    (nothing picked, the player's own, the highest bidder, bids or buyout
+    only, too low, over the player's money). Both ask in `W.Modal`, as the
+    stock `BID_AUCTION`/`BUYOUT_AUCTION`; a bid at the buyout buys out. The
+    footer: Back (to the results where they were scrolled; the Buy tab
+    too), Refresh, Set/Remove favorite.
   - WoW Token: the market price and Buy (`C_WowTokenPublic.BuyToken`), which
     the game's token dialog confirms; none for sale holds Buy a minute.
     The body says what a token is for (redeemed for game time).
 - **Sell:** drop an item on the well, or right-click it in the bags (the
-  well's tooltip: the item, or how to put one there). Two
-  columns: quantity (only when more than one could go; a commodity starts at
-  its stack), duration (kept in the stock `auctionHouseDurationDropdown`
-  CVar), deposit; the price (Unit price, or Buyout), an item's starting price
-  while Buyout only is off (a buyout at or under it refused), the total.
+  well's tooltip: the item, or how to put one there). The form is fixed over
+  the listings, three columns: the item, quantity (only when more than one
+  could go; a commodity starts at its stack) and Buyout only; the price
+  (Unit price, or Buyout), an item's starting price while Buyout only is
+  off (a buyout at or under it refused); the duration (kept in the stock
+  `auctionHouseDurationDropdown` CVar), the deposit, the total.
   The price starts at the stock default, then the best listing (an item's
   cheapest buyout at its level) until the player types one. Post
   (`PostItem`/`PostCommodity`) is disabled with the stock reason under the
@@ -90,8 +111,9 @@ ours is on.
   confirmed asks (`AUCTION_HOUSE_POST_WARNING`), one it refuses says so
   (`AUCTION_HOUSE_POST_ERROR`). Several items post one by one, their progress
   shown (`AUCTION_MULTISELL_*`), stopped as the window closes (`CancelSell`).
-  Under the form, the item's current listings: a click takes a price, a
-  silver under shows the stock undercut tip; they stay after a post.
+  Under the form, the item's current listings, scrolling under their
+  header: a click takes a price, a silver under shows the stock undercut
+  tip; they stay after a post.
 - **Right-click from the bags:** the game's bag code sells to the stock
   window by name (`AuctionHouseFrame:SetPostItem`), never loaded now. A
   button of ours lies over the hovered bag slot while ours is open
@@ -101,14 +123,17 @@ ours is on.
   the item on Sell, its left-click and drag pick it up, a modified click is
   the bag button's own `OnModifiedClick`.
 - **Auctions:** the player's auctions (`QueryOwnedAuctions`): bid (green
-  once someone bid; Incoming when sold), buyout, time left; a click on an
-  active one cancels (`CancelAuction`, `W.Modal` naming the fee). The column
-  is the stock summary list: all, then each item among them
-  (`GetOwnedAuctionType`); an item picked shows all its listings, the
-  player's own to cancel, others to buy. Refresh asks again.
+  once someone bid; Incoming when sold), buyout, time left; a click picks
+  one, Cancel auction in the footer cancels it (`CancelAuction`, `W.Modal`
+  naming the fee), off with its reason (nothing picked, not the player's,
+  sold, refused by the client). The column is the stock summary list: all,
+  then each item among them (`GetOwnedAuctionType`); an item picked shows
+  all its listings, the player's own to cancel, others to bid on or buy
+  from the bid bar. Refresh asks again.
 - **Bids:** the auctions the player bid on, asked for by the IDs kept per
   character as the stock `g_activeBidAuctionIDs` (`QueryBids`, also as the
-  window opens for the outbid marks); outbid ones in red. The column lists
+  window opens for the outbid marks); outbid ones in red; a click picks one
+  for the bid bar over the list. The column lists
   each item bid on (`GetBidType`). `AUCTION_HOUSE_NEW_BID_RECEIVED` asks again.
 - **Left to the game's window:** selling a WoW Token: the stock post calls
   `C_WowTokenUI.StartTokenSell`, whose argument the client accepts only from
@@ -121,13 +146,17 @@ ours is on.
 - **Tests:** `stub_auction.lua` (`C_AuctionHouse` browse, favorites,
   commodity and item listings, a quote with its countdown, owned auctions and
   bids by item, posts and multisells, filters, bag slots, the token; both
-  open routes); scenes `auction` (both routes, search, sort headers),
+  open routes; results held back with `stub.ahDefer`/`stub.ahFlush()`, a
+  dropped page request with `stub.dropMore`); scenes `auction` (both
+  routes, the search box, sort headers), `auction-loading` ("Searching…"
+  until the results come), `auction-pick` (a pick kept through the pooled
+  rows' recycling),
   `auction-categories`, `auction-filters`, `auction-favorites`,
   `auction-commodity`, `auction-item`, `auction-sell`, `auction-sell-list`,
   `auction-bags`, `auction-owned`, `auction-owned-item`, `auction-bids`,
   `auction-links`, `auction-scroll` (500 results: the pool, a scroll's
   refill, an item's info repainting only its rows, the next page keeping the
-  place), `auction-token`, `auction-game-looks` (Forever's looks:
+  place, a dropped page asked again, Back to the place), `auction-token`, `auction-game-looks` (Forever's looks:
   the skin's tab row and pad, the tab row's parts, no lockup). They also check the band's counts,
   the one-line row, the filter count and Clear filters, Post's reason in its
   tooltip, the well's hint and no bag button while targeting.

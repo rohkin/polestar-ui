@@ -90,6 +90,10 @@ function M.SetText(self, t)
 	if self.kind == "EditBox" and self.text ~= was then stub.RunScript(self, "OnTextChanged", false) end
 end
 
+-- An EditBox's letter limit, read back (the Auction's eight-digit quantity box).
+function M.SetMaxLetters(self, n) self.maxLetters = n end
+function M.GetMaxLetters(self) return self.maxLetters or 0 end
+
 -- The mouse's motion half (OnEnter/OnLeave) apart from its clicks: a stock
 -- TextStatusBar (enableMouseMotion) or a header button. EnableMouse sets both.
 function M.SetMouseMotionEnabled(self, v) self.mouseMotion = v and true or false end

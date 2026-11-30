@@ -1,7 +1,7 @@
 --@ title: Auction House: one item of yours
 --@ roots: PolestarUIAuction
 --@ stubs: stub_npc.lua, stub_auction.lua
--- The stock summary list in the sidebar on Auctions and Bids: all of them, then each item among them (GetOwnedAuctionType, GetBidType). An item picked shows all its listings (SendSearchQuery, the player's own kept apart): the player's own to cancel after our dialog, the others to buy out or bid on as on Buy; a commodity's own listing cancels too. An item no longer among them goes back to all. Shown last: Whirlwind Axe on Auctions.
+-- The stock summary list in the sidebar on Auctions and Bids: all of them, then each item among them (GetOwnedAuctionType, GetBidType). An item picked shows all its listings (SendSearchQuery, the player's own kept apart): a click picks one: the player's own to cancel (Cancel auction in the footer, after our dialog), the others to buy out or bid on from the bid bar as on Buy; a commodity's own listing cancels too. An item no longer among them goes back to all. Shown last: Whirlwind Axe on Auctions.
 local T = Enum.PlayerInteractionType
 stub.money = 50000000
 stub.interact(T.Auctioneer)
@@ -19,28 +19,34 @@ f.tabButtons[3]:Click()
 assert(nav("All auctions") and nav("Wool Cloth") and nav("Whirlwind Axe (42)") and nav("Linen Cloth") and not nav("Weapons"), "the summary list")
 assert(nav("All auctions").Selected:IsShown(), "all not picked")
 
--- An item: its listings; the player's own cancels, another buys out.
+-- An item: its listings; the player's own picked cancels, another picked buys out.
 nav("Whirlwind Axe (42)"):Click()
 assert(stub.searchQuery.key.itemID == 6975 and stub.searchQuery.sorts[1].sortOrder == Enum.AuctionHouseSortOrder.Buyout, "the item's listings not asked for")
 local r = rows()
+local cancel = f.footerButtons.right[1]
 assert(#r == 3 and tostring(r[3].Line:GetText()) == "You", "the listings")
 r[3]:Click()
+assert(not (PolestarModal and PolestarModal:IsShown()) and cancel:IsEnabled() and not f.psBidBar.Buyout:IsEnabled(), "the player's own not picked to cancel")
+cancel:Click()
 assert(PolestarModal:IsShown() and tostring(PolestarModal.Box.Title:GetText()) == "Cancel this auction?", "the player's own not to cancel")
 PolestarModal.Box.Action:Click()
 assert(stub.cancelled[1] == 903, "not cancelled")
 r[1]:Click("LeftButton")
+assert(not cancel:IsEnabled() and tostring(cancel.psReason):find("not yours", 1, true), "another's could be cancelled")
+f.psBidBar.Buyout:Click()
 PolestarModal.Box.Action:Click()
 assert(stub.bids[1][1] == 901 and stub.bids[1][2] == 1800000, "another's not bought out")
 
--- A commodity: the player's own listing cancels.
+-- A commodity: the player's own listing picked cancels; no bid bar.
 nav("Linen Cloth"):Click()
 r = rows()
-assert(#r == 3 and tostring(r[3].Line:GetText()) == "2 sellers", "the commodity's listings")
+assert(#r == 3 and tostring(r[3].Line:GetText()) == "2 sellers" and not f.psBidBar:IsShown(), "the commodity's listings")
 r[3]:Click()
+cancel:Click()
 PolestarModal.Box.Action:Click()
 assert(stub.cancelled[2] == 503, "the commodity listing not cancelled")
 r[1]:Click()
-assert(not PolestarModal:IsShown(), "another's commodity listing took a click")
+assert(not r[1].Sel:IsShown(), "another's commodity listing picked")
 
 -- Bids: all bids, then each item bid on.
 f.tabButtons[4]:Click()

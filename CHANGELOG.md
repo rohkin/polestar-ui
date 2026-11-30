@@ -4,6 +4,13 @@
 - Auction House: long result lists no longer lag while scrolling: only the rows on screen are drawn and filled again as you scroll, and the window repaints only what each update from the server changes (an item's details arriving, your money, the post throttle), at most once a frame.
 - Auction House: clicking a category now only picks it, as the game's window does; press Enter or the Search button to search it.
 - Auction House: after a purchase the listings refresh in place instead of searching again.
+- Auction House: the search box is always shown on the tab row, beside the filters and the Search button, as in the game's window.
+- Auction House: clicking an auction now picks it (highlighted) instead of opening a dialog; a bid field with Bid and Buyout sits over the list, and Cancel auction in the footer on Auctions. A greyed button says why in its tooltip (nothing picked, your own auction, too low, not enough money...). Bid and Buyout still ask before spending.
+- Auction House: buying a commodity shows the quantity, unit price, total and Buy together over the list, and highlights the listings that quantity buys from. The quantity takes up to eight digits.
+- Auction House: column headers, the commodity panel and the Sell form stay put while the list scrolls; on Sell the current listings scroll under the form.
+- Auction House: "Searching…" shows while results are on their way, instead of the last results or "Nothing found."
+- Auction House: the level range is typed straight into the filter dropdown, and ticking a filter keeps the dropdown open.
+- Auction House: Back (or the Buy tab) from an item returns to the results where you had scrolled; a long list keeps loading after the server's throttle.
 - Fixed: an NPC window (Auction House, Bank, Mail, Merchant, Trainer) opened by both of the game's routes is no longer opened twice.
 
 ## 0.3.1

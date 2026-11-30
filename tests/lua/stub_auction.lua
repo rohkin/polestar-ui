@@ -133,17 +133,31 @@ function AH.HasMaxFavorites()
 	return n >= stub.maxFavorites
 end
 function AH.SetFavoriteItem(k, on) stub.favorites[k.itemID] = on or nil end
+-- stub.ahDefer: a query's results wait (none listed, more to come, as the
+-- client clears them as it sends) until stub.ahFlush() sends them in.
+stub.ahDefer, stub.ahWaiting = false, nil
+local function answer(event, ...)
+	if not stub.ahDefer then return stub.fire(event, ...) end
+	local args = { n = select("#", ...), ... }
+	stub.ahWaiting = function() stub.fire(event, unpack(args, 1, args.n)) end
+end
+function stub.ahFlush()
+	local w = stub.ahWaiting
+	stub.ahWaiting = nil
+	if w then w() end
+end
 function AH.SearchForFavorites(sorts)
 	stub.browseQuery = { searchString = "", favorites = true, sorts = sorts }
-	stub.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+	answer("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 end
 
 -- Browse: the search text and class filters narrow the list.
 function AH.SendBrowseQuery(q)
 	stub.browseQuery = q
-	stub.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+	answer("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 end
 function AH.GetBrowseResults()
+	if stub.ahWaiting then return {} end
 	local q, out = stub.browseQuery or { searchString = "" }, {}
 	for _, b in ipairs(stub.browse) do
 		local fits = not q.itemClassFilters or #q.itemClassFilters == 0
@@ -158,7 +172,7 @@ end
 
 -- Listings of one item, for buying and for the sell price.
 local function search(k)
-	if stub.ahItems[k.itemID][4] then stub.fire("COMMODITY_SEARCH_RESULTS_UPDATED", k.itemID) else stub.fire("ITEM_SEARCH_RESULTS_UPDATED", k) end
+	if stub.ahItems[k.itemID][4] then answer("COMMODITY_SEARCH_RESULTS_UPDATED", k.itemID) else answer("ITEM_SEARCH_RESULTS_UPDATED", k) end
 end
 function AH.SendSearchQuery(k, sorts, separate, minLevel, maxLevel)
 	stub.searchQuery = { key = k, sorts = sorts, minLevel = minLevel, maxLevel = maxLevel }
@@ -168,7 +182,7 @@ function AH.SendSellSearchQuery(k, sorts)
 	stub.sellQuery = { key = k, sorts = sorts }
 	search(k)
 end
-function AH.GetNumCommoditySearchResults(id) return #(stub.commodity[id] or {}) end
+function AH.GetNumCommoditySearchResults(id) return stub.ahWaiting and 0 or #(stub.commodity[id] or {}) end
 function AH.GetCommoditySearchResultInfo(id, i)
 	local c = (stub.commodity[id] or {})[i]
 	if c then return { itemID = id, unitPrice = c[1], quantity = c[2], numOwnerItems = c[3], containsOwnerItem = c[3] > 0, auctionID = 500 + i, owners = c[3] > 0 and { "player", "Trader" } or { "Trader" }, totalNumberOfOwners = c[3] > 0 and 2 or 1 } end
@@ -178,7 +192,7 @@ function AH.GetCommoditySearchResultsQuantity(id)
 	for _, c in ipairs(stub.commodity[id] or {}) do n = n + c[2] end
 	return n
 end
-function AH.GetNumItemSearchResults(k) return #(stub.itemList[k.itemID] or {}) end
+function AH.GetNumItemSearchResults(k) return stub.ahWaiting and 0 or #(stub.itemList[k.itemID] or {}) end
 function AH.GetItemSearchResultInfo(k, i)
 	local a = (stub.itemList[k.itemID] or {})[i]
 	if a then return { itemKey = k, auctionID = a[1], buyoutAmount = a[2], minBid = a[3], timeLeft = a[4], quantity = 1, containsOwnerItem = a[5] or false, owners = { a[5] and "player" or ("Seller" .. a[1]) }, totalNumberOfOwners = 1 } end
@@ -349,16 +363,18 @@ function C_Item.GetItemInfo(id, ...)
 	return itemInfoByLink(id, ...)
 end
 -- Pages: stub.morePages more browse pages wait; RequestMoreBrowseResults adds stub.moreBrowse (browse entries) to the list.
-stub.morePages, stub.moreAsked, stub.moreBrowse = 0, 0, nil
-function AH.HasFullBrowseResults() return stub.morePages == 0 end
+-- stub.dropMore: the client drops the request (its throttle): counted, nothing comes.
+stub.morePages, stub.moreAsked, stub.moreBrowse, stub.dropMore = 0, 0, nil, false
+function AH.HasFullBrowseResults() return stub.morePages == 0 and not stub.ahWaiting end
 function AH.RequestMoreBrowseResults()
 	stub.moreAsked = stub.moreAsked + 1
+	if stub.dropMore then return end
 	stub.morePages = stub.morePages - 1
 	for _, b in ipairs(stub.moreBrowse or {}) do stub.browse[#stub.browse + 1] = b end
 	stub.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 end
-function AH.HasFullItemSearchResults() return true end
-function AH.HasFullCommoditySearchResults() return true end
+function AH.HasFullItemSearchResults() return not stub.ahWaiting end
+function AH.HasFullCommoditySearchResults() return not stub.ahWaiting end
 local SetHyperlink = GameTooltip.SetHyperlink
 function GameTooltip.SetHyperlink(self, link, ...)
 	stub.tipLink = link

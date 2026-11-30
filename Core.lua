@@ -1010,7 +1010,8 @@ function ns.MoneyInput(parent, onChange)
 end
 
 -- A quantity stepper: -, the count, +, Max. `o`: get(), set(n) (n kept within
--- 1 and max()), max(). The owner calls stepper.Paint() after its own changes.
+-- 1 and max()), max(), digits (how many the count takes: 3 unless given; more
+-- widens its box). The owner calls stepper.Paint() after its own changes.
 function ns.Stepper(parent, o)
 	local W = Polestar.Widgets
 	local s = CreateFrame("Frame", nil, parent)
@@ -1021,7 +1022,8 @@ function ns.Stepper(parent, o)
 	end
 	s.Less = W.Button(s, "\226\128\147", function() set(o.get() - 1) end, { width = 28 })
 	s.Less:SetPoint("LEFT", s, "LEFT", 0, 0)
-	s.Box = numberBox(s, 48, 3, function(self) set(tonumber(self:GetText()) or 1) end)
+	local digits = o.digits or 3
+	s.Box = numberBox(s, digits > 3 and 16 + 9 * digits or 48, digits, function(self) set(tonumber(self:GetText()) or 1) end)
 	s.Box:SetPoint("LEFT", s.Less, "RIGHT", 4, 0)
 	s.More = W.Button(s, "+", function() set(o.get() + 1) end, { width = 28 })
 	s.More:SetPoint("LEFT", s.Box, "RIGHT", 4, 0)
