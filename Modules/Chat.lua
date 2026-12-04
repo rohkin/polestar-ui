@@ -11,7 +11,8 @@
 -- The tabs', edit box's and buttons'
 -- art faded with SetAlpha; textures of ours added, kept in a weak table by
 -- frame (on the chat's menus, through the menu's own compositor). No
--- key is written on a stock frame, nothing is moved, sized or reparented.
+-- key is written on a stock frame, nothing is sized or reparented, nothing
+-- moved but a floating window's fold button (onto its header, `float`).
 -- The tabs take Polestar's face; the messages and the edit box keep the
 -- game's chat font (Polestar's face there read poorly in game). Switched off, all
 -- of it is the game's again at once. Also ours: a copy window and the chat history across sessions
@@ -84,6 +85,14 @@ local function place(f, l)
 	local left = f.buttonSide ~= "right"
 	-- shortcut: the strip's room stays while the game hides the button frame (gamepad mode); follow its OnHide if players ask.
 	l.fill:ClearAllPoints()
+	if not f.isDocked and f ~= _G.ChatFrame1 then
+		-- Floating: its strip held only the fold button, now on its header, so
+		-- no room is kept for it; PAD each side, the scroll bar (8 past the
+		-- window, 6 past its ground) inside on the right.
+		l.fill:SetPoint("TOPLEFT", bg, "TOPLEFT", -PAD, 0)
+		l.fill:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", PAD + 2, 0)
+		return
+	end
 	l.fill:SetPoint("TOPLEFT", left and side or bg, "TOPLEFT", left and 0 or -PAD, 0)
 	l.fill:SetPoint("BOTTOMRIGHT", left and bg or side, "BOTTOMRIGHT", 0, 0)
 end
@@ -150,10 +159,19 @@ end
 -- unused windows, hidden and undocked, get none), hidden while it is docked
 -- (the dock's header is over it then). Called from the driver as the window
 -- floats, shows or docks, and on every repaint.
+-- Its fold (minimise) button goes on the header's right end: at its stock
+-- place, the top of the button strip, it sat inside our ground. The one stock
+-- frame moved (a plain button; the game only shows and hides it, never
+-- anchors it again); switched off, back at its XML anchor.
 local function float(f, l)
 	local on = ns.Enabled("chat") and not f.isDocked and f ~= _G.ChatFrame1 -- the first window's header is always the dock's
+	place(f, l) -- docked or floating: the strip kept or not
 	if on and not l.float and f:IsShown() then l.float = headed(f, l.fill, f) end
-	if l.float then paintHeader(l.float, on, l.warm) end
+	if not l.float then return end
+	paintHeader(l.float, on, l.warm)
+	local b = f.buttonFrame.minimizeButton
+	b:ClearAllPoints()
+	if ns.Enabled("chat") then b:SetPoint("RIGHT", l.float.fill, "RIGHT", 0, 0) else b:SetPoint("TOP", f.buttonFrame, "TOP", 0, 4) end
 end
 
 local function panel(f)
@@ -166,7 +184,6 @@ local function panel(f)
 	local on = ns.Enabled("chat")
 	bare(f, on)
 	bare(f.buttonFrame, on)
-	place(f, l)
 	paintGround(l.fill, on)
 	edge(l.edges, on)
 	l.paint = nil -- the driver repaints the warmth

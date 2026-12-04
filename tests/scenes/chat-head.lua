@@ -70,6 +70,18 @@ assert(p == "BOTTOMLEFT" and rel == ground and rp == "TOPLEFT" and y == 0, "the 
 local tp, trel, trp, _, ty = ChatFrame3Tab:GetPoint(1)
 assert(tp == "BOTTOMLEFT" and trel == loot.Background and trp == "TOPLEFT" and ty == 0 and ChatFrame3Tab:GetHeight() == 32, "the floating tab not in its header")
 assert(near(select(4, strip:GetVertexColor()), T.GroundAlpha()), "the floating header's ground not the window's")
+-- Its fold (minimise) button on the header's right end, not atop the button strip inside the ground; its resize grip the game's, shown, with no frame of ours taking the mouse over the window.
+local fold = loot.buttonFrame.minimizeButton
+local fp, frel, frp, fx, fy = fold:GetPoint(1)
+assert(fold:IsShown() and fold:GetNumPoints() == 1 and fp == "RIGHT" and frel == strip and frp == "RIGHT" and fx == 0 and fy == 0, "the fold button not on the floating header")
+assert(loot.ResizeButton:IsShown(), "the floating window's resize grip hidden")
+-- Its strip, now empty, keeps no room: the ground hangs off the window's own ground only (6 each side, the scroll bar inside), never the button frame.
+for i = 1, ground:GetNumPoints() do
+	assert(select(2, ground:GetPoint(i)) == loot.Background, "a floating window's ground still keeps its button strip's room")
+end
+for _, c in ipairs({ loot:GetChildren() }) do
+	assert(c:GetName() or c == loot.ScrollBar or c == loot.ScrollToBottomButton or not c:IsMouseEnabled(), "a frame of ours takes the mouse over the floating window")
+end
 -- In game the floating tab sat 2px above the window's ground: its label, wash and underline are moved down onto the header, as a dynamic docked tab's are.
 ChatFrame3Tab.y = 2
 stub.advance(0.1)
@@ -94,6 +106,8 @@ stub.advance(0.3)
 assert(near(select(4, sky:GetVertexColor()), 1), "the band not warm again")
 -- Switched off: nothing of ours on the dock, the docked window or the floating one; on again, all back at once.
 PolestarUI.Switch("chat", false)
+local op, orel, orp, _, oy = fold:GetPoint(1)
+assert(op == "TOP" and orel == loot.buttonFrame and orp == "TOP" and oy == 4, "the fold button not back atop the button strip when off")
 assert(ours(dock) == 0 and ours(ChatFrame1) == 0 and ours(loot) == 0, "ours still shows with the chat off")
 stub.advance(0.3)
 assert(ours(dock) == 0 and ours(loot) == 0, "ours came back while off")

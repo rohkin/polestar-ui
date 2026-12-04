@@ -15,6 +15,7 @@
 - Bags: "Separate bags" in the window's menu now works: each bag opens in its own small window, about the size of the game's. The bag keys and the bag bar open and close just that bag; B opens and closes them all. The backpack's window has the search, Clean up, your money and the menu; "Combine bags" there swaps back at once.
 - Bags: the bags dock like the windows: they open stacked at the bottom right as the game's, a closed bag leaves no gap, and they don't move. "Unlock bags" in the bags' menu (or "Dock bags" in the settings, /pui bagdock off) lets you drag each where you like; "Lock bags" puts them back.
 - Bags: click a bag's name for the game's bag settings: assign it to Equipment, Consumables, Profession Goods, Junk, Quest Items or Reagents, or leave it out of Clean up or Sell Junk. In the combined window, right-click a bag in the top row.
+- Fixed: Chat: a window pulled out of the dock has its fold (minimise) button on its header instead of inside the chat area, and no longer leaves an empty column beside the messages.
 - Fixed: an NPC window (Auction House, Bank, Mail, Merchant, Trainer) opened by both of the game's routes is no longer opened twice.
 
 ## 0.3.1

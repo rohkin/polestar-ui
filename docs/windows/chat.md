@@ -38,6 +38,17 @@ menus and chat bubbles.
   dynamic docked tab's are (in game the tab sat some 2px above the ground).
   The first window never floats (the dock's header is its own). With the strip on the right,
   6px of room left of the text.
+  Its fold (minimise) button sits on that header's right end, not at its
+  stock place atop the button strip (inside our ground): the one stock frame
+  moved (`SetPoint`; the game never anchors it again, only shows it
+  undocked), back at its XML anchor when switched off. Its resize grip stays
+  the game's: hidden by the game while the window is locked or
+  uninteractable (`FCF_UpdateResizeButton`).
+  With the fold button gone from it, a floating window's strip holds
+  nothing, so its ground keeps no room for it: the window's own ground plus
+  6px each side (the scroll bar, 8 past the window, inside on the right);
+  re-placed as it docks or floats. A docked window keeps the strip (the
+  first window's holds the side buttons).
 - **Its own look (`H.CHAT`, HUD.lua):** every edge, ground, head and shadow
   of the chat (windows, headers, the edit box, the channel list, bubbles) is
   painted in the chat's look; its own tab on our settings page (`ns.ShowSettings("chat")`) holds "Chat look": off (the default), the Frames look (Polestar's Frames settings, or the Frames override); on (`PolestarUIDB.hudLook.chat.override`), its own band, rim, border, shadow and ground, started from what it wore (`H.Seed`), changed live (`Theme.Refresh`). Scene: `settings-looks`.
