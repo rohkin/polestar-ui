@@ -16,6 +16,7 @@
 - Bags: the bags dock like the windows: they open stacked at the bottom right as the game's, a closed bag leaves no gap, and they don't move. "Unlock bags" in the bags' menu (or "Dock bags" in the settings, /pui bagdock off) lets you drag each where you like; "Lock bags" puts them back.
 - Bags: click a bag's name for the game's bag settings: assign it to Equipment, Consumables, Profession Goods, Junk, Quest Items or Reagents, or leave it out of Clean up or Sell Junk. In the combined window, right-click a bag in the top row.
 - Fixed: Chat: a window pulled out of the dock has its fold (minimise) button on its header instead of inside the chat area, and no longer leaves an empty column beside the messages.
+- Fixed: Tooltips: logging in no longer raises a "tried to call the protected function TryRequestRecentAlliesData()" error; a recent ally's name turns light blue once the game has loaded your recent allies (opening its Recent Allies list does).
 - Fixed: an NPC window (Auction House, Bank, Mail, Merchant, Trainer) opened by both of the game's routes is no longer opened twice.
 
 ## 0.3.1

@@ -10,7 +10,8 @@
 stub.alliesReady = false
 PolestarUI.Show("social", "allies")
 local f = PolestarUISocial
-assert(not stub.forbidden, "called restricted " .. tostring(stub.forbidden))
+-- stub.forbidden (wow_stub.lua): every call the client forbids addon code.
+assert(#stub.forbidden == 0, "called restricted " .. table.concat(stub.forbidden, ", "))
 assert(f.psEmpty:IsShown() and f.psEmpty:GetText() == "Recent allies load in the game's Social window: type /friends and open its Recent Allies tab.", "not ready: " .. tostring(f.psEmpty:GetText()))
 stub.alliesReady = true
 stub.fire("RECENT_ALLIES_DATA_READY")

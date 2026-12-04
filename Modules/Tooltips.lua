@@ -212,11 +212,8 @@ function M.Enable()
 	if TooltipDataProcessor and Enum.TooltipDataType then
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, unitLines)
 	end
-	-- The allies' data is asked for once; it may need a request out of combat (RECENT_ALLIES_DATA_READY says when it is in).
-	if Allies and Allies.TryRequestRecentAlliesData and Allies.IsSystemEnabled and Allies.IsSystemEnabled()
-		and not Allies.IsRecentAllyDataReady() and not InCombatLockdown() then
-		Allies.TryRequestRecentAlliesData()
-	end
+	-- Never C_RecentAllies.TryRequestRecentAlliesData (ADDON_ACTION_FORBIDDEN): the game's
+	-- Recent Allies list asks for the data; recentAlly reads it per tooltip once it is ready.
 	hooksecurefunc("SharedTooltip_SetBackdropStyle", function(tip)
 		if looks[tip] and ns.Enabled("tooltips") then fade(tip, 0) end
 	end)

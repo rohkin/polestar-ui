@@ -17,11 +17,14 @@ ELITE, BOSS = "Elite", "Boss"
 stub.tipLines = {}
 -- Recent allies: stub.allies[guid] = true (UnitGUID is "guid-<name>" in stub_unitframes.lua).
 stub.allies = {}
+-- Not loaded at login (the game's Recent Allies list asks for it); a scene sets stub.alliesReady = true.
+stub.alliesReady = false
 C_RecentAllies = {
 	IsSystemEnabled = function() return true end,
-	IsRecentAllyDataReady = function() return true end,
+	IsRecentAllyDataReady = function() return stub.alliesReady end,
 	IsRecentAllyByGUID = function(guid) return stub.allies[guid] == true end,
-	TryRequestRecentAlliesData = function() end,
+	-- Protected in the client (ADDON_ACTION_FORBIDDEN): any call fails the scene.
+	TryRequestRecentAlliesData = function() error("called restricted TryRequestRecentAlliesData") end,
 }
 
 local faction = UnitFactionGroup

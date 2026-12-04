@@ -232,7 +232,7 @@ C_RecentAllies = {
 	IsSystemEnabled = function() return true end,
 	IsRecentAllyDataReady = function() return stub.alliesReady end,
 	-- Restricted to the game's code: addon code may not call it.
-	TryRequestRecentAlliesData = function() stub.forbidden = "TryRequestRecentAlliesData" end,
+	TryRequestRecentAlliesData = function() stub.forbidden[#stub.forbidden + 1] = "TryRequestRecentAlliesData" end,
 	GetRecentAllies = function() return ALLIES end,
 	IsInteractionCategoryFilterSupportedForCurrentGameType = function(v) return v ~= Enum.RecentAlliesInteractionCategoryFilter.Delves end,
 	SearchRecentAllies = function(info)

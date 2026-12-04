@@ -22,6 +22,10 @@ stub.tipLines.focus = { { "Hard Rohk", 1, 1, 1 }, { "Clan Fieldmountain", 1, 1, 
 stub.allies["guid-Hard Rohk"] = true
 local t = CreateFrame("GameTooltip", "PolestarUITestTip", UIParent, "GameTooltipTemplate")
 t:SetOwner(o, "ANCHOR_BOTTOMRIGHT", 0, -120)
+-- Until the game loads the allies (we never request them: restricted) the name keeps its colour.
+stub.tipUnit(t, "focus")
+assert(t.tipRows[1].lc[1] == 1, "an ally lit before the data is ready")
+stub.alliesReady = true
 stub.tipUnit(t, "focus")
 assert(t.tipRows[1].lc[1] == 0.510 and t.tipRows[1].lc[3] == 1.0, "a recent ally's name is not light blue")
 local f = t.tipRows
