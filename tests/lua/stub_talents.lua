@@ -6,6 +6,8 @@
 --   stub.specGroup   the active spec group (1)
 --   stub.freshSpec   a spec group with no combat config yet (a second spec just
 --                    bought: the client makes it, TRAIT_CONFIG_CREATED, after the switch)
+--   stub.stray       fields over one more visible node in the second tree's group, far
+--                    right of it and far below every tree (a player's live tree had one)
 function UnitLevel(unit) return 24 end
 function UnitClass(unit) return "Mage", "MAGE", 8 end
 function GetClassAtlas(className) return ("classicon-%s"):format(className) end
@@ -90,12 +92,15 @@ function stub.finishSwitch()
 	stub.fire("ACTIVE_TALENT_GROUP_CHANGED", stub.specGroup)
 end
 
+Enum.TraitNodeType = { Single = 0, Tiered = 1, Selection = 2, SubTreeSelection = 3 }
+local STRAY = 99999
 C_Traits = {}
 function C_Traits.GetConfigInfo(config) return CONFIGS[config] and { ID = config, treeIDs = { TREE } } end
 function C_Traits.GetTreeNodes(tree)
 	local ids = {}
 	for id in pairs(data.nodes) do ids[#ids + 1] = id end
 	table.sort(ids)
+	if stub.stray then ids[#ids + 1] = STRAY end
 	return ids
 end
 function C_Traits.GetGroupDisplayInfoByTreeID(tree)
@@ -115,6 +120,11 @@ function C_Traits.GetTreeCurrencyInfo(config)
 	return { { traitCurrencyID = 1, quantity = POINTS - s, spent = s } }
 end
 function C_Traits.GetNodeInfo(config, id)
+	if id == STRAY then
+		local n = { ID = id, posX = 8200, posY = 20000, entryIDs = { STRAY }, isVisible = true, groupIDs = { 1002 }, currentRank = 0, maxRanks = 1, type = 0 }
+		for k, v in pairs(stub.stray) do n[k] = v end
+		return n
+	end
 	local c, n = CONFIGS[config], data.nodes[id]
 	local learnt, cur = c.ranks[id] or 0, c.staged[id] or 0
 	local meets = true

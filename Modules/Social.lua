@@ -750,7 +750,7 @@ local function raidGroup(i)
 		r:SetPoint("TOPLEFT", g.Panel, "TOPLEFT", 0, -(k - 1) * RAID_H)
 		r:SetPoint("RIGHT", g.Panel, "RIGHT", 0, 0)
 		if k > 1 then
-			local d = W.Divider(r)
+			local d = ns.Crisp(W.Divider(r))
 			d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 			d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 		end

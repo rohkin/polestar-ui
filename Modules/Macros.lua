@@ -133,7 +133,7 @@ local function paintIcons()
 			w:ClearAllPoints()
 			w:SetPoint("TOPLEFT", sf.Child, "TOPLEFT", ((i - 1) % cols) * step, -math.floor((i - 1) / cols) * step)
 			w.Icon:SetTexture(icon)
-			if icon == p.psIcon then Theme.Border(w, Theme.Color("accent")) else Theme.Border(w, Theme.Wash("border")) end
+			if icon == p.psIcon then ns.Crisp(Theme.Border(w, Theme.Color("accent"))) else ns.Crisp(Theme.Border(w, Theme.Wash("border"))) end
 		end
 	end
 end
@@ -347,7 +347,7 @@ local function paintGrid(n)
 		c.Well.Icon:SetTexture(icon)
 		c.Name:SetText(name or "")
 		W.Color(c.Name, i == selected and "text" or "textDim")
-		if i == selected then Theme.Border(c.Well, Theme.Color("accent")) else Theme.Border(c.Well, Theme.Wash("border")) end
+		if i == selected then ns.Crisp(Theme.Border(c.Well, Theme.Color("accent"))) else ns.Crisp(Theme.Border(c.Well, Theme.Wash("border"))) end
 		c:ClearAllPoints()
 		c:SetPoint("TOPLEFT", sf.Child, "TOPLEFT", ((i - 1) % cols) * (CELL + GAP), -math.floor((i - 1) / cols) * (CELL_H + GAP))
 		c:Show()
@@ -503,7 +503,7 @@ local function build()
 	f.psEmpty = W.Text(f.Content, "default", "textDim")
 	f.psEmpty:SetPoint("TOPLEFT", f.psGrid, "TOPLEFT", 0, -4)
 	f.psEmpty:SetText("No macros here yet.")
-	local rule = W.Divider(f.Content)
+	local rule = ns.Crisp(W.Divider(f.Content))
 	rule:SetPoint("TOPLEFT", f.psGrid, "BOTTOMLEFT", 0, -12)
 	rule:SetPoint("RIGHT", f.Content, "RIGHT", -pad, 0)
 	-- The selected macro, as the stock window's lower half.

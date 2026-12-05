@@ -118,7 +118,7 @@ local function list(panel, pool, head, entries)
 			r = CreateFrame("Button", nil, panel)
 			r:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 			if i > 1 then
-				local d = W.Divider(r)
+				local d = ns.Crisp(W.Divider(r))
 				d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 				d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 			end

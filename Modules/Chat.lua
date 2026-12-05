@@ -339,7 +339,7 @@ end
 local function strip()
 	local f = _G.CombatLogQuickButtonFrame_Custom
 	local l = look(f, function()
-		local l = { line = tex(f, "BORDER", 7) }
+		local l = { line = ns.Crisp(tex(f, "BORDER", 7)) }
 		l.line:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
 		l.line:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 		return l

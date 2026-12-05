@@ -299,9 +299,9 @@ local function paintRow(r, s)
 	local _, on = autocast(s)
 	if on then
 		local cr, cg, cb = Polestar.Theme.Color("accent")
-		Polestar.Theme.Border(r.Well, cr, cg, cb, 1)
+		ns.Crisp(Polestar.Theme.Border(r.Well, cr, cg, cb, 1))
 	else
-		Polestar.Theme.Border(r.Well, Polestar.Theme.Wash("border"))
+		ns.Crisp(Polestar.Theme.Border(r.Well, Polestar.Theme.Wash("border")))
 	end
 	r.Unplaced:SetShown(missing(s))
 	paintCooldown(r)

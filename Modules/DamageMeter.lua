@@ -144,7 +144,7 @@ local function window(w)
 	if not (bg and header) then return end
 	l = { c = c, bg = bg, header = header, ground = H.Ground(c) }
 	l.ground.look = H.METER -- the meter's own look (its override, else the Frames look)
-	l.line = white(c, "BORDER", 7)
+	l.line = ns.Crisp(white(c, "BORDER", 7))
 	l.line:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
 	l.line:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
 	-- Till the head's own frame has a rect: the window's width (window 1 fills the meter), the header bar's 32 (DamageMeterSessionWindow.xml).

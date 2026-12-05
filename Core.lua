@@ -601,7 +601,7 @@ local function joinFlyout(f, fly)
 		rim:SetPoint("TOPLEFT", fly, "TOPLEFT", 2 * o, 0)
 		rim:SetPoint("BOTTOMRIGHT", fly, "BOTTOMRIGHT", 0, 0)
 		local r, g, b, a = Theme.Color("windowBorder")
-		Theme.Border(rim, r, g, b, a, nil, n)
+		ns.Crisp(Theme.Border(rim, r, g, b, a, nil, n))
 		rim.psBorder[3]:Hide()
 	elseif rim.psBorder then
 		for i = 1, 4 do rim.psBorder[i]:Hide() end
@@ -622,6 +622,27 @@ end
 
 -- A texture for a game icon (item, currency, spell), cropped of the border
 -- the client bakes into its icons, as Polestar's own icons are.
+-- Our 1-physical-pixel edges off the pixel grid: snapped, the client rounds an
+-- edge's two sides each its own way at a fractional scale and drops it (whole
+-- sides of a border vanished; docs/CLIENT.md, rule 21). Each argument a texture
+-- or a list of them (a Theme.Border or ns.Hairlines set), nils skipped; set
+-- once, it stays with the texture. -> the first argument.
+local function crisp(t)
+	if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+	if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+end
+function ns.Crisp(...)
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if type(v) == "table" and not v.GetObjectType then
+			for _, t in ipairs(v) do crisp(t) end
+		elseif v then
+			crisp(v)
+		end
+	end
+	return (...)
+end
+
 function ns.GameIcon(parent, layer)
 	local t = parent:CreateTexture(nil, layer or "ARTWORK")
 	t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -665,15 +686,52 @@ end
 -- An inset well holding a game icon, in the Polestar look: returns the well and
 -- its icon (also well.Icon). `kind` is its frame type, "Frame" when not given;
 -- `template` and `name`, a template it inherits and its global name.
+-- A well's border is one physical pixel at the scale it was laid at
+-- (Theme.Border, through PixelUtil); a window's scale can change under it (the
+-- Menu scale, the UI scale, the display) with no repaint of the well, and an
+-- edge left under a pixel at the new scale loses sides to the client's
+-- rounding. Each well's border is laid again then, once a scale has changed.
+local wells = setmetatable({}, { __mode = "k" })
+local function relayWells()
+	local T = Polestar.Theme
+	for w in pairs(wells) do
+		local e = w.psBorder
+		if e and e.px ~= T.Pixel(w) then
+			local shown = e[1]:IsShown()
+			local r, g, b, a = e[1]:GetVertexColor()
+			ns.Crisp(T.Border(w, r, g, b, a, nil, w.psBorderSize))
+			if not shown then for i = 1, 4 do e[i]:Hide() end end
+		end
+	end
+end
+local function watchScale()
+	-- A frame later: after the shells' own listeners have set the new scale.
+	local function later() C_Timer.After(0, relayWells) end
+	local ev = CreateFrame("Frame")
+	ev:RegisterEvent("UI_SCALE_CHANGED")
+	ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
+	ev:SetScript("OnEvent", later)
+	Polestar.On("SETTING_CHANGED", function(path)
+		if path == "ui.menuScale" or path == "" or path == "ui" then later() end
+	end)
+	watchScale = nil
+end
+
 function ns.ItemWell(parent, size, kind, template, name)
 	local well = CreateFrame(kind or "Frame", name, parent, template)
 	well:SetSize(size, size)
 	Polestar.Theme.Skin(well, "inset")
-	Polestar.Theme.Border(well, Polestar.Theme.Wash("border"))
-	local icon = ns.GameIcon(well)
-	icon:SetPoint("TOPLEFT", 1, -1)
-	icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	local e = ns.Crisp(Polestar.Theme.Border(well, Polestar.Theme.Wash("border")))
+	-- Under the border's edges (BORDER 0, theirs BORDER 7) and inside them: the
+	-- client snaps a 1px edge and an icon to the pixel grid each its own way, so
+	-- an icon drawn over the border covered a side of it, by each well's place
+	-- on the grid (the Menu scale times the UI scale).
+	local icon = ns.GameIcon(well, "BORDER")
+	icon:SetPoint("TOPLEFT", e[3], "TOPRIGHT", 0, 0)
+	icon:SetPoint("BOTTOMRIGHT", e[4], "BOTTOMLEFT", 0, 0)
 	well.Icon = icon
+	wells[well] = true
+	if watchScale then watchScale() end
 	return well, icon
 end
 
@@ -800,7 +858,7 @@ function ns.PaintItem(w, it)
 	w.Icon:SetDesaturated(it.desat and true or false)
 	if it.unusable then w.Icon:SetVertexColor(Theme.Color("danger")) else w.Icon:SetVertexColor(1, 1, 1) end
 	local r, g, b = ns.QualityRGB(it.quality)
-	if r and it.quality >= 2 then Theme.Border(w, r, g, b, 1) else Theme.Border(w, Theme.Wash("border")) end
+	if r and it.quality >= 2 then ns.Crisp(Theme.Border(w, r, g, b, 1)) else ns.Crisp(Theme.Border(w, Theme.Wash("border"))) end
 	local n = it.count or 0
 	if n > 1 and not w.psCount then
 		w.psCount = Polestar.Widgets.Text(w, "number", "text", "OVERLAY")
@@ -1230,7 +1288,7 @@ function ns.QuestRewards(parent, o)
 		-- OVERLAY: above the icon, which at a scaled pixel grid can cover the top line.
 		local br, bg, bb, ba = 0, 0, 0, 1
 		if col and q >= 2 then br, bg, bb = col.r, col.g, col.b else br, bg, bb, ba = Theme.Wash("border") end
-		Theme.Border(t.Well, br, bg, bb, ba, "OVERLAY")
+		ns.Crisp(Theme.Border(t.Well, br, bg, bb, ba, "OVERLAY"))
 		if o.selected then
 			mark = mark or {}
 			t.Up:SetShown(mark.up or false)
@@ -1394,7 +1452,7 @@ function ns.Hairlines(f, rel, make)
 		end
 		t:SetPoint(p[1], rel, p[1], 0, 0)
 		t:SetPoint(p[2], rel, p[2], 0, 0)
-		e[i] = t
+		e[i] = ns.Crisp(t)
 	end
 	e.rel = rel
 	return e
@@ -1407,6 +1465,7 @@ end
 function ns.PaintHairlines(e, on, r, g, b, a, n)
 	local px = Polestar.Theme.Pixel(e[1]:GetParent())
 	n = n or 1
+	if not e.rel then ns.Crisp(e) end -- hairlines of the caller's (ns.Hairlines crisps its own)
 	local rel = e.rel
 	if rel and (e.px ~= px or e.n ~= n) then
 		e.px, e.n = px, n

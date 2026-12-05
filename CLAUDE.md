@@ -14,7 +14,7 @@ WoW (Forever client) addon: replaces stock Blizzard windows with Polestar's kit 
 
 ## Commands
 - `npm test`: every scene must render byte-identical to its golden, no text overflow.
-- Tests and previews run against `$POLESTAR_DIR`, else `../polestar` (kept at the current release, now 0.4.3.1); its game looks load with its Theme (`addon/Polestar/Theme/Looks/`).
+- Tests and previews run against `$POLESTAR_DIR`, else `../polestar` (kept at the current release, now 0.4.4.2); its game looks load with its Theme (`addon/Polestar/Theme/Looks/`).
 - `npm run preview`: render all scenes into `tests/golden` (blesses them; run only for an intended change).
 - `node tools/preview.js <scene>...`: render only those scenes (blesses them).
 - `node tools/preview.js --check <scene>`: compare only, exit 1 on a mismatch; a failure writes `<scene>.actual.svg` (gitignored).
@@ -58,6 +58,7 @@ Shell pieces
 - `ns.Flyout(f, name, width)`: window-skinned panel flush on `f`'s right edge; caller hides it and calls `ns.DockFlyout`.
 Widgets
 - `ns.GameIcon(parent, layer)`: texture cropped of the client's icon border.
+- `ns.Crisp(...)`: each texture (or list: a `Theme.Border` / `ns.Hairlines` set) off the pixel grid (`SetSnapToPixelGrid(false)`, `SetTexelSnappingBias(0)`); returns the first. Every 1-pixel edge of ours, once when made (CLIENT.md rule 21): `ns.ItemWell`, `ns.Hairlines`, `ns.Crisp(Theme.Border(...))`, `ns.Crisp(W.Divider(...))`.
 - `ns.ItemWell(parent, size, kind?, template?, name?)`: inset icon well; returns `well, icon` (`well.Icon`).
 - `ns.ButtonLook` (`Modules/ActionBars.lua`): `{paint(b, shown, lit?, isEmpty?), tick(b)}`, the action button look for other stock item buttons (the bag bar), whatever the module's switch.
 - `ns.PaintItem(w, it)`: `it = {icon, quality, count, desat, unusable}` (nil empties); quality border from uncommon up.

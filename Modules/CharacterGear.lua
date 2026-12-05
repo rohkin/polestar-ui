@@ -31,7 +31,7 @@ local function rows(sf, n, new, top)
 			r:SetPoint("TOPLEFT", sf.Panel, "TOPLEFT", 0, -(i - 1) * ROW_H)
 			r:SetPoint("RIGHT", sf.Panel, "RIGHT", 0, 0)
 			if i > 1 then
-				local d = W.Divider(r)
+				local d = ns.Crisp(W.Divider(r))
 				d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 				d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 			end
@@ -168,7 +168,7 @@ local function editSet(id)
 	local function paint()
 		for i, w in ipairs(editor.Grid.Layout(#icons)) do
 			w.Icon:SetTexture(icons[i])
-			if icons[i] == editor.icon then Theme.Border(w, Theme.Color("accent")) else Theme.Border(w, Theme.Wash("border")) end
+			if icons[i] == editor.icon then ns.Crisp(Theme.Border(w, Theme.Color("accent"))) else ns.Crisp(Theme.Border(w, Theme.Wash("border"))) end
 			w:SetScript("OnClick", function() editor.icon = icons[i]; paint() end)
 		end
 	end

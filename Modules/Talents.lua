@@ -42,7 +42,29 @@ local function entryOf(config, info)
 	return entryID, icon, def and def.spellID, def
 end
 
-local cell = ns.GridCell
+-- One cell: the smallest step between positions past the client's few units
+-- of jitter. Not ns.GridCell's quarter of the largest step: one node far off
+-- the trees made that step huge and folded every tree into its first row.
+-- 200 units is 20px on the stock canvas (pos / 10), half a stock button: two
+-- rows or columns closer would overlap there.
+local JITTER = 200
+local function cell(v)
+	table.sort(v)
+	local s
+	for i = 2, #v do
+		local d = v[i] - v[i - 1]
+		if d >= JITTER and (not s or d < s) then s = d end
+	end
+	return s or 1
+end
+
+-- The nodes the stock canvas draws (ClassTalentsFrameMixin:ShouldInstantiateNode
+-- and UpdateTalentButtonPosition): a SubTreeSelection node or one of a
+-- sub-tree (hero talents) is not on it.
+local function onCanvas(info)
+	return info and info.isVisible and not info.subTreeID
+		and not (Enum.TraitNodeType and info.type == Enum.TraitNodeType.SubTreeSelection)
+end
 
 -- The trees: the client's groups in order, each with its nodes on a grid read
 -- off the client's positions (rounded to the nearest cell).
@@ -66,7 +88,7 @@ local function readTrees(config)
 	for _, id in ipairs(C_Traits.GetTreeNodes(tree) or {}) do
 		local info = C_Traits.GetNodeInfo(config, id)
 		local t
-		for _, g in ipairs(info and info.isVisible and info.groupIDs or {}) do t = t or byGroup[g] end
+		for _, g in ipairs(onCanvas(info) and info.groupIDs or {}) do t = t or byGroup[g] end
 		if t then
 			t.nodes[#t.nodes + 1] = info
 			ys[#ys + 1] = info.posY
@@ -345,10 +367,10 @@ local function paintNode(b, config, n)
 	b.Chip:SetShown(rank > 0 or ranks)
 	if state then
 		local r, g, bl = Polestar.Theme.Color(state)
-		Polestar.Theme.Border(b, r, g, bl, 1)
-		Polestar.Theme.Border(b.Chip, r, g, bl, 1)
+		ns.Crisp(Polestar.Theme.Border(b, r, g, bl, 1))
+		ns.Crisp(Polestar.Theme.Border(b.Chip, r, g, bl, 1))
 	else
-		Polestar.Theme.Border(b, Polestar.Theme.Wash("border"))
+		ns.Crisp(Polestar.Theme.Border(b, Polestar.Theme.Wash("border")))
 	end
 end
 
@@ -408,7 +430,7 @@ local function paintTrees(config)
 	end
 	for i = #trees + 1, #f.psHeads do f.psHeads[i]:Hide() end
 	for i = ni + 1, #nodes do nodes[i]:Hide() end
-	-- Prerequisites: the client's edges, 2px, in the accent once met.
+	-- Prerequisites: the client's edges, 2px between the icons, coloured as the stock arrows.
 	for _, t in ipairs(trees) do
 		for _, n in ipairs(t.nodes) do
 			for _, e in ipairs(n.visibleEdges or {}) do
@@ -418,13 +440,19 @@ local function paintTrees(config)
 					local l = lines[li] or f.Body:CreateLine(nil, "BORDER")
 					lines[li] = l
 					l:SetThickness(2)
-					l:SetStartPoint("CENTER", a)
-					l:SetEndPoint("CENTER", b)
-					if e.isActive then
-						l:SetColorTexture(Polestar.Theme.Color("accent"))
-					else
-						l:SetColorTexture(Polestar.Theme.Wash("border"))
-					end
+					-- Edge to edge, as the stock arrows run between the icons: a faded
+					-- icon would show a line through its middle.
+					local dx, dy = b.psInfo.col - a.psInfo.col, b.psInfo.row - a.psInfo.row
+					local from, to = "BOTTOM", "TOP"
+					if dy < 0 then from, to = "TOP", "BOTTOM"
+					elseif dy == 0 then from, to = dx > 0 and "RIGHT" or "LEFT", dx > 0 and "LEFT" or "RIGHT" end
+					l:SetStartPoint(from, a)
+					l:SetEndPoint(to, b)
+					-- As the stock arrows (TalentEdgeArrowMixin:UpdateState): yellow once met, grey while
+					-- open, darker while the target's tier is closed; never the border wash, at ~10% alpha
+					-- on the art only the long lines showed.
+					local token = e.isActive and "accent" or b.psInfo.isAvailable and "textMuted" or "textOff"
+					l:SetColorTexture(Polestar.Theme.Color(token))
 					l:Show()
 				end
 			end

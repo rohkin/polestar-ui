@@ -36,7 +36,7 @@ local function paintNext(f, nodes)
 	if not ring then
 		-- A pulsing edge in Polestar's gold just outside the node.
 		ring = CreateFrame("Frame", nil, f.Body)
-		W.Painter(ring, function(e) local r, g, b = Polestar.Theme.Color("todo"); Polestar.Theme.Border(e, r, g, b, 1, "OVERLAY", 2) end)
+		W.Painter(ring, function(e) local r, g, b = Polestar.Theme.Color("todo"); ns.Crisp(Polestar.Theme.Border(e, r, g, b, 1, "OVERLAY", 2)) end)
 		local pulse = ring:CreateAnimationGroup()
 		pulse:SetLooping("BOUNCE")
 		local a = pulse:CreateAnimation("Alpha")

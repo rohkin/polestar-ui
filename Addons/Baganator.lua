@@ -288,7 +288,7 @@ local PAINT = {
 	Divider = function(d, l, on)
 		local f = d:GetParent()
 		if not l.line then
-			l.line = f:CreateTexture(nil, "BACKGROUND")
+			l.line = ns.Crisp(f:CreateTexture(nil, "BACKGROUND"))
 			l.line:SetTexture(WHITE)
 			l.line:SetPoint("TOPLEFT", f, "TOPLEFT")
 			l.line:SetPoint("TOPRIGHT", f, "TOPRIGHT")

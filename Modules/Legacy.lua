@@ -39,7 +39,7 @@ local refresh -- below
 local function redraw() if f and f:IsShown() then refresh() end end
 
 local function hairline(r)
-	r.Line = W.Divider(r)
+	r.Line = ns.Crisp(W.Divider(r))
 	r.Line:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 	r.Line:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 end
@@ -778,11 +778,11 @@ local function paintNode(b, config, n)
 	W.Color(b.Rank, state or "text")
 	if state then
 		local r, g, bl = Theme.Color(state)
-		Theme.Border(b, r, g, bl, 1)
-		Theme.Border(b.Chip, r, g, bl, 1)
+		ns.Crisp(Theme.Border(b, r, g, bl, 1))
+		ns.Crisp(Theme.Border(b.Chip, r, g, bl, 1))
 	else
-		Theme.Border(b, Theme.Wash("border"))
-		Theme.Border(b.Chip, Theme.Wash("border"))
+		ns.Crisp(Theme.Border(b, Theme.Wash("border")))
+		ns.Crisp(Theme.Border(b.Chip, Theme.Wash("border")))
 	end
 	return match
 end

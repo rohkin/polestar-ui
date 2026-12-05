@@ -25,6 +25,7 @@ local GAME_FILL = "Interface\\TargetingFrame\\UI-StatusBar"
 
 local barColors = setmetatable({}, { __mode = "k" }) -- bar -> { r, g, b }, put back after a skin swaps its texture
 local tracks = setmetatable({}, { __mode = "k" }) -- bar -> its track's alpha on the ground colour
+local tints = setmetatable({}, { __mode = "k" }) -- bar -> { r, g, b }: a track colour of its own
 
 local function fillTexture()
 	return Theme.GameSkin() and GAME_FILL or WHITE
@@ -112,7 +113,9 @@ function H.Bar(parent, trail)
 			paintTrail(bar.trail)
 		end
 		if tracks[bar] then
-			local r, g, b = Theme.Color("bg")
+			local t = tints[bar]
+			local r, g, b
+			if t then r, g, b = t[1], t[2], t[3] else r, g, b = Theme.Color("bg") end
 			bar.Track:SetVertexColor(r, g, b, tracks[bar])
 		else
 			bar.Track:SetVertexColor(Theme.Wash("progress"))
@@ -124,9 +127,11 @@ function H.Bar(parent, trail)
 end
 
 -- The track in the ground colour at alpha `a`: the missing part reads dark.
-function H.SetTrack(b, a)
-	tracks[b] = a
-	local r, g, bl = Theme.Color("bg")
+-- `tint` ({r, g, b}, optional): a colour of its own instead of the ground's.
+function H.SetTrack(b, a, tint)
+	tracks[b], tints[b] = a, tint
+	local r, g, bl = tint and tint[1], tint and tint[2], tint and tint[3]
+	if not r then r, g, bl = Theme.Color("bg") end
 	b.Track:SetVertexColor(r, g, bl, a)
 end
 
@@ -568,7 +573,7 @@ function H.Head(host, rel, opts)
 		h.throw:SetTexCoord(0, 1, 0.5, 1)
 		h.throw:SetPoint("TOP", rel, "TOP", 0, 0)
 		local p = {}
-		for i = 1, 4 do p[i] = H.Tex(host, "OVERLAY", 7) end
+		for i = 1, 4 do p[i] = ns.Crisp(H.Tex(host, "OVERLAY", 7)) end
 		p[2]:SetPoint("TOPRIGHT", rel, "TOP", 0, 0)
 		p[3]:SetPoint("TOPLEFT", rel, "TOP", 0, 0)
 		p[1]:SetPoint("TOPLEFT", rel, "TOPLEFT", 0, 0)

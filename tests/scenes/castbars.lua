@@ -79,3 +79,15 @@ end
 local shown = 0
 for _, b in ipairs({ PlayerCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar }) do if b:IsVisible() then shown = shown + 1 end end
 assert(polls("CastBars.lua") == shown, "cast bar OnUpdates: " .. polls("CastBars.lua") .. " for " .. shown .. " shown bars")
+-- Our hairlines (the box's and the icon's, 1 physical pixel) off the pixel grid (ns.Crisp): snapped, the client drops sides of them at a fractional scale.
+for _, b in ipairs({ PlayerCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar }) do
+	local box, px, n = b:GetChildren(), nil, 0
+	px = T.Pixel(box)
+	for _, r in ipairs({ box:GetRegions() }) do
+		if r.kind == "Texture" and r:IsShown() and (r:GetHeight() == px or r:GetWidth() == px) then
+			n = n + 1
+			assert(r.snapToPixelGrid == false and r.texelSnappingBias == 0, "a cast bar hairline snaps to the pixel grid")
+		end
+	end
+	assert(n >= 4, "cast bar hairlines not found: " .. n)
+end

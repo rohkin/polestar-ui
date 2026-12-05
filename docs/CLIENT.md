@@ -714,6 +714,27 @@ a hook, a key, a move, size, show, hide, reparent or script on any plate frame
 or region from Polestar: UI errors, textures take only `SetAlpha`, and a
 forbidden plate errors on any use.
 
+## 21. A 1-pixel edge of ours does not snap to the pixel grid
+
+Every edge texture we make one physical pixel thick (a border's four edges,
+`Theme.Border` on a frame of ours, `ns.Hairlines`, a divider, a rim, a tick)
+goes through `ns.Crisp`: `SetSnapToPixelGrid(false)` and
+`SetTexelSnappingBias(0)`, once, when it is made.
+
+**Why:** snapped, the client rounds an edge's two sides to the pixel grid on
+their own. At a fractional scale (the Menu scale times the UI scale) an edge
+exactly one pixel thick lost whole sides: the talent icons' top and bottom
+borders were gone row by row, though each edge measured one pixel
+(`Theme.Pixel`) and drew above the icon. Off the grid the same edges drew
+in game at once. Polestar does the same for its capsules and map pins.
+
+**Not** on stock textures (rule 15), and not on fills or icons (unsnapped,
+their edges blur).
+
+**Caught by:** the stub records `snapToPixelGrid` and `texelSnappingBias`;
+`talents-stray` (each talent's border and its rank chip's) and `castbars`
+(the bars' hairlines) assert every edge is off the grid.
+
 ## Reading errors from the game
 
 With !BugGrabber installed, every Lua error and blocked action is saved, with

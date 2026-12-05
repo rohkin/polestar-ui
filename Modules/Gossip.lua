@@ -46,7 +46,7 @@ local function newRow(i)
 	local r = CreateFrame("Button", nil, f.psPanel)
 	r:SetPoint("RIGHT", f.psPanel, "RIGHT", 0, 0)
 	if i > 1 then
-		local d = W.Divider(r)
+		local d = ns.Crisp(W.Divider(r))
 		d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 		d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 	end

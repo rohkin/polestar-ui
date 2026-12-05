@@ -205,7 +205,7 @@ local function paintBase(r, o)
 	r.Name:SetPoint("RIGHT", o.new and r.New or r.Faction, "LEFT", -6, o.sub and 7 or 0)
 	r.Sub:SetPoint("RIGHT", r.Faction, "LEFT", -6, -8)
 	r.Well.Icon:SetAlpha(o.receding and 0.5 or 1)
-	if o.active then local cr, cg, cb = Theme.Color("accent"); Theme.Border(r.Well, cr, cg, cb, 1) end
+	if o.active then local cr, cg, cb = Theme.Color("accent"); ns.Crisp(Theme.Border(r.Well, cr, cg, cb, 1)) end
 end
 
 -- A row as the stock list shows it: usable in full, collected but unusable
@@ -1129,7 +1129,7 @@ local function paintSlots()
 		b:SetPoint("TOPLEFT", looks, "TOPLEFT", x, 0)
 		x = x + SLOT + 4
 		ns.PaintItem(b, { icon = loc.icon })
-		if loc == slotSel then local r, g, bl = Theme.Color("accent"); Theme.Border(b, r, g, bl, 1) end
+		if loc == slotSel then local r, g, bl = Theme.Color("accent"); ns.Crisp(Theme.Border(b, r, g, bl, 1)) end
 	end
 	local weapon = category and select(2, C_TransmogCollection.GetCategoryInfo(category))
 	looks.Weapon:SetShown(weapon and true or false)
@@ -1165,11 +1165,11 @@ local function paintLook(t, v)
 	end
 	m:SetDesaturation(v.canDisplayOnPlayer and 0 or 1)
 	if not v.isCollected then
-		Theme.Border(t, Theme.Color("textMuted"))
+		ns.Crisp(Theme.Border(t, Theme.Color("textMuted")))
 	elseif not v.isUsable then
-		local r, g, b = Theme.Color("danger"); Theme.Border(t, r, g, b, 1)
+		local r, g, b = Theme.Color("danger"); ns.Crisp(Theme.Border(t, r, g, b, 1))
 	else
-		Theme.Border(t, Theme.Wash("border"))
+		ns.Crisp(Theme.Border(t, Theme.Wash("border")))
 	end
 	t.Star:SetShown(v.isFavorite and true or false)
 	local new = C_TransmogCollection.IsNewAppearance(v.visualID)

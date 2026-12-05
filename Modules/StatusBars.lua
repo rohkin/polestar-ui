@@ -179,10 +179,10 @@ local function look(c, kind, bar)
 		l.rest:SetPoint("TOPLEFT", sb:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
 		l.rest:SetPoint("BOTTOMLEFT", sb:GetStatusBarTexture(), "BOTTOMRIGHT", 0, 0)
 		l.rest:SetPoint("RIGHT", rested, "RIGHT", 0, 0)
-		l.restEdge = tex(l.art, "OVERLAY", 5)
+		l.restEdge = ns.Crisp(tex(l.art, "OVERLAY", 5))
 		l.restEdge:SetPoint("TOPRIGHT", l.rest, "TOPRIGHT", 0, 0)
 		l.restEdge:SetPoint("BOTTOMRIGHT", l.rest, "BOTTOMRIGHT", 0, 0)
-		l.restTop = tex(l.art, "OVERLAY", 5)
+		l.restTop = ns.Crisp(tex(l.art, "OVERLAY", 5))
 		l.restTop:SetPoint("TOPLEFT", l.rest, "TOPLEFT", 0, 0)
 		l.restTop:SetPoint("TOPRIGHT", l.rest, "TOPRIGHT", 0, 0)
 	end
@@ -198,7 +198,7 @@ local function look(c, kind, bar)
 				l.pip[#l.pip + 1] = t
 			end
 			if k == "Tick" then
-				l.mark = tex(l.over, "OVERLAY", 5)
+				l.mark = ns.Crisp(tex(l.over, "OVERLAY", 5))
 				l.mark:SetPoint("TOP", tick, "CENTER", 0, 5)
 				l.mark:SetPoint("BOTTOM", tick, "CENTER", 0, -5)
 				l.markOf = tick
@@ -271,7 +271,7 @@ local function paintTicks(c, l)
 	local px = Theme.Pixel(l.box)
 	for _, d in ipairs(live) do
 		if not l.ticks[d] then
-			local t = tex(l.over, "OVERLAY", 6)
+			local t = ns.Crisp(tex(l.over, "OVERLAY", 6))
 			t:SetPoint("TOP", d, "TOP", 0, 0)
 			t:SetPoint("BOTTOM", d, "BOTTOM", 0, 0)
 			l.ticks[d] = t
@@ -539,11 +539,11 @@ local function hookQuest()
 	-- shortcut: its inset (2, on a bar 8 or more high) undone by constants; upgrade if Polestar's draw changes it.
 	quest.band:SetPoint("TOPLEFT", f.Tint, "TOPLEFT", 0, 2.5)
 	quest.band:SetPoint("BOTTOMRIGHT", f.Tint, "BOTTOMRIGHT", 0, -1.5)
-	quest.bottom = f:CreateTexture(nil, "OVERLAY", nil, 1)
+	quest.bottom = ns.Crisp(f:CreateTexture(nil, "OVERLAY", nil, 1))
 	quest.bottom:SetTexture(Theme.Media("white"))
 	quest.bottom:SetPoint("BOTTOMLEFT", quest.band, "BOTTOMLEFT", 0, 0)
 	quest.bottom:SetPoint("BOTTOMRIGHT", quest.band, "BOTTOMRIGHT", 0, 0)
-	quest.edge = f:CreateTexture(nil, "OVERLAY", nil, 1)
+	quest.edge = ns.Crisp(f:CreateTexture(nil, "OVERLAY", nil, 1))
 	quest.edge:SetTexture(Theme.Media("white"))
 	quest.edge:SetPoint("TOPRIGHT", quest.band, "TOPRIGHT", 0, 0)
 	quest.edge:SetPoint("BOTTOMRIGHT", quest.band, "BOTTOMRIGHT", 0, 0)

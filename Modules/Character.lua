@@ -161,7 +161,7 @@ local function paintSlot(s, up)
 		if q and q >= 2 then r, g, b = ns.QualityRGB(q); a = 0.9 end
 	end
 	if not r then r, g, b, a = Polestar.Theme.Wash("border") end
-	Polestar.Theme.Border(s, r, g, b, a)
+	ns.Crisp(Polestar.Theme.Border(s, r, g, b, a))
 end
 
 -- Whether the worn item has a Use: effect (a trinket, an engineering belt).
@@ -427,7 +427,7 @@ local function statRow(s, i)
 	r.Value = W.Text(r, "number", "text")
 	r.Value:SetPoint("RIGHT", r, "RIGHT", -12, 0)
 	if i > 1 then
-		local d = W.Divider(r)
+		local d = ns.Crisp(W.Divider(r))
 		d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 		d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 	end

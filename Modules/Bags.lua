@@ -112,7 +112,7 @@ local function makeWell(bag, slot)
 	-- New items: an accent edge, pulsing, until hovered or its window closes.
 	local edge = CreateFrame("Frame", nil, w)
 	edge:SetAllPoints(w)
-	W.Painter(edge, function(e) local r, g, b = Theme.Accent(); Theme.Border(e, r, g, b, 1, "OVERLAY", 2) end)
+	W.Painter(edge, function(e) local r, g, b = Theme.Accent(); ns.Crisp(Theme.Border(e, r, g, b, 1, "OVERLAY", 2)) end)
 	local pulse = edge:CreateAnimationGroup()
 	pulse:SetLooping("BOUNCE")
 	local a = pulse:CreateAnimation("Alpha")

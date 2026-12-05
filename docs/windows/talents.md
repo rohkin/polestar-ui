@@ -52,8 +52,11 @@ applied. Not protected, but refused in combat and while
   Number textDim 8px after it, kept two digits wide so the heading does not
   move as points go in. The grid is read off the client's positions
   (`posX`, `posY`), which sit a few units off it: one cell is the smallest
-  step between positions that is at least a quarter of the largest, and each
-  node rounds to the nearest cell. A node reads as the stock one: a 38px game
+  step between positions of at least 200 units (20px on the stock canvas,
+  half a stock button; never a share of the largest step, which one node far
+  off the trees once blew up, folding each tree into one row), and each
+  node rounds to the nearest cell. Only the nodes the stock canvas draws:
+  visible, not a SubTreeSelection node nor a sub-tree's (`subTreeID`). A node reads as the stock one: a 38px game
   icon on an inset well (`ns.ItemWell`, a button); partly learnt, its 1px border and rank in success;
   maxed, in the accent; open to a point, the hairline and no rank. Greyed as
   the stock button greys (`CalculateVisualState`): a talent keeps its colour
@@ -65,8 +68,7 @@ applied. Not protected, but refused in combat and while
   points in it, "3") is in Number text on a solid 18px chip (the bg ground,
   its 1px border in the node's state colour) centred on the well's
   bottom-right corner, shown once learnt: legible over any icon. Prerequisites are the client's
-  edges, drawn as 2px lines in the border wash under the nodes, in the accent
-  once met.
+  edges, drawn as 2px lines under the nodes from edge to edge (bottom to top down a column, side to side along a row, never through an icon's middle), coloured as the stock arrows: the accent once met, textMuted while open, textOff while the target's tier is closed (never the border wash: at its alpha only the long lines showed between the icons).
 - **Node:** on the active spec, click puts a point in and right-click takes
   one back, as the stock buttons allow (`canPurchaseRank`, `canRefundRank`):
   `C_Traits.PurchaseRank`/`RefundRank` stage it on the config, with the stock

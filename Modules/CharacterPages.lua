@@ -78,7 +78,7 @@ local function row(g, i, spec)
 	r:SetPoint("TOPLEFT", g.Panel, "TOPLEFT", 0, -(i - 1) * spec.height)
 	r:SetPoint("RIGHT", g.Panel, "RIGHT", 0, 0)
 	if i > 1 and not spec.plain then
-		local d = W.Divider(r)
+		local d = ns.Crisp(W.Divider(r))
 		d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 		d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 	end

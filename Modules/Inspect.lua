@@ -242,7 +242,7 @@ pages.pvp = {
 			r:SetPoint("TOPLEFT", v.Panel, "TOPLEFT", 0, -(i - 1) * 28)
 			r:SetPoint("RIGHT", v.Panel, "RIGHT", 0, 0)
 			if i > 1 then
-				local d = W.Divider(r)
+				local d = ns.Crisp(W.Divider(r))
 				d:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 				d:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 			end
