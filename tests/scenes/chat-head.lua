@@ -82,6 +82,23 @@ end
 for _, c in ipairs({ loot:GetChildren() }) do
 	assert(c:GetName() or c == loot.ScrollBar or c == loot.ScrollToBottomButton or not c:IsMouseEnabled(), "a frame of ours takes the mouse over the floating window")
 end
+-- Made uninteractable floating (FCF_SetUninteractable: its links off, the dock's untouched). Ours leaves links and edit boxes to the game: every window's links as the game set them, no frame of ours taking the mouse over a window, its strip or the dock, and each edit box still hanging from its own window (which one shows is ChatFrameUtil.ChooseBoxForSend's pick).
+loot.isUninteractable = true
+loot:SetHyperlinksEnabled(false)
+PolestarUI.modules.chat.Apply()
+stub.advance(0.3)
+assert(ChatFrame1:GetHyperlinksEnabled() and not loot:GetHyperlinksEnabled(), "ours changed a window's clickable links")
+for _, host in ipairs({ ChatFrame1, ChatFrame1.buttonFrame, loot, loot.buttonFrame, dock }) do
+	for _, c in ipairs({ host:GetChildren() }) do
+		assert(c:GetName() or c == host.ScrollBar or c == host.ScrollToBottomButton or not c:IsMouseEnabled(), "a frame of ours takes the mouse over " .. host:GetName())
+	end
+end
+for _, f in ipairs({ ChatFrame1, loot }) do
+	local e = f.editBox
+	assert(e:GetNumPoints() == 2 and select(2, e:GetPoint(1)) == f and select(2, e:GetPoint(2)) == f, f:GetName() .. "'s edit box moved off its window")
+end
+loot.isUninteractable = nil
+loot:SetHyperlinksEnabled(true)
 -- In game the floating tab sat 2px above the window's ground: its label, wash and underline are moved down onto the header, as a dynamic docked tab's are.
 ChatFrame3Tab.y = 2
 stub.advance(0.1)

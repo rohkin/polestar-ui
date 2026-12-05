@@ -49,6 +49,17 @@ menus and chat bubbles.
   6px each side (the scroll bar, 8 past the window, inside on the right);
   re-placed as it docks or floats. A docked window keeps the strip (the
   first window's holds the side buttons).
+- **Links and the edit box stay the game's:** no frame of ours takes the
+  mouse over a window, its strip or the dock (textures only), nothing of
+  ours calls `SetHyperlinksEnabled` or anchors an edit box. "Make
+  uninteractable" turns a window's links off (`FCF_SetUninteractable`), and
+  on a docked window every docked window's (`FCF_SetExpandedUninteractable`),
+  kept when one is dragged out. In the IM chat style the edit box hangs from
+  the last window whose tab was clicked (`FCF_Tab_OnClick`, a drag out of
+  the dock too) or, with `wholeChatWindowClickable`, whose area was
+  (`ChatFrameUtil.ChooseBoxForSend`); classic style always uses the first
+  window's. Ours never picks it: writing that pick would taint the box's
+  secure slash commands. Scene: `chat-head`.
 - **Its own look (`H.CHAT`, HUD.lua):** every edge, ground, head and shadow
   of the chat (windows, headers, the edit box, the channel list, bubbles) is
   painted in the chat's look; its own tab on our settings page (`ns.ShowSettings("chat")`) holds "Chat look": off (the default), the Frames look (Polestar's Frames settings, or the Frames override); on (`PolestarUIDB.hudLook.chat.override`), its own band, rim, border, shadow and ground, started from what it wore (`H.Seed`), changed live (`Theme.Refresh`). Scene: `settings-looks`.

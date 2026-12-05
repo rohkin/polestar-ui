@@ -361,6 +361,10 @@ local function makeChat(id, name)
 		for _, e in ipairs(self.history) do e.fs:SetFont(path, size, flags) end
 	end
 	f:SetFont(CHAT_FACE, 14, "")
+	-- Clickable links (on unless the window is made uninteractable: FCF_SetUninteractable).
+	f.links = true
+	function f.SetHyperlinksEnabled(self, on) self.links = on and true or false end
+	function f.GetHyperlinksEnabled(self) return self.links end
 	-- ScrollingMessageFrame (Blizzard_SharedXML): its history buffer, oldest
 	-- first, each line with its extra data; GetMessageInfo(1) the oldest; at
 	-- most 128 lines (ChatFrameOverrides: SetMaxLines(128)). BackFillMessage
