@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - Auction House: long result lists scroll smoothly, and the window keeps up with the server's updates without lag.
 - Auction House: a click on a category only picks it, as in the game's window; press Enter or Search to search it. The search box is always on the tab row beside the filters, and the level range is typed straight into the filter dropdown, which stays open while you tick filters.
