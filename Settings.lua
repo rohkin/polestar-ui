@@ -311,6 +311,9 @@ Polestar.OnLogin(function()
 		ufToggle("sparkle", "Sparkle", "Polestar's stars over the health bars, as over its windows' header band."),
 		ufToggle("smooth", "Smooth bars", "Health and power glide to a new value instead of jumping."),
 		ufToggle("trail", "Damage trail", "Health just lost stays red for a moment, then drains away."),
+		{ kind = "color", key = "polestarui.missingHealth", alpha = true, label = "Missing health colour", search = "unit frames, missing health, health bar background, track, opacity",
+			help = "The part of the health bar the health has left: any colour and opacity. Right-click to go back to the frame's dark ground.",
+			shown = function() return Polestar.Theme.Color("bg") end },
 	} })
 	register({ tab = OWN_TAB.chat, section = "Chat", controls = {
 		{ kind = "toggle", label = "Fade chat when idle", search = "chat fade, chat background, tabs",

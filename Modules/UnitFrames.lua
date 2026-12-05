@@ -316,7 +316,7 @@ local function paint(f, snap)
 	glow(f.OverAbsorb, over, "text")
 	glow(f.OverHealAbsorb, overHeal, "danger")
 	H.SetBarColor(f.Power, H.PowerColor(unit))
-	H.SetTrack(f.Health, H.GroundAlpha(H.UNITS))
+	H.SetTrack(f.Health, M.MissingTrack())
 	H.SetTrack(f.Power, H.GroundAlpha(H.UNITS))
 	f.Sep:SetVertexColor(Theme.Color("border"))
 	local powerMax = UnitPowerMax(unit)
@@ -1018,6 +1018,9 @@ function M.Enable()
 			paintAll()
 			paintHead()
 		end)
+		Polestar.On("SETTING_CHANGED", function(path)
+			if (path == M.MISSING or path == "") and ns.Enabled(KEY) then paintAll() end
+		end)
 	end
 	M.Apply()
 end
@@ -1037,6 +1040,16 @@ local function setOpt(k, v)
 end
 
 M.Option, M.SetOption = opt, setOpt
+
+-- The missing-health colour (a Polestar colour setting with an opacity, { r, g, b, a }; unset: nil): alpha, tint for H.SetTrack.
+M.MISSING = "polestarui.missingHealth"
+-- Polestar's options page drops a row whose key has no default (Options.lua `available`): false = unset.
+if Polestar.RegisterDefaults then Polestar.RegisterDefaults("polestarui", { missingHealth = false }) end
+function M.MissingTrack()
+	local c = Polestar.Get(M.MISSING)
+	if type(c) ~= "table" or type(c[1]) ~= "number" then return H.GroundAlpha(H.UNITS), nil end
+	return c[4] or 1, { c[1], c[2], c[3] }
+end
 
 local function buildOptions()
 	local f = ns.Shell(OPTIONS, { sidebar = 0, width = 520, height = 360 })

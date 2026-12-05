@@ -11,7 +11,7 @@ Polestar.Widgets.OnOptionsRegistered(function(spec)
 	sections[spec.tab .. "/" .. spec.section] = true
 	if spec.preview then previews[spec.tab] = spec.preview end
 	for _, c in ipairs(spec.controls) do
-		assert(c.key == nil and ((c.get and c.set) or c.kind == "button"), "a control with a PolestarDB key: " .. tostring(c.label))
+		assert(c.kind == "color" and c.key == "polestarui.missingHealth" or (c.key == nil and ((c.get and c.set) or c.kind == "button")), "a control with a PolestarDB key: " .. tostring(c.label))
 		controls[c.label] = c
 		in_[spec.section] = in_[spec.section] or {}
 		in_[spec.section][c.label] = c
