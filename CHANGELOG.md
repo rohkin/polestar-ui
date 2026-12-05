@@ -1,23 +1,22 @@
 # Changelog
 
 ## Unreleased
-- Auction House: long result lists no longer lag while scrolling: only the rows on screen are drawn and filled again as you scroll, and the window repaints only what each update from the server changes (an item's details arriving, your money, the post throttle), at most once a frame.
-- Auction House: clicking a category now only picks it, as the game's window does; press Enter or the Search button to search it.
-- Auction House: after a purchase the listings refresh in place instead of searching again.
-- Auction House: the search box is always shown on the tab row, beside the filters and the Search button, as in the game's window.
-- Auction House: clicking an auction now picks it (highlighted) instead of opening a dialog; a bid field with Bid and Buyout sits over the list, and Cancel auction in the footer on Auctions. A greyed button says why in its tooltip (nothing picked, your own auction, too low, not enough money...). Bid and Buyout still ask before spending.
-- Auction House: buying a commodity shows the quantity, unit price, total and Buy together over the list, and highlights the listings that quantity buys from. The quantity takes up to eight digits.
-- Auction House: column headers, the commodity panel and the Sell form stay put while the list scrolls; on Sell the current listings scroll under the form.
-- Auction House: "Searching…" shows while results are on their way, instead of the last results or "Nothing found."
-- Auction House: the level range is typed straight into the filter dropdown, and ticking a filter keeps the dropdown open.
-- Auction House: Back (or the Buy tab) from an item returns to the results where you had scrolled; a long list keeps loading after the server's throttle.
+
+- Auction House: long result lists scroll smoothly, and the window keeps up with the server's updates without lag.
+- Auction House: a click on a category only picks it, as in the game's window; press Enter or Search to search it. The search box is always on the tab row beside the filters, and the level range is typed straight into the filter dropdown, which stays open while you tick filters.
+- Auction House: click an auction to pick it, with a bid field, Bid and Buyout over the list and Cancel auction in the footer on Auctions. A greyed button says why in its tooltip, and Bid and Buyout still ask before spending. After a purchase the listings refresh in place.
+- Auction House: buying a commodity shows the quantity, unit price, total and Buy together over the list, and highlights the listings that quantity buys from; the quantity takes up to eight digits.
+- Auction House: column headers, the commodity panel and the Sell form stay put while the list scrolls. "Searching..." shows while results are on their way, Back returns to the results where you had scrolled, and a long list keeps loading after the server's throttle.
 - Tooltips: on players and NPCs the guild shows as <Guild> in guild green, Horde and Alliance in their colours, the level coloured by difficulty (?? in red), a player's class in its class colour, Elite, Rare and Boss in gold, silver and red, and a recent ally's name in light blue.
-- Bags: "Separate bags" in the window's menu now works: each bag opens in its own small window, about the size of the game's. The bag keys and the bag bar open and close just that bag; B opens and closes them all. The backpack's window has the search, Clean up, your money and the menu; "Combine bags" there swaps back at once.
-- Bags: the bags dock like the windows: they open stacked at the bottom right as the game's, a closed bag leaves no gap, and they don't move. "Unlock bags" in the bags' menu (or "Dock bags" in the settings, /pui bagdock off) lets you drag each where you like; "Lock bags" puts them back.
+- Bags: "Separate bags" in the window's menu opens each bag in its own small window. The bag keys and the bag bar open and close just that bag, B opens and closes them all, and "Combine bags" swaps back at once.
+- Bags: the bags open stacked at the bottom right as the game's do, a closed bag leaves no gap, and they stay put. "Unlock bags" in the bags' menu (or "Dock bags" in the settings) lets you drag each where you like; "Lock bags" puts them back.
 - Bags: click a bag's name for the game's bag settings: assign it to Equipment, Consumables, Profession Goods, Junk, Quest Items or Reagents, or leave it out of Clean up or Sell Junk. In the combined window, right-click a bag in the top row.
-- Fixed: Chat: a window pulled out of the dock has its fold (minimise) button on its header instead of inside the chat area, and no longer leaves an empty column beside the messages.
-- Fixed: Tooltips: logging in no longer raises a "tried to call the protected function TryRequestRecentAlliesData()" error; a recent ally's name turns light blue once the game has loaded your recent allies (opening its Recent Allies list does).
-- Fixed: an NPC window (Auction House, Bank, Mail, Merchant, Trainer) opened by both of the game's routes is no longer opened twice.
+- Unit frames: a "Missing health colour" setting (any colour and opacity, right-click to reset) changes the colour of the empty part of the health bar, which is hard to see on some looks. The default is unchanged.
+- Fixed: Talents: the trees no longer collapse into one row for some classes (seen on Priests), and every prerequisite line shows again, running between the icons as in the game's window.
+- Fixed: icon borders no longer lose a side at some UI and Menu scales (talents, spells, gear slots, bags and other icons).
+- Fixed: Chat: a window pulled out of the dock has its fold button on its header and no longer leaves an empty column beside the messages.
+- Fixed: no more error at login about recent allies; a recent ally's name turns light blue once the game has loaded your recent allies (opening its Recent Allies list does).
+- Fixed: an NPC window (Auction House, Bank, Mail, Merchant, Trainer) is no longer opened twice.
 
 ## 0.3.1
 - Chat, damage meter and player frame: they now look like Polestar windows: the starry header band and accent rim over the chat tabs and the meter header, the rim on the player frame, and a window shadow round the chat. A chat window pulled off the dock gets its own header. All follow Polestar's Header band, Rim and Shadow settings; "Fade chat when idle" fades them too.
