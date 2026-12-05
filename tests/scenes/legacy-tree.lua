@@ -8,6 +8,8 @@ local v = f.psPages.tree
 local function row(n) for _, t in ipairs(f.tabButtons) do if t:IsShown() and t.Label:GetText() == n then return t end end end
 local function node(n) for _, b in ipairs({ v.Grid:GetChildren() }) do if b:IsShown() and b.psName == n then return b end end end
 assert(row("Professions") and row("Progression") and f.psFilter:IsShown() and not f.Search:IsShown(), "trees as tabs, the search button on the tab row")
+-- Each tab counts its own tree's points (spentInTree), not the currency's total.
+assert(row("Adventure").psNavCount:GetText() == "3" and not row("Professions").psNavCount:IsShown() and not row("Progression").psNavCount:IsShown(), "a tab shows another tree's points")
 row("Adventure"):Click()
 assert(v.Name:GetText() == "Adventure", "not Adventure")
 assert(node("Swift Traveller").Rank:GetText() == "3/5", "ranks")

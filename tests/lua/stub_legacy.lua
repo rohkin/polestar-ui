@@ -145,7 +145,7 @@ end
 
 function C_Traits.GetConfigIDByTreeID(tree) return 7 end
 function C_Traits.GetTreeCurrencyInfo(config, tree)
-	return { { traitCurrencyID = 4225, quantity = TREE_POINTS() - spentIn(), spent = spentIn(tree), maxQuantity = 65 } }
+	return { { traitCurrencyID = 4225, quantity = TREE_POINTS() - spentIn(), spent = spentIn(), spentInTree = spentIn(tree), maxQuantity = 65 } }
 end
 function C_Traits.GetTreeNodes(tree)
 	local ids = {}

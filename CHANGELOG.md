@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Legacy: each talent tree's tab and heading show the points spent in that tree, not the total over all three.
+
 ## 0.3.2
 
 - Auction House: long result lists scroll smoothly, and the window keeps up with the server's updates without lag.

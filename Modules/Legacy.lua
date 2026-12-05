@@ -617,7 +617,8 @@ local num = ns.Num
 
 local function configOf(t) return C_Traits.GetConfigIDByTreeID(t.id) end
 
--- The tree's points: { quantity (to spend), spent }.
+-- The tree's points: { quantity (to spend), spentInTree }; spent is the one
+-- currency's total over all three trees.
 local function currencyOf(config, t)
 	local c = config and C_Traits.GetTreeCurrencyInfo(config, t.id, false)
 	return c and c[1]
@@ -820,7 +821,7 @@ local function paintTreePage(v)
 	end
 	v.Art:SetAtlas(t.atlas)
 	v.Name:SetText(t.name)
-	local spent = c and num(c.spent) or 0
+	local spent = c and num(c.spentInTree) or 0
 	v.Spent:SetText(spent == 1 and "1 point in this tree" or ("%d points in this tree"):format(spent))
 	local list = readTree(config, t)
 	local cols = 0
@@ -986,7 +987,7 @@ function refresh()
 		local items = {}
 		for i, t in ipairs(TREES) do
 			local c = currencyOf(configOf(t), t)
-			items[i] = { key = i, label = t.name, count = c and num(c.spent) or nil }
+			items[i] = { key = i, label = t.name, count = c and num(c.spentInTree) or nil }
 		end
 		ns.TopNav(f, items, tree.idx, function(k)
 			tree.idx = k
