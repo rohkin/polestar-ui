@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fixed: Legacy: each talent tree's tab and heading show the points spent in that tree, not the total over all three.
+- Item stack counts in the bags, bank, vendor and other item grids are outlined, so they read over bright icons.
 
 ## 0.3.2
 

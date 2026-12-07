@@ -118,7 +118,7 @@
 <rect x="47.32" y="191.76" width="0.92" height="31.28" fill="rgb(92,74,48)" fill-opacity="1" clip-path="url(#p0c0)"/>
 <rect x="79.52" y="191.76" width="0.92" height="31.28" fill="rgb(92,74,48)" fill-opacity="1" clip-path="url(#p0c0)"/>
 <g clip-path="url(#p0c0)"><g transform="translate(64.67 220.57) scale(0.005391)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
-<g clip-path="url(#p0c0)"><g transform="translate(63.75 219.65) scale(0.005391)" fill="rgb(255,255,255)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
+<g clip-path="url(#p0c0)"><g transform="translate(63.75 219.65) scale(0.005391)" fill="rgb(255,255,255)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="296.81" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
 <rect x="47.32" y="242.36" width="33.12" height="0.92" fill="rgb(163,54,237)" fill-opacity="1" clip-path="url(#p0c0)"/>
 <rect x="47.32" y="274.56" width="33.12" height="0.92" fill="rgb(163,54,237)" fill-opacity="1" clip-path="url(#p0c0)"/>
 <rect x="47.32" y="243.28" width="0.92" height="31.28" fill="rgb(163,54,237)" fill-opacity="1" clip-path="url(#p0c0)"/>

@@ -232,8 +232,8 @@
 <rect x="51" y="226.72" width="33.12" height="0.92" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="51" y="195.44" width="0.92" height="31.28" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="83.2" y="195.44" width="0.92" height="31.28" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
-<g clip-path="url(#p0c0)"><g transform="translate(68.35 224.25) scale(0.005391)" fill="rgb(0,0,5)" fill-opacity="0.36"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
-<g clip-path="url(#p0c0)"><g transform="translate(67.43 223.33) scale(0.005391)" fill="rgb(247,248,253)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
+<g clip-path="url(#p0c0)"><g transform="translate(68.35 224.25) scale(0.005391)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
+<g clip-path="url(#p0c0)"><g transform="translate(67.43 223.33) scale(0.005391)" fill="rgb(247,248,253)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="296.81" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
 <rect x="51" y="246.04" width="33.12" height="33.12" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
 <rect x="51" y="246.04" width="33.12" height="0.92" fill="rgb(163,54,237)" fill-opacity="1" clip-path="url(#p0c0)"/>
 <rect x="51" y="278.24" width="33.12" height="0.92" fill="rgb(163,54,237)" fill-opacity="1" clip-path="url(#p0c0)"/>

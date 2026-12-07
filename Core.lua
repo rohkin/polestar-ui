@@ -861,7 +861,7 @@ function ns.PaintItem(w, it)
 	if r and it.quality >= 2 then ns.Crisp(Theme.Border(w, r, g, b, 1)) else ns.Crisp(Theme.Border(w, Theme.Wash("border"))) end
 	local n = it.count or 0
 	if n > 1 and not w.psCount then
-		w.psCount = Polestar.Widgets.Text(w, "number", "text", "OVERLAY")
+		w.psCount = ns.HUD.Text(w, "number", "text", "OVERLAY")
 		w.psCount:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -3, 3)
 	end
 	if w.psCount then w.psCount:SetText(n > 1 and n or "") end

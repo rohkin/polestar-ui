@@ -99,8 +99,8 @@
 <rect x="40" y="195" width="32" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
 <rect x="40" y="165" width="1" height="30" fill="rgb(255,255,255)" fill-opacity="0.1"/>
 <rect x="71" y="165" width="1" height="30" fill="rgb(255,255,255)" fill-opacity="0.1"/>
-<g transform="translate(62.48 192.32) scale(0.005859)" fill="rgb(0,0,5)" fill-opacity="0.36"><use href="#gInter-Mediumttf-1345" x="0"/></g>
-<g transform="translate(61.48 191.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1"><use href="#gInter-Mediumttf-1345" x="0"/></g>
+<g transform="translate(62.48 192.32) scale(0.005859)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-1345" x="0"/></g>
+<g transform="translate(61.48 191.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1345" x="0"/></g>
 <rect x="40" y="204" width="32" height="32" fill="rgb(0,0,5)" fill-opacity="0.25"/>
 <rect x="40" y="204" width="32" height="1" fill="rgb(163,54,237)" fill-opacity="1"/>
 <rect x="40" y="235" width="32" height="1" fill="rgb(163,54,237)" fill-opacity="1"/>
@@ -111,8 +111,8 @@
 <rect x="40" y="275" width="32" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
 <rect x="40" y="245" width="1" height="30" fill="rgb(255,255,255)" fill-opacity="0.1"/>
 <rect x="71" y="245" width="1" height="30" fill="rgb(255,255,255)" fill-opacity="0.1"/>
-<g transform="translate(62.61 272.32) scale(0.005859)" fill="rgb(0,0,5)" fill-opacity="0.36"><use href="#gInter-Mediumttf-1343" x="0"/></g>
-<g transform="translate(61.61 271.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/></g>
+<g transform="translate(62.61 272.32) scale(0.005859)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/></g>
+<g transform="translate(61.61 271.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1343" x="0"/></g>
 <rect x="40" y="284" width="32" height="32" fill="rgb(0,0,5)" fill-opacity="0.25"/>
 <rect x="40" y="284" width="32" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
 <rect x="40" y="315" width="32" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
