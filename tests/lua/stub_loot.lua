@@ -19,6 +19,9 @@ function stub.moveLootFrame(point, relPoint, x, y)
 	LootFrame:SetPoint(point, UIParent, relPoint, x / LootFrame:GetScale(), y / LootFrame:GetScale())
 end
 
+-- The loot feed reads the player's money as the loot window opens (Modules/LootFeed.lua).
+GetMoney = GetMoney or function() return stub.money or 0 end
+
 Enum.LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 }
 
 -- Each slot: { icon, name, count, quality, locked, isCoin }, and quest = "active"

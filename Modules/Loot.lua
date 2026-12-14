@@ -21,9 +21,11 @@ local f
 local rows, cleared = {}, {}
 local picked -- the row last clicked, for master loot's menu (the stock LootFrame.selectedSlot)
 local ended -- the game closed the loot: hiding ours must not close it again
+local sample -- shown as a sample while Move frames is open: no loot behind it
 local M = { reloadOff = true }
 
 local function enter(r)
+	if sample then return end
 	local t = ns.Clean(GetLootSlotType(r.psSlot))
 	if t ~= Enum.LootSlotType.Item and t ~= Enum.LootSlotType.Currency then return end
 	GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
@@ -41,6 +43,7 @@ end
 -- As the stock row's OnUpdate: the tooltip again while it is ours (a
 -- modifier pressed shows the comparison), and the cursor kept in step.
 local function update(r)
+	if sample then return end
 	if GameTooltip:GetOwner() ~= r then return end
 	enter(r)
 	if CursorOnUpdate then CursorOnUpdate(r) end
@@ -48,6 +51,7 @@ end
 
 -- As the stock row: a modified click links (Polestar's HandleModifiedItemClick hook sees it), else loots.
 local function click(r)
+	if sample then return end
 	if IsModifiedClick() then return HandleModifiedItemClick(ns.Clean(GetLootSlotLink(r.psSlot))) end
 	picked = r
 	LootSlot(r.psSlot)
@@ -121,12 +125,21 @@ local function newRow(n)
 	return r
 end
 
+-- The sample's slots, as GetLootSlotInfo answers.
+local SAMPLE = {
+	{ "Interface\\Icons\\INV_Misc_Coin_02", "4 Silver\n12 Copper", 0, nil, 0, false, false, nil, nil, true },
+	{ "Interface\\Icons\\INV_Sword_04", "Worn Shortsword", 1, nil, 2 },
+	{ "Interface\\Icons\\INV_Fabric_Linen_01", "Linen Cloth", 3, nil, 1 },
+}
+
 local function paint()
-	f.Title:SetText(IsFishingLoot() and "Fishing" or "Loot")
+	f.Title:SetText(not sample and IsFishingLoot() and "Fishing" or "Loot")
 	local n = 0
-	for slot = 1, GetNumLootItems() do
-		local icon, name, count, currencyID, quality, locked, isQuestItem, questID, isActive, isCoin = GetLootSlotInfo(slot)
-		if (secret(icon) or icon) and not cleared[slot] then
+	for slot = 1, sample and #SAMPLE or GetNumLootItems() do
+		local icon, name, count, currencyID, quality, locked, isQuestItem, questID, isActive, isCoin
+		if sample then icon, name, count, currencyID, quality, locked, isQuestItem, questID, isActive, isCoin = unpack(SAMPLE[slot], 1, 10)
+		else icon, name, count, currencyID, quality, locked, isQuestItem, questID, isActive, isCoin = GetLootSlotInfo(slot) end
+		if (secret(icon) or icon) and (sample or not cleared[slot]) then
 			n = n + 1
 			local r = rows[n] or newRow(n)
 			r.psSlot = slot
@@ -168,6 +181,9 @@ local function paint()
 	f:SetHeight(TOP + math.max(n, 1) * ROW_H + PAD)
 end
 
+local function underMouse() return GetCVarBool("lootUnderMouse") end
+local placed -- ns.Place's: puts it where the layout keeps it
+
 local function build()
 	f = CreateFrame("Frame", NAME, UIParent)
 	f:SetWidth(WIDTH)
@@ -182,34 +198,60 @@ local function build()
 	f.psRows = rows
 	f:Hide()
 	f:SetScript("OnHide", function()
-		if not ended then CloseLoot() end
-		ended = nil
+		if not (ended or sample) then CloseLoot() end
+		ended, sample = nil, nil
 	end)
 	Polestar.CloseOnEscape(NAME)
+	placed = ns.Place(NAME, f, { label = "Loot window", scaled = true, enabled = function() return not underMouse() end,
+		size = function() return WIDTH * ns.PlaceScale(NAME), (TOP + 4 * ROW_H) * ns.PlaceScale(NAME) end,
+		default = function() return "TOPLEFT", "TOPLEFT", 16, -116 end })
 end
 
--- At the cursor with lootUnderMouse, as LootFrameMixin:Open places it.
+-- Its place per Edit Mode layout (ns.Place, Movers.lua): the stock
+-- default (a UI panel in the left slot) until moved with Move frames (/pui
+-- move); with lootUnderMouse at the cursor instead, as LootFrameMixin:Open
+-- places the stock one (no box then).
+
+-- Upgrading from 0.3 (Movers.lua's migration): the stock LootFrame's Edit Mode
+-- place, which ours followed then, becomes ours once (read off it, never written).
+local function seed()
+	PolestarUIDB.lootSeed = nil
+	local L = LootFrame
+	if ns.Placed(NAME) or not (L and L.systemInfo and L.systemInfo.isInDefaultPosition == false and L:GetPoint(1)) then return end
+	local p, rel, rp, x, y = L:GetPoint(1)
+	if rel and rel ~= UIParent then return end
+	local k = L:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	ns.SetPlace(NAME, p, rp, x * k, y * k)
+end
+
 local function place()
+	if PolestarUIDB.lootSeed then seed() end
+	placed()
+	if not underMouse() then return end
+	local x, y = GetCursorPosition()
+	local s = f:GetEffectiveScale()
 	f:ClearAllPoints()
-	if GetCVarBool("lootUnderMouse") then
-		local x, y = GetCursorPosition()
-		local s = f:GetEffectiveScale()
-		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s - 30, math.max(y / s + 50, 350))
-	elseif LootFrame and LootFrame.systemInfo and LootFrame.systemInfo.isInDefaultPosition == false and LootFrame:GetPoint(1) then
-		-- Moved in Edit Mode: where the layout put the stock frame (its
-		-- ApplySystemAnchor runs at load, shown or not), read off it, never written.
-		local p, rel, rp, x, y = LootFrame:GetPoint(1)
-		local k = LootFrame:GetScale() / f:GetScale()
-		f:SetPoint(p, rel or UIParent, rp, x * k, y * k)
-	else
-		-- The stock default: a UI panel in the left slot.
-		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s - 30, math.max(y / s + 50, 350))
+end
+
+-- While Move frames is open, the sample at its place (title and a few rows),
+-- unless real loot shows; at the cursor (lootUnderMouse) it has no box, so no sample.
+local function showSample(on)
+	if not f then return end
+	if on and not f:IsShown() and not underMouse() and ns.Enabled("loot") then
+		sample = true
+		placed()
+		paint()
+		f:Show()
+	elseif not on and sample then
+		f:Hide()
 	end
 end
 
--- Shown only on the game's LOOT_OPENED: with no loot open there is nothing to show.
+-- Shown on the game's LOOT_OPENED (else only as Move frames' sample).
 function M.Show()
 	if not f then build() end
+	sample = nil
 	place()
 	paint()
 	f:Show()
@@ -236,10 +278,12 @@ function M.Enable()
 	end)
 	Polestar.RegisterEvent("LOOT_SLOT_CHANGED", function() if f:IsShown() then paint() end end)
 	Polestar.RegisterEvent("LOOT_CLOSED", function()
-		if not f:IsShown() then return end
+		if not f:IsShown() or sample then return end
 		ended = true
 		f:Hide()
+		showSample(ns.Moving())
 	end)
+	ns.OnMoveMode(showSample)
 end
 
 -- The stock window, for the button that switches back to ours (Core.lua).

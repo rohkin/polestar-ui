@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="296" height="280" viewBox="0 0 296 280">
-<title>Loot: moved in Edit Mode, in combat</title>
+<title>Loot: its own place (carried over from Edit Mode once), in combat</title>
 <defs>
 <radialGradient id="bg" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#2a2e36"/><stop offset="1" stop-color="#121418"/></radialGradient>
 <path id="gInter-Mediumttf-281" d="M165 0L165 -1490L393 -1490L393 -196L1068 -196L1068 0Z"/>

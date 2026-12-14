@@ -6,9 +6,18 @@ user's leave), off after `/reload`. `LootSlot` is not protected (the stock
 click is plain Lua), but loot under the mouse and autoloot are the game's:
 with autoloot the window flashes, as the stock one.
 - **Shell:** none: a small panel (`Theme.Skin(f, "window")`, 240 wide), at
-  the cursor when `lootUnderMouse` is on; else where Edit Mode put the stock
-  frame when the player moved it (its anchor, read off `LootFrame`, never
-  written), else the stock panel's left slot. A row per slot, as
+  the cursor when `lootUnderMouse` is on (no Move frames box then); else its
+  own place per Edit Mode layout (`ns.Place`, label "Loot window", a scale
+  in the Layout tab; [movers.md](../movers.md)), by default the stock panel's
+  left slot. While Move frames' boxes show (`ns.OnMoveMode`) and no real
+  loot is open, it shows a sample at its place (title, a coin row and two
+  items: `SAMPLE`, painted by the same `paint`; no tooltip, click or
+  `CloseLoot`), gone on the lock or a fight's pause; real loot opening takes
+  over and stays, and the game's `LOOT_CLOSED` while moving brings the
+  sample back. None with `lootUnderMouse` (no box). Upgrading from 0.3 (`PolestarUIDB.lootSeed`, set by the
+  migration), the stock `LootFrame`'s Edit Mode place, which ours followed
+  then, is read once off it as ours first shows (never written); after
+  that the stock frame's place is not read. A row per slot, as
   `LootFrameMixin:Open` lists them: Item Well (32px), the name in quality
   colour (legible) over the quality ("Uncommon", the stock tag), count; a
   quest item's mark over the icon (the stock border, the bang on one that
@@ -40,4 +49,4 @@ with autoloot the window flashes, as the stock one.
   (it then binds nothing: the loot is closed). Gamepad smart navigation and
   "Loot All" (`C_LootFrame.TryAutoLoot`, the gamepad footer's) are the
   gamepad UI's, where this module is off by default.
-- **Tests:** `stub_loot.lua` (`LootFrame` with its events and Edit Mode place, `GetLootSlotInfo` with quest items and a coin slot, master loot's candidates and the game's menu); scenes `loot` (`LootSlot` on click, `LootFrame` never shows, quest marks, quality tags, the hovered tooltip and cursor, empty sound), `loot-cursor` (`lootUnderMouse`), `loot-master` (the menu, the confirm, a raid's classes), `loot-moved` (the Edit Mode place, secret names in combat).
+- **Tests:** `stub_loot.lua` (`LootFrame` with its events and Edit Mode place, `GetLootSlotInfo` with quest items and a coin slot, master loot's candidates and the game's menu); scenes `loot` (`LootSlot` on click, `LootFrame` never shows, quest marks, quality tags, the hovered tooltip and cursor, empty sound), `loot-cursor` (`lootUnderMouse`), `loot-master` (the menu, the confirm, a raid's classes), `loot-moved` (the Edit Mode place carried over once, then ours alone; secret names in combat), `movers-samples` (the sample while moving).
