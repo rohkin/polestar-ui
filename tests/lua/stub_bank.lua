@@ -89,13 +89,13 @@ function C_Container.GetContainerItemInfo(bag, slot)
 	local holder = bag == Enum.BagIndex.Characterbanktab and CHAR or bag == Enum.BagIndex.Accountbanktab and ACCT
 	if holder then
 		local b = stub.bankBags[holder][slot]
-		return b and { iconFileID = b[1], quality = b[2], stackCount = 1, isLocked = false, itemID = 4000 + slot }
+		return b and { iconFileID = b[1], quality = b[2], stackCount = 1, isLocked = false, itemID = 4000 + slot, hyperlink = ("|Hitem:%d|h[Item]|h"):format(4000 + slot) }
 	end
 	local t = find(bag)
 	if not t then return itemInfo(bag, slot) end
 	local s = t.items[slot]
 	if not s then return nil end
-	return { iconFileID = s[1], quality = s[2], stackCount = s[3], isLocked = s[4], itemID = 2000 + slot,
+	return { iconFileID = s[1], quality = s[2], stackCount = s[3], isLocked = s[4], itemID = 2000 + slot, hyperlink = ("|Hitem:%d|h[Item]|h"):format(2000 + slot),
 		isFiltered = stub.search ~= "" and not s[5]:lower():find(stub.search:lower(), 1, true) }
 end
 -- Peacebloom starts a quest; nothing is cooling down.

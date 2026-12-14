@@ -148,6 +148,7 @@ local function paintCooldown(w, empty)
 	end
 end
 
+local api = Polestar.API
 local function paintSlot(w)
 	local it = C_Container.GetContainerItemInfo(w.psBag, w.psSlot)
 	ns.PaintItem(w, it and { icon = it.iconFileID, quality = it.quality, count = it.stackCount, desat = it.isLocked })
@@ -156,6 +157,13 @@ local function paintSlot(w)
 	w.psQuest:SetShown(q ~= nil and (q.questID ~= nil or q.isQuestItem))
 	if q then w.psQuest:SetTexture(q.questID and not q.isActive and TEXTURE_ITEM_QUEST_BANG or TEXTURE_ITEM_QUEST_BORDER) end
 	paintCooldown(w, not it)
+	-- Polestar's marks (0.4.5), as the Bags' wells (Bags.lua paintSlot): only when the slot's item changed.
+	local link = it and ns.Clean(it.hyperlink)
+	local marked = link or (not it and "")
+	if api and api.PaintBagButton and marked and marked ~= w.psMarked then
+		w.psMarked = marked
+		api.PaintBagButton(w, w.psBag, w.psSlot, link)
+	end
 	return it
 end
 

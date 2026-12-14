@@ -21,7 +21,9 @@ itself) and bag slots to put more in.
   cost too, as the stock "Cost:" beside Purchase). Then an Item Grid of every
   bought bag's slots (36px wells, 4px apart; the stock pages of 88 are one
   scrolling grid): count, quality border, locked faded, quest marks and
-  cooldown sweep as `BankPanelItemButtonMixin:Refresh`; the search on the tab row
+  cooldown sweep as `BankPanelItemButtonMixin:Refresh`, and Polestar's marks
+  (`Polestar.API.PaintBagButton`, 0.4.5, as the Bags' wells: handed over only
+  when a slot's item changes); the search on the tab row
   (`C_Container.SetItemSearch`) dims what does not match. A bank with nothing bought says what buying gives,
   with Buy and its cost; a locked bank (`FetchBankLockedReason`) says why.
 - **Footer:** Clean up (`C_Container.SortBank`, asked first while
