@@ -19,13 +19,20 @@
 -- game's icons, auras, cast bars and happiness stay. Switched off, all of it
 -- is given back at once.
 --
--- Position: ours read the stock frame's Edit Mode selection box (its
--- `Selection`), or the stock member frame inside a system, and sit exactly on
--- it, at its scale: on login, on every Edit Mode layout change
+-- Position, per group ("Placed by", PolestarUIDB.unitPlacement[group]):
+-- by Polestar (the default), each frame (party and bosses: one box per group,
+-- stacked by us) has its own place per Edit Mode layout (ns.Place,
+-- Movers.lua), moved in Polestar's Move frames; its first place in a layout
+-- is where the stock frame stands then (read once: an upgrade keeps what Edit
+-- Mode had). By Edit Mode, ours read the stock frame's Edit Mode selection box
+-- (its `Selection`), or the stock member frame inside a system, and fill it,
+-- at its scale: on login, on every Edit Mode layout change
 -- (EDIT_MODE_LAYOUTS_UPDATED), every frame while Edit Mode is open (the
 -- player drags the stock box; ours follow), and as it closes. Read, never
 -- anchored (CLIENT.md, rule 10); placed out of combat only (rule 4), queued
--- for PLAYER_REGEN_ENABLED otherwise.
+-- for PLAYER_REGEN_ENABLED otherwise. The stock frames stay where Edit Mode
+-- puts them either way (rule 16), and so does what hangs off them (totems,
+-- the cast bars).
 
 local ADDON, ns = ...
 local Theme, W = Polestar.Theme, Polestar.Widgets
@@ -52,6 +59,27 @@ local PET_PARTS = { "PetPortrait", "PetFrameTexture", "PetName", "PetFrameHealth
 local PET_EMPTIED = { "PetFrameFlash", "PetAttackModeTexture" }
 local petAtlas = {}
 local PARTY_PARTS = { "Texture", "VehicleTexture", "Flash", "Name", "HealthBarContainer", "ManaBar" }
+-- The status icons, which stay where the stock frame is while ours are placed
+-- elsewhere: faded, ours draw them (icons). The player's whole Contextual
+-- frame (the game never writes its alpha; nothing else of the game's is in
+-- it); a target's, focus's or boss's Contextual pieces but its Auras (the
+-- aura row's, Modules/Auras.lua: rule 16's exception); a party member's
+-- overlay icons, its ready check's art (ReadyCheck_* write the frame's alpha)
+-- and its away icon (ignoreParentAlpha, its own mouse); the pet's happiness.
+local CONTEXT = { "PvpBackgroundIcon", "HighLevelTexture", "LeaderIcon", "GuideIcon", "RaidTargetIcon", "BossIcon", "QuestIcon",
+	"PvpIcon", "PrestigePortrait", "PrestigeBadge", "PingIconFrame", "NumericalThreat" }
+local PARTY_ICONS = { "LeaderIcon", "GuideIcon", "PVPIcon", "Disconnect", "RoleIcon" }
+-- A party member's pet (PartyMemberPetFrameTemplate): its art and bar faded
+-- as a member's (the game only shows and hides them; its Name it hides itself).
+local PARTYPET_PARTS = { "Portrait", "Texture", "Flash", "Name", "HealthBar" }
+-- A member's and its pet's auras: the game's own (its filter, order, sweep,
+-- tooltips, and in combat, where addon code may not read auras: rule 3), in
+-- the plain AuraFrameContainer it lays them in, re-anchored onto ours (out of
+-- combat; nothing of it is protected, nothing secure hangs on it, and the
+-- game never anchors it again: only its XML does), given back to these
+-- points (PartyFrameTemplates.xml).
+local AURAS_HOME = { party = { "TOPLEFT", 48, -43 }, partypet = { "TOPLEFT", 24, -16 } }
+local AURAS_OURS = { party = { "BOTTOMLEFT", "BOTTOMRIGHT", 4, 0 }, partypet = { "LEFT", "RIGHT", 4, 0 } }
 
 local function member(i) return PartyFrame and rawget(PartyFrame, "MemberFrame" .. i) end
 local function boss(i) return _G["Boss" .. i .. "TargetFrame"] end
@@ -60,47 +88,55 @@ local function boss(i) return _G["Boss" .. i .. "TargetFrame"] end
 -- (system, fade, pet, party); what ours sits on (the system's Selection box,
 -- the frame itself, or its body) and, for a frame inside a stacking system,
 -- where it stands when the game has not placed it yet; when it shows (always,
--- the unit watch, a state driver); its height, centred in what it sits on,
--- where it is slimmer; and its look: slim (the name and value on the health
+-- the unit watch, a state driver); its group (one box, one "Placed by") and
+-- default size (the compact look: the stock box's width, slimmer where it is
+-- slim; the Unit frames tab's sliders change it per group); and its look: slim (the name and value on the health
 -- bar), a block (party), a target of target's bar, or a line with the name
 -- (and level, rank) over the bars; a portrait, the health and power text, the
 -- portrait's side.
 local SPECS = {
 	{ unit = "player", name = "PolestarUIPlayerFrame", stock = function() return PlayerFrame end, veil = "system", on = "selection",
-		show = "always", slim = true, height = 40, portrait = true, text = true, side = "LEFT", vehicle = "vehicle", feedback = { "player", "vehicle" } },
+		show = "always", group = "player", w = 192, h = 40, slim = true, portrait = true, text = true, side = "LEFT", vehicle = "vehicle", feedback = { "player", "vehicle" } },
 	{ unit = "target", name = "PolestarUITargetFrame", stock = function() return TargetFrame end, veil = "system", on = "selection",
-		show = "watch", slim = true, height = 40, portrait = true, level = true, rank = true, text = true, side = "RIGHT" },
+		show = "watch", group = "target", w = 192, h = 40, slim = true, portrait = true, level = true, rank = true, text = true, side = "RIGHT" },
 	{ unit = "focus", name = "PolestarUIFocusFrame", stock = function() return FocusFrame end, veil = "system", on = "selection",
-		show = "watch", slim = true, height = 40, portrait = true, level = true, rank = true, text = true, side = "RIGHT" },
+		show = "watch", group = "focus", w = 192, h = 40, slim = true, portrait = true, level = true, rank = true, text = true, side = "RIGHT" },
 	-- The stock target of target hides with no unit, and while the target
 	-- is dead (TargetOfTargetMixin:Update).
 	{ unit = "targettarget", name = "PolestarUITargetToT", stock = function() return TargetFrameToT end, veil = "fade", on = "frame",
-		show = "[@targettarget,noexists][@target,dead] hide; show", tot = true, height = 20, side = "LEFT" },
+		show = "[@targettarget,noexists][@target,dead] hide; show", group = "targettarget", w = 120, h = 20, tot = true, side = "LEFT" },
 	{ unit = "focustarget", name = "PolestarUIFocusToT", stock = function() return FocusFrameToT end, veil = "fade", on = "frame",
-		show = "[@focustarget,noexists][@focus,dead] hide; show", tot = true, height = 20, side = "LEFT" },
+		show = "[@focustarget,noexists][@focus,dead] hide; show", group = "focustarget", w = 120, h = 20, tot = true, side = "LEFT" },
 	-- The pet frame shows the player while the player drives a vehicle, as
 	-- the stock one does (its clicks follow through toggleForVehicle). Slim
-	-- as the player's, smaller as the stock pet frame is (its portrait 0.6 of the
-	-- player's): 24 tall, small text.
+	-- as the player's, smaller as the stock pet frame's box is: small text.
 	{ unit = "pet", name = "PolestarUIPetFrame", stock = function() return PetFrame end, veil = "pet", on = "selection", inset = PET_BODY,
-		show = "watch", slim = true, height = 24, portrait = true, text = true, compact = true, side = "LEFT", vehicle = "player", feedback = { "pet", "player" } },
+		show = "watch", group = "pet", w = 112, h = 24, slim = true, portrait = true, text = true, compact = true, side = "LEFT", vehicle = "player", feedback = { "pet", "player" } },
 }
 for i = 1, 4 do
 	-- The game hides the party frames in a raid (ShouldShowPartyFrames) and
 	-- when Edit Mode's "Raid-Style Party Frames" is on (then the compact ones show).
 	SPECS[#SPECS + 1] = { unit = "party" .. i, name = "PolestarUIPartyFrame" .. i, stock = function() return member(i) end, veil = "party", on = "frame",
 		stack = { container = function() return PartyFrame end, index = i, height = 53, gap = function() return rawget(PartyFrame, "spacing") or 10 end },
-		show = "[group:raid] hide; [@party" .. i .. ",exists] show; hide", party = true, text = true, side = "LEFT" }
+		show = "[group:raid] hide; [@party" .. i .. ",exists] show; hide", group = "party", w = 120, h = 53, party = true, text = true, side = "LEFT" }
+end
+for i = 1, 4 do
+	-- A member's pet (the game's PartyMemberPetFrameTemplate under its member,
+	-- shown with "showPartyPets"): a bar of ours under our member frame, its
+	-- child (it follows the member's place, scale and alpha).
+	SPECS[#SPECS + 1] = { unit = "partypet" .. i, name = "PolestarUIPartyPetFrame" .. i, owner = "party" .. i, veil = "partypet", on = "owner",
+		stock = function() local m = member(i) return m and rawget(m, "PetFrame") end,
+		show = "[group:raid] hide; [@partypet" .. i .. ",exists] show; hide", group = "partypet", w = 72, h = 16, bar = true, side = "LEFT" }
 end
 for i = 1, 5 do
 	-- The stock boss frames have no portrait (BossTargetFrameMixin:OnLoad).
 	SPECS[#SPECS + 1] = { unit = "boss" .. i, name = "PolestarUIBossFrame" .. i, stock = function() return boss(i) end, veil = "system", on = "body",
 		stack = { container = function() return BossTargetFrameContainer end, index = i, height = 100, gap = function() return 10 end },
-		show = "watch", boss = true, line = true, level = true, rank = true, text = true, side = "RIGHT" }
+		show = "watch", group = "boss", w = 192, h = 66, boss = true, line = true, level = true, rank = true, text = true, side = "RIGHT" }
 end
 
 local frames, byUnit = {}, {}
-local pending, editing, built = false, false, false
+local pending, editing, moving, built = false, false, false, false
 local driver
 local lastRect = {} -- frame -> the rect it was last placed on (a stacked frame the game has not shown since)
 
@@ -287,6 +323,105 @@ end
 -- `snap`: another unit now (a new target): its bars jump, never slide.
 local ROLE_ICONS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
 
+---------------------------------------------------------------------------
+-- Status icons: what the stock frames' Contextual layer (and a party
+-- member's overlay) shows, veiled there (veil) and drawn here from the same
+-- unit API, in the game's own art, on the frame's corners and edges.
+---------------------------------------------------------------------------
+
+-- Which each group draws (as its stock frame: the pet's happiness is the game's own template on ours).
+local ICONS = {
+	player = { status = true, leader = true, pvp = true, raid = true, ready = true },
+	target = { leader = true, pvp = true, raid = true, quest = true },
+	focus = { leader = true, pvp = true, raid = true, quest = true },
+	party = { leader = true, pvp = true, raid = true, ready = true, away = true },
+	boss = { raid = true, quest = true },
+	pet = { happiness = true },
+}
+local READY = { waiting = "UI-LFG-PendingMark", ready = "UI-LFG-ReadyMark", notready = "UI-LFG-DeclineMark", afk = "UI-LFG-DeclineMark" } -- ReadyCheck.lua
+local SUMMON = { "Raid-Icon-SummonPending", "Raid-Icon-SummonAccepted", "Raid-Icon-SummonDeclined" }
+
+-- A party member not here (PartyMemberFrameMixin:UpdateNotPresentIcon): in
+-- another group, a summon coming, out of phase -> atlas or file, its tooltip.
+local function away(unit)
+	if UnitInOtherParty and ns.Clean(UnitInOtherParty(unit)) then return "groupfinder-eye-single", nil, PARTY_IN_PUBLIC_GROUP_MESSAGE end
+	if C_IncomingSummon and ns.Clean(C_IncomingSummon.HasIncomingSummon(unit)) then
+		local s, E = ns.Clean(C_IncomingSummon.IncomingSummonStatus(unit)), Enum.SummonStatus or {}
+		local i = s == E.Pending and 1 or s == E.Accepted and 2 or s == E.Declined and 3
+		if i then return SUMMON[i], nil, rawget(_G, ({ "INCOMING_SUMMON_TOOLTIP_SUMMON_PENDING", "INCOMING_SUMMON_TOOLTIP_SUMMON_ACCEPTED", "INCOMING_SUMMON_TOOLTIP_SUMMON_DECLINED" })[i]) end
+	end
+	local reason = ns.Clean(UnitIsConnected(unit)) and UnitPhaseReason and ns.Clean(UnitPhaseReason(unit))
+	if reason then return nil, "Interface\\TargetingFrame\\UI-PhasingIcon", PartyUtil and PartyUtil.GetPhasedReasonString(reason, unit) end
+end
+
+local function icons(f, unit)
+	local i = f.icons
+	if not i then return end
+	if i.raid then
+		local index = ns.Clean(GetRaidTargetIndex(unit))
+		if index then SetRaidTargetIconTexture(i.raid, index) end
+		i.raid:SetShown(index ~= nil)
+	end
+	if i.leader then
+		local leads = ns.Clean(UnitIsGroupLeader(unit)) or (UnitLeadsAnyGroup and ns.Clean(UnitLeadsAnyGroup(unit)))
+		i.leader:SetAtlas(HasLFGRestrictions() and "UI-HUD-UnitFrame-Player-Group-GuideIcon" or "UI-HUD-UnitFrame-Player-Group-LeaderIcon")
+		i.leader:SetShown(leads and true or false)
+	end
+	if i.pvp then
+		-- The client's own secret-safe delegate (Forever's faction circles); a client without it shows none.
+		local U = rawget(_G, "UnitFrameUtil")
+		if U and U.UpdateUnitPvPIndicator then U.UpdateUnitPvPIndicator({ pvpIcon = i.pvp }, unit, nil, nil, false) else i.pvp:Hide() end
+	end
+	if i.quest then i.quest:SetShown(ns.Clean(UnitIsQuestBoss(unit)) and true or false) end
+	if i.status then
+		-- PlayerFrame_UpdateStatus: in combat the crossed swords, else resting the zZ loop.
+		local combat, rest = ns.Clean(UnitAffectingCombat("player")), not ns.Clean(UnitAffectingCombat("player")) and IsResting()
+		if not rest then i.loop:Stop() end
+		-- Set only when it changes: a new atlas would restart the playing flipbook on every health event.
+		local atlas = combat and "UI-HUD-UnitFrame-Player-CombatIcon" or "UI-HUD-UnitFrame-Player-Rest-Flipbook"
+		if i.statusAtlas ~= atlas then
+			i.statusAtlas = atlas
+			i.status:SetAtlas(atlas)
+		end
+		i.status:SetShown((combat or rest) and true or false)
+		if rest and not i.loop:IsPlaying() then i.loop:Play() end
+	end
+	if i.ready then
+		local st = f.psReady
+		if st == nil then st = ns.Clean(UnitName(unit)) and ns.Clean(UnitIsConnected(unit)) and ns.Clean(GetReadyCheckStatus(unit)) end
+		if st then i.ready:SetAtlas(READY[st] or READY.waiting) end
+		i.ready:SetShown(st and true or false)
+	end
+	if i.away then
+		local atlas, file, tip = away(unit)
+		if atlas then i.away.tex:SetAtlas(atlas) elseif file then i.away.tex:SetTexture(file) end
+		i.away.tex:SetTexCoord(file and 0.15625 or 0, file and 0.84375 or 1, file and 0.15625 or 0, file and 0.84375 or 1)
+		i.away.tip = tip
+		i.away:SetShown((atlas or file) and true or false)
+	end
+	if i.happiness and i.happiness.UpdateHappiness then i.happiness:UpdateHappiness() end
+end
+
+-- READY_CHECK_FINISHED: each status stays DEFAULT_READY_CHECK_STAY_TIME (a
+-- member still waiting turns afk), then goes, as ReadyCheck_Finish does.
+local readyRound = 0
+local function readyFinished(list)
+	readyRound = readyRound + 1
+	local round = readyRound
+	for _, f in ipairs(list) do
+		if f.icons and f.icons.ready then
+			local unit = shown(f)
+			local st = ns.Clean(GetReadyCheckStatus(unit))
+			f.psReady = st == "waiting" and "afk" or st or false
+		end
+	end
+	C_Timer.After(DEFAULT_READY_CHECK_STAY_TIME or 10, function()
+		if round ~= readyRound then return end
+		for _, f in ipairs(list) do f.psReady = nil end
+		for _, f in ipairs(list) do if f.icons and f.icons.ready then icons(f, shown(f)) end end
+	end)
+end
+
 local function paint(f, snap)
 	if not f:IsVisible() then return end
 	local unit = shown(f)
@@ -334,6 +469,7 @@ local function paint(f, snap)
 		if atlas then f.role:SetAtlas(atlas) end
 		f.role:SetShown(atlas ~= nil)
 	end
+	icons(f, unit)
 	healthText(f, unit)
 	powerText(f, unit)
 	nameLine(f, unit)
@@ -378,14 +514,46 @@ end
 -- target of target is only its name on the health bar.
 -- Slim (player, target, focus, pet), a block (party) and a target of target: 1 in
 -- (inside the hairline) the portrait square on its side, 1 apart from the
--- health bar, which fills the rest over a power strip (4, a party's 6; none
--- on a target of target) under a hairline.
+-- health bar, which fills the rest over a power strip (4, a party's 6, a
+-- tenth of a taller frame; none on a target of target) under a hairline. Any
+-- height the size sliders give.
+
+-- The status icons on the frame's corners and edges, mostly outside it (the
+-- bars and text stay clear), sized to its height (any size the sliders give):
+-- the raid mark on the top edge's middle; on the portrait's side the status
+-- (zZ, swords) on the top corner, the leader crown beside it along the top,
+-- the PvP circle on the bottom corner, the quest mark beside it; the ready
+-- check over the portrait (that side's square); a party member's
+-- away icon and the pet's happiness just past the far edge, as stock's.
+local function placeIcons(f, h)
+	local i = f.icons
+	if not i then return end
+	local s = math.max(12, math.min(18, math.floor(h * 0.4 + 0.5)))
+	local side, dir = f.spec.side, f.spec.side == "LEFT" and 1 or -1
+	local far, out = f.spec.side == "LEFT" and "RIGHT" or "LEFT", s * 0.3
+	local function at(t, size, point, rel, x, y)
+		if not t then return end
+		t:ClearAllPoints()
+		t:SetSize(size, size)
+		t:SetPoint(point, f, rel, x, y)
+	end
+	at(i.raid, s, "CENTER", "TOP", 0, out)
+	at(i.status, s * 1.25, "CENTER", "TOP" .. side, -dir * out, out)
+	at(i.leader, s, "CENTER", "TOP" .. side, dir * s * 1.25, out)
+	at(i.pvp, s, "CENTER", "BOTTOM" .. side, -dir * out, -out)
+	at(i.quest, s, "CENTER", "BOTTOM" .. side, dir * s * 1.25, -out)
+	local sq = math.min(h - 4, s * 1.6)
+	at(i.ready, sq, "CENTER", side, dir * h / 2, 0)
+	at(i.away, s + 4, side, far, dir * 2, 0)
+	at(i.happiness, math.max(s, h - 4), side, far, dir * 2, 0)
+end
 
 local function layout(f)
 	local w, h = f:GetWidth(), f:GetHeight()
 	if w <= 0 or h <= 0 then return end
+	placeIcons(f, h)
 	local spec = f.spec
-	if spec.slim or spec.party or spec.tot then
+	if spec.slim or spec.party or spec.tot or spec.bar then
 		local left = spec.side == "LEFT"
 		local port = (f.portrait and opt("portrait")) and h - 2 or 0
 		if f.portrait then
@@ -395,7 +563,7 @@ local function layout(f)
 		end
 		local gap = port > 0 and port + 1 or 0
 		local x0, x1 = 1 + (left and gap or 0), 1 + (left and 0 or gap)
-		local powerH = spec.tot and 0 or spec.party and 6 or 4 -- a party's is easy to read at a glance
+		local powerH = (spec.tot or spec.bar) and 0 or math.max(spec.party and 6 or 4, math.floor(h * 0.1 + 0.5)) -- a party's 6: easy to read at a glance
 		f.Health:ClearAllPoints()
 		f.Health:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -1)
 		f.Health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, powerH > 0 and powerH + 2 or 1)
@@ -405,6 +573,26 @@ local function layout(f)
 		f.Power:SetHeight(math.max(powerH, 1))
 		f.Power:SetShown(powerH > 0)
 		f.Sep:SetShown(powerH > 0)
+		if not spec.party then
+			-- Tall enough for two rows (a filled box): the level and name on top,
+			-- the value bottom right, each with the bar's width; else one row.
+			local inset = spec.compact and 2 or 4 -- the pet's small text
+			local tall = spec.slim and f.healthText and h - powerH >= (spec.compact and 26 or 44)
+			if f.levelText then f.levelText:ClearAllPoints() end
+			f.Name:ClearAllPoints()
+			if f.healthText then f.healthText:ClearAllPoints() end
+			if tall then
+				if f.levelText then f.levelText:SetPoint("TOPLEFT", f.Health, "TOPLEFT", 4, -inset) end
+				f.Name:SetPoint("TOPLEFT", f.levelText or f.Health, f.levelText and "TOPRIGHT" or "TOPLEFT", 4, f.levelText and 0 or -inset)
+				f.Name:SetPoint("TOPRIGHT", f.Health, "TOPRIGHT", -inset, -inset)
+				f.healthText:SetPoint("BOTTOMRIGHT", f.Health, "BOTTOMRIGHT", -inset, inset)
+			else
+				if f.levelText then f.levelText:SetPoint("LEFT", f.Health, "LEFT", 4, 0) end
+				f.Name:SetPoint("LEFT", f.levelText or f.Health, f.levelText and "RIGHT" or "LEFT", 4, 0)
+				f.Name:SetPoint("RIGHT", f.healthText or f.Health, f.healthText and "LEFT" or "RIGHT", -4, 0)
+				if f.healthText then f.healthText:SetPoint("RIGHT", f.Health, "RIGHT", -inset, 0) end
+			end
+		end
 		sized(f, w - x0 - x1, h - 1 - (powerH > 0 and powerH + 2 or 1))
 		return
 	end
@@ -506,7 +694,7 @@ local function feedback(h, _, unit, event, flags, amount, school)
 	end
 	if not number and not text then return end
 	local fs = h.text
-	Theme.SetFace(fs, (Theme.FontSpec("number")), math.floor(f.spec.height / 2 * size + 0.5), "OUTLINE")
+	Theme.SetFace(fs, (Theme.FontSpec("number")), math.floor(f:GetHeight() / 2 * size + 0.5), "OUTLINE")
 	if number then
 		fs:SetFormattedText(flags == "BLOCK_REDUCED" and rawget(_G, "COMBAT_TEXT_BLOCK_REDUCED") or "%s", BreakUpLargeNumbers(amount))
 	else
@@ -533,16 +721,16 @@ local function feedbackText(f)
 	f.feedback = h
 end
 
-local function build(spec)
+local function build(spec, parent)
 	-- A secure unit button of our own: left-click targets, right-click opens
 	-- the game's unit menu from secure code (togglemenu: Set Focus and the
 	-- rest stay usable), click bindings run through SecureUnitButton_OnClick,
 	-- and the ping system takes it as a unit frame.
-	local f = CreateFrame("Button", spec.name, UIParent, "SecureUnitButtonTemplate,PingableUnitFrameTemplate")
+	local f = CreateFrame("Button", spec.name, parent or UIParent, "SecureUnitButtonTemplate,PingableUnitFrameTemplate")
 	f.spec = spec
 	f:SetFrameStrata("LOW")
 	f:SetFrameLevel(100)
-	f:SetSize(spec.tot and 120 or 192, spec.height or 66)
+	f:SetSize(spec.w, spec.h)
 	f:RegisterForClicks("AnyUp")
 	f:SetAttribute("unit", spec.unit)
 	f:SetAttribute("*type1", "target")
@@ -597,7 +785,7 @@ local function build(spec)
 	f.Sep:SetTexture(Theme.Media("white"))
 	f.Sep:SetPoint("TOPLEFT", f.Health, "BOTTOMLEFT", 0, 0)
 	f.Sep:SetPoint("BOTTOMRIGHT", f.Power, "TOPRIGHT", 0, 0)
-	local small = spec.compact or spec.party
+	local small = spec.compact or spec.party or spec.bar
 	local on = spec.line and f or f.Health
 	f.Name = H.Text(on, small and "small" or "label", "text")
 	ns.NameFont(f.Name) -- a name in any script (Cyrillic, Hangul, Chinese), never read: it is secret in combat
@@ -629,12 +817,7 @@ local function build(spec)
 		f.role:Hide()
 		f.Name:SetPoint("TOPLEFT", f.Health, "TOPLEFT", 3, -3)
 		f.Name:SetPoint("RIGHT", f.role, "LEFT", -2, 0)
-	elseif not spec.line then
-		-- On the bar: the level (and rank) in front, the value at the far end.
-		if f.levelText then f.levelText:SetPoint("LEFT", f.Health, "LEFT", 4, 0) end
-		f.Name:SetPoint("LEFT", f.levelText or f.Health, f.levelText and "RIGHT" or "LEFT", 4, 0)
-		f.Name:SetPoint("RIGHT", f.healthText or f.Health, f.healthText and "LEFT" or "RIGHT", -4, 0)
-	end
+	end -- a slim frame's and a target of target's text: layout()
 	if spec.unit == "player" then
 		-- The window rim and its light (H.Head, no band: the health fill is the
 		-- band), on a frame of ours over the bars.
@@ -642,6 +825,56 @@ local function build(spec)
 		top:SetAllPoints(f)
 		top:SetFrameLevel(f.Health:GetFrameLevel() + 4)
 		f.head = H.Head(top, f, { band = false, size = function() return f:GetSize() end, look = H.UNITS })
+	end
+	local want = ICONS[spec.group]
+	if want then
+		-- The status icons (icons, placeIcons), on a frame of ours over the bars and the rim.
+		local over = CreateFrame("Frame", nil, f)
+		over:SetAllPoints(f)
+		over:SetFrameLevel(f.Health:GetFrameLevel() + 8)
+		local i = {}
+		for _, k in ipairs({ "raid", "status", "leader", "pvp", "quest", "ready" }) do
+			if want[k] then
+				i[k] = over:CreateTexture(nil, "OVERLAY")
+				i[k]:Hide()
+			end
+		end
+		if i.raid then i.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons") end
+		if i.quest then i.quest:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Boss-Quest") end
+		if i.status then
+			-- The zZ flipbook, as PlayerFrame.xml's PlayerRestLoopAnim.
+			i.loop = i.status:CreateAnimationGroup()
+			i.loop:SetLooping("REPEAT")
+			local fb = i.loop:CreateAnimation("FlipBook")
+			fb:SetDuration(1.5)
+			fb:SetFlipBookRows(7)
+			fb:SetFlipBookColumns(6)
+			fb:SetFlipBookFrames(42)
+		end
+		if want.away then
+			-- Its tooltip says why (the stock icon's OnEnter).
+			i.away = CreateFrame("Frame", nil, over)
+			i.away.tex = i.away:CreateTexture(nil, "ARTWORK")
+			i.away.tex:SetAllPoints(i.away)
+			i.away:SetScript("OnEnter", function(self)
+				if not self.tip then return end
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(self.tip, nil, nil, nil, nil, true)
+				GameTooltip:Show()
+			end)
+			i.away:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			i.away:Hide()
+		end
+		-- The game's own happiness indicator (PetFrameHappinessTemplate, a plain
+		-- FrameXML template: its events, art and tooltip). Optional: a client
+		-- that refuses it leaves the pet without one, never the module unbuilt.
+		-- (No ping icon of ours: Blizzard_PingUI's UnitPingIconFrameTemplate is
+		-- forbidden, "Cannot create a forbidden frame from a tainted context".)
+		if want.happiness then
+			local ok, h = pcall(CreateFrame, "Frame", nil, over, "PetFrameHappinessTemplate")
+			i.happiness = ok and h or nil
+		end
+		f.icons = i
 	end
 	f:HookScript("OnEnter", onEnter)
 	f:HookScript("OnLeave", onLeave)
@@ -673,6 +906,8 @@ local function veil(f, on)
 		local c = rawget(stock, "HealthBarContainer")
 		hover(c and rawget(c, "HealthBar") or rawget(stock, "HealthBar"), on)
 		hover(rawget(stock, "ManaBar"), on)
+	elseif kind == "partypet" then
+		hover(rawget(stock, "HealthBar"), on)
 	elseif kind == "pet" then
 		hover(rawget(_G, "PetFrameHealthBar"), on)
 		hover(rawget(_G, "PetFrameManaBar"), on)
@@ -683,12 +918,26 @@ local function veil(f, on)
 		local main = content and (rawget(content, "PlayerFrameContentMain") or rawget(content, "TargetFrameContentMain"))
 		if c then c:SetShown(not on) end
 		if main then main:SetShown(not on) end
+		local ctx = content and (rawget(content, "PlayerFrameContentContextual") or rawget(content, "TargetFrameContentContextual"))
+		if ctx and rawget(content, "PlayerFrameContentContextual") then
+			ctx:SetAlpha(on and 0 or 1)
+		elseif ctx then
+			for _, k in ipairs(CONTEXT) do
+				local r = rawget(ctx, k)
+				if r then r:SetAlpha(on and 0 or 1) end
+			end
+		end
 	elseif kind == "fade" then
 		stock:SetAlpha(on and 0 or 1)
 	elseif kind == "pet" then
 		-- The plain frame holding only PetHitIndicator and PetName: ours shows the hit text.
 		local hit = rawget(_G, "PetHitIndicator")
 		if hit then hit:GetParent():SetAlpha(on and 0 or 1) end
+		local happy = rawget(_G, "PetFrameHappiness")
+		if happy then
+			happy:SetAlpha(on and 0 or 1)
+			happy:EnableMouse(not on) -- its tooltip, over nothing
+		end
 		for _, n in ipairs(PET_PARTS) do
 			local r = _G[n]
 			if r then r:SetAlpha(on and 0 or 1) end
@@ -714,8 +963,34 @@ local function veil(f, on)
 		local overlay = rawget(stock, "PartyMemberOverlay")
 		local status = overlay and rawget(overlay, "Status")
 		if status then status:SetAlpha(on and 0 or 1) end
+		for _, k in ipairs(PARTY_ICONS) do
+			local r = overlay and rawget(overlay, k)
+			if r then r:SetAlpha(on and 0 or 1) end
+		end
+		local ready = rawget(stock, "ReadyCheck")
+		if ready and rawget(ready, "Texture") then ready.Texture:SetAlpha(on and 0 or 1) end
+		local away = rawget(stock, "NotPresentIcon")
+		if away then
+			away:SetAlpha(on and 0 or 1)
+			away:EnableMouse(not on)
+		end
 		local portrait = rawget(stock, "Portrait")
 		if portrait then portrait:SetShown(not on) end
+	elseif kind == "partypet" then
+		for _, k in ipairs(PARTYPET_PARTS) do
+			local r = rawget(stock, k)
+			if r then r:SetAlpha(on and 0 or 1) end
+		end
+	end
+	local auras = AURAS_HOME[kind] and rawget(stock, "AuraFrameContainer")
+	if auras then
+		local home, ours = AURAS_HOME[kind], AURAS_OURS[kind]
+		auras:ClearAllPoints()
+		if on then
+			auras:SetPoint(ours[1], f, ours[2], ours[3], ours[4])
+		else
+			auras:SetPoint(home[1], stock, home[1], home[2], home[3])
+		end
 	end
 end
 
@@ -781,21 +1056,47 @@ local function rectOf(f)
 	return nil
 end
 
+-- "Placed by" (Settings' Unit frames tab): Polestar (nil, the default) or
+-- "editmode" (ours fill the stock frame's box, as before 0.4).
+local function placement() PolestarUIDB.unitPlacement = PolestarUIDB.unitPlacement or {}; return PolestarUIDB.unitPlacement end
+local function byEditMode(group) return placement()[group] == "editmode" end
+
+-- Each group's size (the Unit frames tab's sliders), per Edit Mode layout as
+-- the scale is: PolestarUIDB.unitSizes[layout][group] = { w, h }; a layout
+-- with none starts as a copy of the last one's; unset: the spec's.
+local sizesOf -- the layout key last read
+local function sizes()
+	PolestarUIDB.unitSizes = PolestarUIDB.unitSizes or {}
+	local all, key = PolestarUIDB.unitSizes, PolestarUIDB.placesLayout or "Default"
+	if not all[key] then
+		all[key] = {}
+		for g, v in pairs(sizesOf and all[sizesOf] or {}) do all[key][g] = { v[1], v[2] } end
+	end
+	sizesOf = key
+	return all[key]
+end
+local function specOf(group) for _, sp in ipairs(SPECS) do if sp.group == group then return sp end end end
+function M.Size(group)
+	local v, sp = sizes()[group], specOf(group)
+	return v and v[1] or sp.w, v and v[2] or sp.h
+end
+
+-- Placed by Edit Mode: each centred on its stock box, at its size.
 local function place()
 	if InCombatLockdown() then
 		pending = true
 		return
 	end
 	pending = false
-	local base = UIParent:GetEffectiveScale()
 	for _, f in ipairs(frames) do
-		local l, t, w, h, s = rectOf(f)
-		local want = f.spec.height
-		if want and h and h > want then t, h = t - (h - want) / 2, want end
+		local l, t, w, h, s
+		if byEditMode(f.spec.group) then l, t, w, h, s = rectOf(f) end
 		if l and w > 0 then
-			-- Ours hang off UIParent at the region's effective scale, so its
-			-- units are ours: the box's left and top are our offsets.
-			f:SetScale(s / base)
+			local ww, wh = M.Size(f.spec.group)
+			l, t, w, h = l + (w - ww) / 2, t - (h - wh) / 2, ww, wh
+			-- Ours sit at the region's effective scale, so its units are ours:
+			-- the box's left and top are our offsets off UIParent's corner.
+			f:SetScale(s / f:GetParent():GetEffectiveScale())
 			f:ClearAllPoints()
 			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
 			f:SetSize(w, h)
@@ -804,6 +1105,67 @@ local function place()
 	end
 end
 M.Place = place
+
+-- Placed by Polestar: one piece per group (ns.Place, Movers.lua). Party and
+-- bosses hang in a holder of ours (a plain frame, never hidden), stacked
+-- GAP apart: its box is the group's.
+local GAP = 10
+local PIECES = {
+	{ group = "player", key = "PolestarUIPlayerFrame", label = "Player frame", default = { "CENTER", "CENTER", -300, -250 } },
+	{ group = "target", key = "PolestarUITargetFrame", label = "Target frame", default = { "CENTER", "CENTER", 300, -250 } },
+	{ group = "targettarget", key = "PolestarUITargetToT", label = "Target of target", default = { "CENTER", "CENTER", 470, -300 } },
+	{ group = "focus", key = "PolestarUIFocusFrame", label = "Focus frame", default = { "CENTER", "CENTER", -500, 100 } },
+	{ group = "focustarget", key = "PolestarUIFocusToT", label = "Focus target", default = { "CENTER", "CENTER", -330, 50 } },
+	{ group = "pet", key = "PolestarUIPetFrame", label = "Pet frame", default = { "CENTER", "CENTER", -340, -320 } },
+	{ group = "party", label = "Party frames", key = "PolestarUIPartyFrames", holder = true, n = 4, default = { "LEFT", "LEFT", 20, 100 } },
+	{ group = "boss", label = "Boss frames", key = "PolestarUIBossFrames", holder = true, n = 5, default = { "RIGHT", "RIGHT", -200, 100 } },
+}
+M.PIECES = PIECES
+local holders, placers, firstOf = {}, {}, {}
+
+-- Our own size and stack, placed by Polestar (out of combat): a holder
+-- takes its members' stack, so Move frames' box follows.
+local function settle(f)
+	local spec = f.spec
+	local w, h = M.Size(spec.group)
+	-- The party stacks further apart with its pets shown, as PartyFrame's spacing (26).
+	local gap = spec.party and GetCVarBool("showPartyPets") and 26 or GAP
+	if spec.stack then
+		f:SetScale(1)
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", f:GetParent(), "TOPLEFT", 0, -(spec.stack.index - 1) * (h + gap))
+		local n = spec.boss and 5 or 4
+		f:GetParent():SetSize(w, n * h + (n - 1) * gap)
+	elseif spec.owner then
+		-- Under its member, where the stock pet hangs under the stock member.
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", f:GetParent(), "BOTTOMLEFT", 8, -4)
+	end
+	f:SetSize(w, h)
+	layout(f)
+end
+local function settleAll()
+	for _, f in ipairs(frames) do if not byEditMode(f.spec.group) then settle(f) end end
+end
+
+local function register(piece)
+	local group, f = piece.group, firstOf[piece.group]
+	local frame = holders[group] or f
+	local function ours() return ns.Enabled(KEY) and not byEditMode(group) end
+	placers[group] = ns.Place(piece.key, frame, { label = piece.label, scaled = ours, enabled = ours,
+		default = function() return unpack(piece.default) end,
+		-- Its first place in a layout: where the stock frame stands (its box,
+		-- party member 1, boss 1), so an upgrade keeps Edit Mode's.
+		-- Centred on it, as placed by Edit Mode.
+		seed = function()
+			local l, t, w, h, s = rectOf(f)
+			if not l then return end
+			local ww, wh = M.Size(group)
+			l, t = l + (w - ww) / 2, t - (h - wh) / 2
+			local k = s / UIParent:GetEffectiveScale()
+			return "TOPLEFT", "BOTTOMLEFT", l * k, t * k, k
+		end })
+end
 
 -- When ours show: always (the player), while the unit exists (the unit
 -- watch), or by a state driver (party, targets of target). Party frames
@@ -819,7 +1181,8 @@ local function watch(f, on)
 	UnregisterUnitWatch(f)
 	UnregisterStateDriver(f, "visibility")
 	if on and spec.tot and GetCVar("showTargetOfTarget") == "0" then on = false end
-	if on and spec.party and partyStandsDown() then on = false end
+	if on and (spec.party or spec.owner) and partyStandsDown() then on = false end
+	if on and spec.owner and not GetCVarBool("showPartyPets") then on = false end
 	if not on then return f:Hide() end
 	if spec.show == "always" then
 		f:Show()
@@ -833,8 +1196,14 @@ end
 -- Edit Mode shows the party and boss frames (its "Party Frames" option, the
 -- boss container) and the pet frame with no unit there: ours stand in with
 -- the player, as the game's do, until it closes.
+-- While Move frames shows our boxes (ns.OnMoveMode), a frame placed by
+-- Polestar with no unit stands in the same way, so its box has a frame.
 local function standIn(f)
 	local spec = f.spec
+	if moving and ns.Enabled(KEY) and not byEditMode(spec.group) and spec.show ~= "always" and not ns.Clean(UnitExists(spec.unit)) then
+		if spec.owner and not GetCVarBool("showPartyPets") then return false end
+		return not ((spec.party or spec.owner) and partyStandsDown())
+	end
 	if not editing then return false end
 	if spec.party then return EditModeManagerFrame.ArePartyFramesForcedShown and EditModeManagerFrame:ArePartyFramesForcedShown() and not partyStandsDown() end
 	if spec.boss then return BossTargetFrameContainer and rawget(BossTargetFrameContainer, "isInEditMode") end
@@ -871,12 +1240,45 @@ function M.Apply()
 		f.psPreview = nil
 		f:SetAttribute("unit", f.spec.unit)
 		watch(f, on)
+		if moving then preview(f) end
 	end
 	if on then
+		settleAll()
+		for _, fn in pairs(placers) do fn() end
 		place()
 		paintAll()
 		paintHead()
 	end
+end
+
+-- "Placed by" for a group: "polestar" (nil) or "editmode"; applied now, or after the fight.
+function M.Placement(group) return byEditMode(group) and "editmode" or "polestar" end
+function M.SetPlacement(group, v)
+	placement()[group] = v == "editmode" and "editmode" or nil
+	if ns.Enabled(KEY) then M.Apply() end
+	local Movers = Polestar.Movers
+	if Movers and Movers.Refresh then Movers.Refresh() end -- its box comes or goes while the mode is up
+end
+
+-- A group's size: nil keeps a side, false gives it its default; live, in
+-- combat after the fight.
+function M.SetSize(group, w, h)
+	local sp, cw, ch = specOf(group), M.Size(group)
+	if w == false then w = sp.w end
+	if h == false then h = sp.h end
+	w, h = w or cw, h or ch
+	sizes()[group] = (w ~= sp.w or h ~= sp.h) and { w, h } or nil
+	if ns.Enabled(KEY) then M.Apply() end
+	local Movers = Polestar.Movers
+	if Movers and Movers.Refresh then Movers.Refresh() end -- the box takes the new size
+end
+
+-- Stand-ins while Move frames is up; their unit (an attribute) waits out a fight.
+local function onMoveMode(on)
+	moving = on
+	if not ns.Enabled(KEY) then return end
+	if InCombatLockdown() then return ns.AfterCombat(function() for _, f in ipairs(frames) do preview(f) end end, "unitframes:standin") end
+	for _, f in ipairs(frames) do preview(f) end
 end
 
 ---------------------------------------------------------------------------
@@ -888,13 +1290,17 @@ local UNIT_EVENTS = {
 	"UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE",
 	"UNIT_MODEL_CHANGED", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED",
 	"UNIT_THREAT_SITUATION_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PHASE", "UNIT_ENTERED_VEHICLE",
-	"UNIT_EXITED_VEHICLE", "UNIT_TARGET", "UNIT_PET",
+	"UNIT_EXITED_VEHICLE", "UNIT_TARGET", "UNIT_PET", "PLAYER_FLAGS_CHANGED", "INCOMING_SUMMON_CHANGED", "UNIT_OTHER_PARTY_CHANGED", "UNIT_HAPPINESS",
 }
 local ALL_EVENTS = {
 	"PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 	"PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "CVAR_UPDATE",
 	"GROUP_ROSTER_UPDATE", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "PLAYER_ROLES_ASSIGNED",
+	"PLAYER_UPDATE_RESTING", "RAID_TARGET_UPDATE", "PARTY_LEADER_CHANGED", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED",
 }
+-- What changes only the status icons: those repainted, not the bars.
+local ICON_EVENTS = { PLAYER_UPDATE_RESTING = true, RAID_TARGET_UPDATE = true, PARTY_LEADER_CHANGED = true, READY_CHECK = true,
+	READY_CHECK_CONFIRM = true, READY_CHECK_FINISHED = true }
 
 -- The power cost of the player's cast, as the stock player frame predicts it
 -- (UnitFrameManaCostPredictionBars_Update): the spell's cost in the power the
@@ -931,6 +1337,26 @@ local function onEvent(_, event, unit, _, spellID)
 		if unit == "player" then castCost(event, spellID) end
 		return
 	end
+	if ICON_EVENTS[event] then
+		if event == "READY_CHECK" then
+			readyRound = readyRound + 1 -- a new check ends the last one's hold
+			for _, f in ipairs(frames) do f.psReady = nil end
+		elseif event == "READY_CHECK_FINISHED" then
+			readyFinished(frames)
+		end
+		for _, f in ipairs(frames) do
+			if f:IsVisible() and ns.Clean(UnitExists(shown(f))) then icons(f, shown(f)) end
+		end
+		return
+	end
+	if event == "UNIT_HAPPINESS" or (event == "UNIT_PET" and unit == "player") then
+		-- The game's happiness icon sets its tooltip scripts again (PetHappinessIndicatorMixin:UpdateHappiness): its mouse stays off.
+		C_Timer.After(0, function()
+			local h = rawget(_G, "PetFrameHappiness")
+			if h and ns.Enabled(KEY) then h:EnableMouse(false) end
+		end)
+		if event == "UNIT_HAPPINESS" then return end
+	end
 	local snap = UNIT_CHANGE[event]
 	if snap and event ~= "UNIT_TARGET" and event ~= "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
 		-- A unit may have changed under a secret GUID: its model again.
@@ -949,7 +1375,7 @@ local function onEvent(_, event, unit, _, spellID)
 		-- this event. A layout may switch Raid-Style Party Frames: shown again.
 		C_Timer.After(0, function()
 			if InCombatLockdown() then pending = true return end
-			for _, f in ipairs(frames) do if f.spec.party then watch(f, true) end end
+			for _, f in ipairs(frames) do if f.spec.party or f.spec.owner then watch(f, true) end end
 			place()
 			paintAll()
 		end)
@@ -991,7 +1417,25 @@ end
 function M.Enable()
 	if not built then
 		built = true
-		for _, spec in ipairs(SPECS) do build(spec) end
+		for _, piece in ipairs(PIECES) do
+			if piece.holder then
+				local spec = specOf(piece.group)
+				local h = CreateFrame("Frame", piece.key, UIParent)
+				h:SetSize(spec.w, piece.n * spec.h + (piece.n - 1) * GAP)
+				holders[piece.group] = h
+			end
+		end
+		for _, spec in ipairs(SPECS) do
+			local f = build(spec, holders[spec.group] or (spec.owner and byUnit[spec.owner]))
+			firstOf[spec.group] = firstOf[spec.group] or f
+		end
+		for _, piece in ipairs(PIECES) do register(piece) end
+		ns.OnMoveMode(onMoveMode)
+		-- Another layout: its sizes (and places, Movers.lua).
+		ns.OnPlaces(function()
+			if not ns.Enabled(KEY) then return end
+			if InCombatLockdown() then pending = true else settleAll() place() end
+		end)
 		paintHead() -- here too: M.Apply waits out a fight
 		driver = CreateFrame("Frame")
 		for _, e in ipairs(UNIT_EVENTS) do driver:RegisterEvent(e) end
@@ -1056,7 +1500,7 @@ local function buildOptions()
 	ns.Plain(f)
 	ns.WindowMenu(f, KEY)
 	Polestar.CloseOnEscape(OPTIONS)
-	W.ShellTitle(f, "Unit frames", "Move them in the game's Edit Mode")
+	W.ShellTitle(f, "Unit frames", "Move them with /pui move")
 	W.ShellTabs(f, nil)
 	local body = f.Content
 	local y = 0

@@ -1,5 +1,6 @@
 --@ title: Unit frames: Edit Mode with no party, pet or boss (ours stand in, as the game's do)
 --@ roots: PolestarUIPetFrame, PolestarUIPartyFrame1, PolestarUIPartyFrame2, PolestarUIPartyFrame3, PolestarUIPartyFrame4, PolestarUIBossFrame1, PolestarUIBossFrame2, PolestarUIBossFrame3, PolestarUIBossFrame4, PolestarUIBossFrame5, PetFrameSelection, PartyFrameSelection, BossTargetFrameContainerSelection
+--@ saved: PolestarUIDB = { unitPlacement = { player = "editmode", target = "editmode", targettarget = "editmode", focus = "editmode", focustarget = "editmode", pet = "editmode", party = "editmode", boss = "editmode" } }
 stub.cvars.statusText = "1"
 stub.showPartyInEditMode = true
 assert(not PolestarUIPartyFrame1:IsShown() and not PolestarUIBossFrame1:IsShown() and not PolestarUIPetFrame:IsShown(), "nothing to show")

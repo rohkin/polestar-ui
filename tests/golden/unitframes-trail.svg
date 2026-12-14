@@ -105,6 +105,7 @@
 <rect x="70.24" y="28" width="53.76" height="1" fill="url(#p0g1)" opacity="1"/>
 <rect x="124" y="28" width="53.76" height="1" fill="url(#p0g2)" opacity="1"/>
 <rect x="177.76" y="28" width="42.24" height="1" fill="url(#p0g3)" opacity="1"/>
+<rect x="13.2" y="13.2" width="20" height="20" fill="rgb(255,128,26)" fill-opacity="1"/>
 </g>
 <g transform="translate(556 0)">
 <rect x="28" y="28" width="192" height="40" fill="rgb(24,29,45)" fill-opacity="0.94"/>

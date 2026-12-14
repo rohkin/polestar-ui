@@ -191,6 +191,43 @@ unitFn("UnitIsTapDenied", function(d) return d.tapped == true end, false)
 unitFn("UnitIsVisible", function(d) return d.visible ~= false end, false)
 unitFn("UnitGUID", function(d, unit) return d.guid or ("guid-" .. (d.name or unit)) end)
 unitFn("UnitAffectingCombat", function(d, unit) if unit == "player" then return stub.inCombat end return d.combat == true end, false)
+-- The status icons' API (stub.units[unit].leader, pvp, ffa, faction, mark,
+-- questBoss, ready, phase, otherParty; stub.resting, stub.lfgRestricted): a
+-- field the unit has, else the earlier answer.
+local function flagFn(name, key, default)
+	local base = rawget(_G, name)
+	_G[name] = function(unit, ...)
+		local d = data(unit)
+		if d and d[key] ~= nil then return d[key] end
+		if base then return base(unit, ...) end
+		return default
+	end
+end
+flagFn("UnitIsGroupLeader", "leader", false)
+flagFn("UnitIsPVP", "pvp", false)
+flagFn("UnitIsPVPFreeForAll", "ffa", false)
+flagFn("UnitFactionGroup", "faction")
+flagFn("GetRaidTargetIndex", "mark")
+flagFn("UnitIsQuestBoss", "questBoss", false)
+flagFn("GetReadyCheckStatus", "ready")
+flagFn("UnitPhaseReason", "phase")
+flagFn("UnitInOtherParty", "otherParty", false)
+local isResting = rawget(_G, "IsResting")
+function IsResting() if stub.resting ~= nil then return stub.resting end return isResting and isResting() or false end
+HasLFGRestrictions = rawget(_G, "HasLFGRestrictions") or function() return stub.lfgRestricted or false end
+-- TargetFrame.lua's: the mark's cell of the 4 x 4 sheet (SetSpriteSheetCell); gold stands in.
+function SetRaidTargetIconTexture(t, i) t.raidIndex = i; t:SetColorTexture(1, 0.85, 0.2, 1) end
+-- UnitFrameUtil's secret-safe PvP delegate, with Forever's faction circles (Camelot UnitFramePvPIndicatorStyle).
+UnitFrameUtil = rawget(_G, "UnitFrameUtil") or {}
+UnitFrameUtil.UpdateUnitPvPIndicator = rawget(UnitFrameUtil, "UpdateUnitPvPIndicator") or function(el, unit)
+	local f = UnitFactionGroup(unit)
+	local atlas = UnitIsPVPFreeForAll(unit) and "UI-HUD-UnitFrame-Player-PVP-FFAIcon"
+		or (f and f ~= "Neutral" and UnitIsPVP(unit)) and ("UI-HUD-UnitFrame-SmallCircle-" .. f) or nil
+	if atlas then el.pvpIcon:SetAtlas(atlas) end
+	el.pvpIcon:SetShown(atlas ~= nil)
+end
+DEFAULT_READY_CHECK_STAY_TIME = rawget(_G, "DEFAULT_READY_CHECK_STAY_TIME") or 10
+
 local unitName = UnitName
 function UnitName(unit, ...)
 	local d = stub.units[unit] or (unit == "vehicle" and data(unit))
@@ -255,8 +292,24 @@ for name, kind in pairs(guarded) do
 	end
 end
 
+-- Frame:IsProtected: a secure frame, or one holding one (our party and boss
+-- holders), as the client answers.
+function M.IsProtected(self)
+	if self.psProtected then return true end
+	for _, c in ipairs(self.children or {}) do if c.IsProtected and c:IsProtected() then return true end end
+	return false
+end
+
 local create = CreateFrame
+-- Templates of a forbidden scope (Blizzard_PingUI.xml's ScopedModifier
+-- forbidden="true"): the client refuses them to addon code.
+local FORBIDDEN = { "UnitPingIconFrameTemplate" }
 function CreateFrame(kind, name, parent, template, ...)
+	if type(template) == "string" then
+		for _, t in ipairs(FORBIDDEN) do
+			if template:find(t, 1, true) then error("CreateFrame(): Cannot create a forbidden frame from a tainted context (" .. t .. ")", 2) end
+		end
+	end
 	local f = create(kind, name, parent, template, ...)
 	if type(template) == "string" and template:find("SecureUnitButtonTemplate") then f.psProtected = true end
 	return f
@@ -265,7 +318,15 @@ end
 
 -- The game's group role icons (the roleicon-tiny-* atlases): a colour stands
 -- in for each (tank blue, healer green, damage red).
-local ROLE_ATLAS = { ["roleicon-tiny-tank"] = { 0.25, 0.5, 0.95 }, ["roleicon-tiny-healer"] = { 0.3, 0.8, 0.35 }, ["roleicon-tiny-dps"] = { 0.9, 0.25, 0.25 } }
+local ROLE_ATLAS = { ["roleicon-tiny-tank"] = { 0.25, 0.5, 0.95 }, ["roleicon-tiny-healer"] = { 0.3, 0.8, 0.35 }, ["roleicon-tiny-dps"] = { 0.9, 0.25, 0.25 },
+	-- The status icons' art: leader gold, guide green, Horde red, Alliance blue, FFA white,
+	-- combat orange, rest pale blue, quest yellow, ready green, declined red, pending grey.
+	["UI-HUD-UnitFrame-Player-Group-LeaderIcon"] = { 1, 0.8, 0.1 }, ["UI-HUD-UnitFrame-Player-Group-GuideIcon"] = { 0.4, 0.9, 0.4 },
+	["UI-HUD-UnitFrame-SmallCircle-Horde"] = { 0.8, 0.1, 0.1 }, ["UI-HUD-UnitFrame-SmallCircle-Alliance"] = { 0.2, 0.35, 0.9 },
+	["UI-HUD-UnitFrame-Player-PVP-FFAIcon"] = { 0.95, 0.95, 0.95 }, ["UI-HUD-UnitFrame-Player-CombatIcon"] = { 1, 0.5, 0.1 },
+	["UI-HUD-UnitFrame-Player-Rest-Flipbook"] = { 0.6, 0.8, 1 }, ["UI-HUD-UnitFrame-Target-PortraitOn-Boss-Quest"] = { 1, 0.9, 0.2 },
+	["UI-LFG-ReadyMark"] = { 0.2, 0.9, 0.2 }, ["UI-LFG-DeclineMark"] = { 0.9, 0.15, 0.15 }, ["UI-LFG-PendingMark"] = { 0.6, 0.6, 0.6 },
+	["groupfinder-eye-single"] = { 0.7, 0.5, 0.9 } }
 local setAtlas = M.SetAtlas
 function M.SetAtlas(self, atlas, ...)
 	local c = ROLE_ATLAS[atlas]
@@ -394,6 +455,21 @@ local function layered(f, prefix)
 	local ctx = fill(create("Frame", nil, content), content)
 	content[prefix .. "FrameContentContextual"] = ctx
 	f[prefix .. "FrameContent"] = content
+	-- The status icons the game shows in it (hidden until a scene shows them).
+	local keys = prefix == "Player" and { "LeaderIcon", "AttackIcon", "PvpTimerText" }
+		or { "PvpBackgroundIcon", "HighLevelTexture", "LeaderIcon", "GuideIcon", "RaidTargetIcon", "BossIcon", "QuestIcon", "PetBattleIcon", "NumericalThreat" }
+	for n, k in ipairs(keys) do
+		local t = art(ctx, 0.9, 0.2, 0.9, 1, "OVERLAY")
+		t.width, t.height, t.shown = 16, 16, false
+		t.points = { { point = "TOPLEFT", rel = f, relPoint = "TOPLEFT", x = 10 + n * 18, y = -4 } }
+		ctx[k] = t
+	end
+	if prefix == "Player" then
+		local loop = create("Frame", nil, ctx)
+		loop.shown = false
+		loop.RestTexture = art(loop, 0.6, 0.8, 1)
+		ctx.PlayerRestLoop = loop
+	end
 	-- The target's and focus's auras (TargetFrameAuraContainerTemplate): the
 	-- client's secure container under the frame art; its buttons are out of
 	-- addon code's reach (two squares stand in for them).
@@ -518,6 +594,41 @@ for i = 1, 4 do
 	m.PartyMemberOverlay = fill(create("Frame", nil, m), m)
 	m.PartyMemberOverlay.Status = art(m.PartyMemberOverlay, 1, 0, 0, 0.5)
 	m.PartyMemberOverlay.LeaderIcon = art(m.PartyMemberOverlay, 1, 0.8, 0, 1)
+	for _, k in ipairs({ "GuideIcon", "PVPIcon", "Disconnect", "RoleIcon" }) do
+		m.PartyMemberOverlay[k] = art(m.PartyMemberOverlay, 0.9, 0.2, 0.9, 1)
+		m.PartyMemberOverlay[k].shown = false
+	end
+	m.ReadyCheck = create("Frame", nil, m)
+	m.ReadyCheck.shown = false
+	m.ReadyCheck.Texture = art(m.ReadyCheck, 0.2, 0.9, 0.2)
+	m.NotPresentIcon = create("Frame", nil, m)
+	m.NotPresentIcon.shown, m.NotPresentIcon.mouse = false, true
+	-- Its auras (the game's pooled PartyAuraFrameTemplate buttons, 15 square, in a
+	-- plain layout frame) and its pet (PartyMemberPetFrameTemplate, a secure unit
+	-- button 64 x 23 at 23, -43, its own auras at 24, -16; hidden until a scene shows it).
+	local function auras(owner, x, y)
+		local c = create("Frame", nil, owner)
+		c.width, c.height = 32, 15
+		c.points = { { point = "TOPLEFT", rel = owner, relPoint = "TOPLEFT", x = x, y = y } }
+		for k = 1, 2 do
+			local b = art(c, 0.85, 0.2, 0.6)
+			b.width, b.height = 15, 15
+			b.points = { { point = "TOPLEFT", rel = c, relPoint = "TOPLEFT", x = (k - 1) * 17, y = 0 } }
+		end
+		return c
+	end
+	m.AuraFrameContainer = auras(m, 48, -43)
+	local pet = unitButton(nil, m, 64, 23)
+	pet.name, pet.shown = "PartyMemberFrame" .. i .. "PetFrame", false
+	pet.points = { { point = "TOPLEFT", rel = m, relPoint = "TOPLEFT", x = 23, y = -43 } }
+	for _, k in ipairs({ "Portrait", "Texture", "Flash" }) do
+		pet[k] = art(pet, 0.35, 0.28, 0.12)
+		pet[k]:SetAllPoints(pet)
+	end
+	pet.Name = pet:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	pet.HealthBar = stub.textStatusBar(pet, false)
+	pet.AuraFrameContainer = auras(pet, 24, -16)
+	m.PetFrame = pet
 	party["MemberFrame" .. i] = m
 end
 party.psLayout = function(p)

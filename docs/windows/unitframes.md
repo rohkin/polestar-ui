@@ -14,25 +14,36 @@ resize anything, so the stock layout (round portraits, bars where the
 stock art puts them) would stay. The user chose our own frames and gave
 leave for rule 16: the stock frame is kept and only veiled.
 
-**Layout.** Each frame takes the width and scale of the stock frame's Edit
-Mode box (`Selection`); a slimmer one is centred in it:
-- **Player, target, focus (slim):** 192 x 40 centred in the 192 x 66 box
-  (Frame Size 100%). 1 in (inside the hairline): the portrait square (the
+**Layout.** Each group has a size (the Unit frames tab's width and height
+sliders, 60-400 x 16-120, per Edit Mode layout as the scale is:
+`PolestarUIDB.unitSizes[layout][group] = {w, h}`, unset = the default; a
+layout seen for the first time copies the last one's). The defaults are the
+compact look: player, target, focus 192 x 40, pet 112 x 24, targets of
+target 120 x 20, a party member 120 x 53, a boss 192 x 66 (its stock body).
+The layout works at any size in that range. Placed by Polestar it is the
+frame's size, times its scale, and Move frames' box follows it; placed by
+Edit Mode it is centred on the stock box (below), and its first place by
+Polestar is centred there too. The power strip is 4 units (a party's 6),
+a tenth of a taller frame.
+- **Player, target, focus (slim):** 192 x 40. 1 in (inside the hairline):
+  the portrait square (the
   frame's height less the hairlines, no hairline of its own) on the outer
   side (left for the player, right for target and focus, mirroring the
-  stock), 1 apart from the health bar, which fills the rest over a 4-unit
-  power strip under a 1px `border` hairline. On the health bar: the name
+  stock), 1 apart from the health bar, which fills the rest over the
+  power strip under a 1px `border` hairline. On the health bar (one row; two
+  when the frame is made 44 units or more over the strip: the level and name
+  on top, the value bottom right, each with the bar's width): the name
   (Label, text) 4 in from its left, for target and focus after a level chip
   (Small, textDim; the player shows none): the level with the rank as a
   suffix, "25", "25+" elite, "25R" rare, "25R+" rare elite, "??" for an
   unknown level (a world boss shows only "??", the stock skull's
   convention, no letter), and the value at the far end (Number, text). The name ends
   where the value starts.
-- **Target of target:** one 20-unit bar centred in the stock one's 120 x 49,
-  its name on it (Label); no portrait, power or value.
+- **Target of target:** one 20-unit bar (the stock one's width, 120), its
+  name on it (Label); no portrait, power or value.
 - **Party member (block):** its stock frame's 120 x 53, no portrait: the
-  health fill full height over a 6-unit power strip (the hairline between;
-  thicker than the slim frames' 4, to read at a glance; every member's, as
+  health fill full height over the power strip (the hairline between;
+  every member's, as
   the stock party frame shows every member's mana bar),
   the name top left (Small, text, 3 in), the percent bottom right (Small,
   textDim). The group role top right, in the game's own icon
@@ -40,18 +51,17 @@ Mode box (`Selection`); a slimmer one is centred in it:
   the stock member frame has its `RoleIcon`, so the game's, under ours, never
   shows beside it), from `UnitGroupRolesAssigned` through `ns.Clean` (none
   with no role or while secret), on `GROUP_ROSTER_UPDATE` and
-  `PLAYER_ROLES_ASSIGNED`; the name ends before it. The fill is the member's
+  `PLAYER_ROLES_ASSIGNED`; the name ends before it (the game's, veiled). The fill is the member's
   class colour whatever Polestar's "Class colour" says
   (`H.UnitColor(unit, true)`; the default fill while the class is secret).
-  The game's other icons stay. The player's own role icon stays the game's
-  (the stock player frame shows it only inside instances).
+  Its other icons: Status icons below. The player's own role icon: none
+  (Forever's player frame never shows it: `PlayerFrame_ShowRoleIconInsideInstances` is false).
 - **Pet (slim, smaller):** the player's slim look (bare portrait 1 in, the
-  name and value on the health bar, a 4-unit power strip under a hairline,
-  the same ground, edge and threat glow) at 24 units, centred in the pet's
-  box (112 x 40): its portrait 22, about 0.6 of the player's, as the stock
-  pet portrait (37) is of the player's. Name and value Small; the value is
-  the percent whatever `statusTextDisplay` asks, so the name keeps its room
-  on the narrow bar.
+  name and value on the health bar, the power strip under a hairline,
+  the same ground, edge and threat glow) at 112 x 24 (the pet's box width):
+  its portrait 22, about 0.6 of the player's. Name and value Small, on one
+  row (two from 26 units over the strip). The value is
+  the percent whatever `statusTextDisplay` asks.
 - **Bosses (unchanged):** a boss its stock
   frame's body (192 x 66 at the bosses' small scale, 0.75): 2 in, a line with
   level, rank and name, the health bar with its
@@ -143,8 +153,30 @@ words.
   game's bar fill (`UI-StatusBar`), the house skins a flat one; grounds,
   hairlines, wells and text follow each skin's palette.
 
-**Edit Mode** (the only way to move them; the settings page says so). Ours
-sit on the stock frame's `Selection` box: read (GetLeft, GetTop, size,
+**Placement** ("Placed by", per group: player, target, target of target,
+focus, focus target, pet, party, bosses; `PolestarUIDB.unitPlacement[group]`,
+the Unit frames tab's "Unit frame places", with a scale slider per group).
+
+*Polestar* (the default; [movers.md](../movers.md)): each group has one box
+in Polestar's Move frames (`/pui move`) and a
+place per Edit Mode layout (`ns.Place`, `PolestarUIDB.places`). The party and
+the bosses hang in holders of ours (`PolestarUIPartyFrames`,
+`PolestarUIBossFrames`: plain frames, never hidden, their box the group's),
+stacked by us 10 apart, member 1 at the top. A group's first place in a layout
+is centred where the stock box stands then (party member 1, boss 1), at its Frame
+Size (`o.seed`; at login retaken once Edit Mode has said its layout), so an
+upgrade keeps Edit Mode's places; after that the stock frames are never read
+for it, and Edit Mode's unit frame boxes move only the proxies and what
+hangs off them (totems, combo points, the status icons, the cast bars; the
+player's cast bar while "Lock to Player Frame" is on stays by the stock
+frame: unlock it to move it in Edit Mode). A secure frame (or holder) is
+placed and scaled out of combat; a change in a fight lands after it. While
+Move frames is up, a frame with no unit (target, focus, their targets, pet,
+party, bosses) stands in with the player; a fight's pause gives the units
+back after the fight (a unit attribute is protected).
+
+*Edit Mode* (the escape hatch; before 0.4 the only way): no box of ours, the
+scale slider greyed. Ours sit centred, at their size, on the stock frame's `Selection` box: read (GetLeft, GetTop, size,
 effective scale), never anchored (rule 10). Placed on login, on
 `EDIT_MODE_LAYOUTS_UPDATED` (a layout switched or reset, next frame), every
 frame while Edit Mode is open (the player drags the stock box; ours move with
@@ -174,13 +206,13 @@ stand in with the player too, and go back to their units as it closes.
 | Health and power bars, values | ours, from the client's secret values (StatusBar, SetFormattedText, AbbreviateNumbers, UnitHealthPercent) |
 | Status text: `statusText` (always or on mouse-over), `statusTextDisplay` (NUMERIC, PERCENT, BOTH, NONE) | the same CVars: NUMERIC "12.4K / 20.0K", PERCENT "62%", BOTH "12.4K \| 62%" (SetFormattedText, the pipe escaped); NONE (the game's default, with `statusText` 0) is NUMERIC on mouse-over, as stock; a party block always shows its percent. Power text follows them too, on by default (the "Power text" setting), right-aligned at the health value's x (centred on the power bar on every frame, in its own unclipped frame above both bars; on a slim frame's 4 px strip it overhangs): PERCENT "65%", BOTH "2600 | 65%"\| 65%" (`UnitPowerPercent` on `CurveConstants.ScaleTo100`, secret-safe), else the value |
 | Dead, Ghost, Offline | the health text says so; bar in textMuted |
-| Name, level, `??`, elite/rare/boss dragon | name, level, rank word; the stock skull also shows (Contextual layer) |
+| Name, level, `??` skull, elite/rare/boss dragon | name, level ("??" for the skull, in its red), rank word; the stock skull is veiled |
 | Portrait | square 3D model (2D game portrait while the unit is out of sight); the setting turns it off. The model loads only for another unit (its GUID; while that is secret, on the events that change the unit), its portrait camera set before `SetUnit` and again on `OnModelLoaded`, kept at alpha 0 until then (a quarter second at most), so the unframed model never shows |
 | Hit text on the portrait (player, pet: `PlayerFrame...HitIndicator.HitText`, `PetHitIndicator`, `CombatFeedback_OnCombatEvent` on `UNIT_COMBAT`) | ours over the portrait's model, centred, in Polestar's number face, outlined: stock's words, colours (magic yellow, heals green, energize blue) and sizes (crit 1.5, glancing/absorb/block/resist 0.75, immune 0.5) on half the frame's height, faded as stock's (0.2 in, 0.7 held, 0.3 out; an OnUpdate only while it shows). The units stock listens to (player and vehicle; pet and player), so a vehicle shows on its frame. Stock gates it on nothing and so does ours (always shown, as on the game's own frames), except with the portrait setting off. The amount is secret: `BreakUpLargeNumbers` into `SetFormattedText`, never compared (a secret amount under ABSORB, BLOCK or RESIST is taken as a full one: the word). The stock pet's text is veiled with its plain frame (rule 16); the player's goes with its hidden Main |
 | Heal prediction, absorbs, heal absorbs | the client's calculator (`CreateUnitHealPredictionCalculator`, `UnitGetDetailedHealPrediction`): incoming heals up to the missing health, shields up to what is still missing after them, heal absorbs up to the health, netted against the heals (stock's maths, done by the client on secrets); the over-absorb and over-heal-absorb end glows from its clamped flags. Without the calculator: the plain totals |
 | Mana cost prediction (player) | the cast's cost eating into the power fill (above) |
 | Threat (glow), combat flash | the hairline's colour; the threat glow is gradient strips outside the frame |
-| Numeric threat, leader, guide, PvP/prestige, raid target, quest, pet battle, role, ready check, rest, group, play time, ping icons; the bosses' auras | the game's own, still drawn by the stock frame's Contextual layer where the stock puts them |
+| Status icons (the Contextual layer, a party member's overlay, the pet's happiness) | veiled on the stock frames (rule 16) and drawn on ours: see Status icons below; the bosses' auras stay the game's |
 | Target and focus auras | a row of ours under our target and focus frames, the game's container veiled ([auras.md](auras.md); rule 16's exception) |
 | Cast bars (target, focus, player) | the game's own, restyled in place where the game puts them ([castbars.md](castbars.md)) |
 | Combo points, totems, pet frame, alternate power | the game's own (they hang off the stock frames, which stay) |
@@ -188,11 +220,30 @@ stand in with the player too, and go back to their units as it closes.
 | Tooltip on hover | GameTooltip:SetUnit |
 | Vehicle swap | the player frame shows the vehicle; clicks follow `toggleForVehicle` |
 | Target of target: the `showTargetOfTarget` option; hidden with no unit or a dead target | the same CVar; a state driver `[@targettarget,noexists][@target,dead] hide; show` |
-| Pet: shown with a pet, the player in a vehicle; happiness; attack mode; pet cast bar | unit watch on `pet`, `toggleForVehicle` (shows the player); the game's happiness icon and pet cast bar (`PetCastingBarFrame`, its own frame) stay; attack mode's red pulse is veiled (our edge does not show it) |
-| Party: shown in a group, not in a raid, not with Raid-Style Party Frames; offline, dead; out of phase or in another group (faded to 0.6); leader, guide, role, PvP, ready check, summon, phasing icons; auras; party pets | a state driver `[group:raid] hide; [@partyN,exists] show; hide`, standing down with Raid-Style Party Frames; the texts; the stock member's alpha copied; the game's icons, auras and party pets stay |
+| Pet: shown with a pet, the player in a vehicle; happiness; attack mode; pet cast bar | unit watch on `pet`, `toggleForVehicle` (shows the player); the happiness icon on ours (the game's template), the stock one veiled; the pet cast bar (`PetCastingBarFrame`, its own frame) stays; attack mode's red pulse is veiled (our edge does not show it) |
+| Party: shown in a group, not in a raid, not with Raid-Style Party Frames; offline, dead; out of phase or in another group (faded to 0.6); leader, guide, role, PvP, ready check, summon, phasing icons; auras; party pets | a state driver `[group:raid] hide; [@partyN,exists] show; hide`, standing down with Raid-Style Party Frames; the texts; the stock member's alpha copied; the icons on ours (Status icons); the game's auras and party pets stay |
 | Boss: shown while the boss exists; level `??`, Boss rank; threat; cast bars | unit watch on `bossN`; the level line; the edge; the game's boss cast bars stay |
-| Edit Mode: position, layouts, Frame Size, Opacity | followed (above) |
+| Edit Mode: position, layouts, Frame Size, Opacity | Opacity followed; position and size per layout in Move frames (placed by Polestar, first read off Edit Mode's), or followed (placed by Edit Mode) (above) |
 | UI modes (cutscene, pet battle, spectator: `C_Roleset`, Blizzard_UIModes) hide the `unitFrames` roleset | every frame of ours is tagged `unitFrames` (`SetRolesets`, as `PlayerFrame.xml`, `TargetFrame.xml`, `PartyFrame.xml` tag the stock ones; boss frames too, as oUF does): protected, so set once out of combat (`M.Apply`), never in combat. What hangs off ours (the aura rows) goes with them |
+
+**Status icons** (`icons`, `placeIcons`): the stock frames stay where Edit
+Mode puts them while ours are placed elsewhere, so the icons the game shows
+on them (rest, the target's skull, PvP circle and crown) floated over
+nothing. They are veiled there (docs/CLIENT.md, rule 16: `SetAlpha(0)`, the
+two with a tooltip their mouse off) and drawn on ours, from the unit API,
+in the game's own art, on a frame of ours over the bars:
+- Raid mark (all but the targets of target and the pet): `GetRaidTargetIndex`, `SetRaidTargetIconTexture`, on `RAID_TARGET_UPDATE`; the top edge's middle.
+- Leader or guide crown (player, target, focus, party): `UnitIsGroupLeader` (`UnitLeadsAnyGroup` for others' groups), the guide's with `HasLFGRestrictions`, on `PARTY_LEADER_CHANGED`; along the top edge beside the portrait's corner.
+- PvP (player, target, focus, party): the client's own `UnitFrameUtil.UpdateUnitPvPIndicator` (secret-safe, Forever's faction circles `UI-HUD-UnitFrame-SmallCircle-*`, the FFA icon), on `UNIT_FACTION` and `PLAYER_FLAGS_CHANGED`; the bottom corner on the portrait's side.
+- Rest and combat (player): the crossed swords (`UI-HUD-UnitFrame-Player-CombatIcon`) in combat, else resting the zZ flipbook (`UI-HUD-UnitFrame-Player-Rest-Flipbook`, PlayerFrame.xml's 7 x 6, 1.5 s loop as an animation of ours, played only while it shows), as `PlayerFrame_UpdateStatus`; the portrait's top corner. Stock's attack-icon state also counts auto-attack (`PLAYER_ENTER_COMBAT`); ours is `UnitAffectingCombat`.
+- Quest boss (target, focus, bosses): `UnitIsQuestBoss`; the bottom edge beside the PvP corner. Forever shows no rare star (`ShouldShowStar` is false).
+- Ready check (player, party): `GetReadyCheckStatus` on `READY_CHECK`, `READY_CHECK_CONFIRM`; on `READY_CHECK_FINISHED` each held `DEFAULT_READY_CHECK_STAY_TIME` (a member still waiting as afk), then gone, as `ReadyCheck_Finish` (no fade); over the portrait (the frame's own side square without one).
+- Away (party, `PartyMemberFrameMixin:UpdateNotPresentIcon`): in another group (the group finder eye), a summon pending, accepted or declined, out of phase (`UnitPhaseReason`, the phasing icon), with stock's tooltip; just past the frame's far edge.
+- Party auras: the game's own (PartyMemberAuraMixin: up to four debuffs, only the dispellable ones with "showDispelDebuffs" on a unit you can help, its order, sweep, borders and tooltips, in combat too, where addon code may not read auras), in the stock member's and its pet's plain `AuraFrameContainer`, re-anchored onto ours out of combat: a member's past its frame's bottom right corner, a pet's past its bar's right end; given back to their XML points when switched off. They keep the game's look and the stock member's scale.
+- Party pets ("showPartyPets"): a 72 x 16 bar of ours per member (`PolestarUIPartyPetFrame1`..`4`, a secure unit button on `partypetN`, a child of our member frame: its place, scale, alpha and visibility follow it), the name on the health fill, 8 in and 4 under the member; the party stacks 26 apart while pets show (PartyFrame's spacing), 10 otherwise. Shown by a state driver `[group:raid] hide; [@partypetN,exists] show; hide`, hidden with the option off (CVAR_UPDATE). The stock pet (`MemberFrameN.PetFrame`, a secure unit button) is veiled: its `Portrait`, `Texture`, `Flash`, `Name`, `HealthBar` faded, its mouse and its bar's hover off.
+- Pet happiness: the game's `PetFrameHappinessTemplate` on ours (its events, art and tooltip), just past the far edge.
+Sized to the frame's height (12-18), mostly outside its edges, so they work at any size the sliders give. All values through `ns.Clean` (an icon hides while its value is secret), but PvP's, which the client's delegate takes secret.
+Veiled with no icon of ours (the game's state shows elsewhere or never on Forever): the target's skull (our level's "??"), numeric threat (our threat edge), the ping icon (Blizzard_PingUI's template is forbidden to addon code; the ping still shows in the world), the player's PvP countdown (`PlayerPVPTimerText`: would need a ticker), raid group number (`GroupIndicator`), play time, portrait corner embellishment, a party member's offline plug (our "Offline" text) and role (ours); prestige art and the pet-battle badge (none on Forever).
 
 **Gaps (to verify or build):** the stock target of target's debuff icons
 are faded with it (ours shows none); the target of target still shows when
@@ -202,7 +253,10 @@ under an empty power bar; range fading is none on the stock ones either.
 
 **Settings** (`/pui unitframes`, a small page of ours,
 `PolestarUIUnitFramesOptions`): 3D portraits, Power text (on), Sparkle, Smooth bars, Damage trail, saved in
-`PolestarUIDB.unitframes`. Its "..." menu has "Use game window".
+`PolestarUIDB.unitframes`. Our settings page's Unit frames tab has them too,
+and "Unit frame places": a Move frames button, then per group "Placed by"
+(Polestar, Edit Mode), its scale (50-200%, per layout) and its width and
+height (per layout). Its "..." menu has "Use game window".
 
 **Switch:** `/pui unitframes on|off`, live (refused in combat): off hides ours,
 gives the stock frames their mouse, art and bars back at once.
@@ -256,6 +310,7 @@ checks, Edit Mode (`stub.enterEditMode`, `stub.exitEditMode`,
 party (`stub.updateParty`, `stub.inRaid`, `stub.raidStyleParty`) and boss
 frames (`stub.updateBosses`), and state drivers. `stub_editmode.lua` (minimap and action bar scenes) chains its `stub.exitEditMode` onto this one, so leaving Edit Mode there runs the unit frames' handling too. Scenes: `unitframes`,
 `unitframes-editmode`, `unitframes-combat`, `unitframes-off`,
+`unitframes-icons` (the status icons: the stock ones faded and given back, ours from the unit API, the ready check's hold), `unitframes-partypets` (the party pets on ours, the spacing, the game's aura rows moved and given back),
 `unitframes-options`, `unitframes-tot`, `unitframes-group`,
 `unitframes-group-editmode`, `unitframes-pet` (the pet stays on its box
 while the game unanchors its frame: dismissed, summoned, a vehicle),
@@ -269,7 +324,11 @@ power percent, every frame's roleset, none set again in combat).
 The stub's heal calculator (`CreateUnitHealPredictionCalculator`), the
 eased `SetValue` (`bar.interpolation`), `SetAlphaFromBoolean`, `UnitPowerPercent`, `SetRolesets`/`GetRolesetNames`
 (`stub_client.lua`: refused in combat on a protected frame), and a cast
-(`stub.casting`, `stub.spellCosts`).
+(`stub.casting`, `stub.spellCosts`). Placement (`stub_movers.lua`):
+`unitframes-move`, `unitframes-reload`, `unitframes-migrate`,
+`unitframes-placedby`, `unitframes-standins`; the Edit Mode scenes
+(`unitframes-editmode`, `-group`, `-group-editmode`, `-pet`, `-combat`) run
+placed by Edit Mode (`saved`).
 
 ## Their own look
 

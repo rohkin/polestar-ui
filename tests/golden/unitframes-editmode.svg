@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="666" height="566" viewBox="0 0 666 566">
-<title>Unit frames: Edit Mode open, ours follow the game's boxes</title>
+<title>Unit frames: placed by Edit Mode, ours follow the game's boxes</title>
 <defs>
 <radialGradient id="bg" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#2a2e36"/><stop offset="1" stop-color="#121418"/></radialGradient>
 <path id="gInter-Mediumttf-411" d="M90 -1294L90 -1490L1247 -1490L1247 -1294L784 -1294L784 0L555 0L555 -1294Z"/>

@@ -13,7 +13,7 @@ stub.unitWatch()
 stub.advance(0.3)
 local P, T = PolestarUIPlayerFrame, PolestarUITargetFrame
 assert(P:IsShown() and T:IsShown() and PolestarUITargetToT:IsShown() and PolestarUIFocusFrame:IsShown(), "frames shown")
--- Ours sit on the stock frames' Edit Mode boxes, at their scale: 40 high, centred in the box.
+-- Placed by Polestar, ours start where the stock frames' Edit Mode boxes are (read once): 40 high, centred in the box.
 assert(P:GetPoint(1) == "TOPLEFT" and select(4, P:GetPoint(1)) == PlayerFrame.Selection:GetLeft(), "player on its box")
 assert(select(5, T:GetPoint(1)) == TargetFrame.Selection:GetTop() - (TargetFrame.Selection:GetHeight() - 40) / 2 and T:GetHeight() == 40
 	and T:GetWidth() == TargetFrame.Selection:GetWidth(), "target centred in its box")

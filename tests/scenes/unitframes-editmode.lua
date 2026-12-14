@@ -1,5 +1,6 @@
---@ title: Unit frames: Edit Mode open, ours follow the game's boxes
+--@ title: Unit frames: placed by Edit Mode, ours follow the game's boxes
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame, PolestarUITargetToT, PolestarUIFocusFrame, PlayerFrameSelection, TargetFrameSelection, FocusFrameSelection
+--@ saved: PolestarUIDB = { unitPlacement = { player = "editmode", target = "editmode", targettarget = "editmode", focus = "editmode", focustarget = "editmode", pet = "editmode", party = "editmode", boss = "editmode" } }
 stub.cvars.statusText = "1"
 stub.units.target = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 1000, max = 1000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
 stub.units.focus = stub.units.target

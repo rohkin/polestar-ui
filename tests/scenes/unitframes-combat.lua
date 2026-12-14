@@ -1,5 +1,6 @@
 --@ title: Unit frames: in combat (secret values, a new target, a layout queued)
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame, PolestarUITargetToT
+--@ saved: PolestarUIDB = { unitPlacement = { player = "editmode", target = "editmode", targettarget = "editmode", focus = "editmode", focustarget = "editmode", pet = "editmode", party = "editmode", boss = "editmode" } }
 stub.cvars.statusText = "1"
 stub.cvars.statusTextDisplay = "BOTH"
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 900, max = 2400, power = 80, powerMax = 100, powerType = 1, reaction = 5 }

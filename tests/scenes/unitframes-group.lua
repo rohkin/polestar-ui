@@ -1,5 +1,6 @@
 --@ title: Unit frames: pet, party and bosses
 --@ roots: PolestarUIPlayerFrame, PolestarUIPetFrame, PolestarUIPartyFrame1, PolestarUIPartyFrame2, PolestarUIPartyFrame3, PolestarUIPartyFrame4, PolestarUIBossFrame1, PolestarUIBossFrame2, PolestarUIBossFrame3
+--@ saved: PolestarUIDB = { unitPlacement = { player = "editmode", target = "editmode", targettarget = "editmode", focus = "editmode", focustarget = "editmode", pet = "editmode", party = "editmode", boss = "editmode" } }
 stub.cvars.statusText = "1"
 stub.units.pet = { name = "Wolf", level = 23, health = 700, max = 900, power = 60, powerMax = 100, powerType = 3, reaction = 5 }
 stub.units.party1 = { name = "Paxton", level = 25, class = "PRIEST", player = true, health = 1500, max = 1800, healAbsorbs = 300, power = 2000, powerMax = 3000, reaction = 5 }
@@ -24,14 +25,14 @@ assert(select(5, PolestarUIPartyFrame2:GetPoint(1)) == PartyFrame.MemberFrame2:G
 assert(select(4, B1:GetPoint(1)) == Boss1TargetFrame:GetLeft() + 20 and B1:GetScale() == 0.75, "boss on its frame's body, at its scale")
 -- A boss the game has not shown yet stands where its container will put it.
 assert(select(5, B3:GetPoint(1)) == Boss3TargetFrame:GetTop() - 16, "boss 3 placed before it shows: " .. tostring(select(5, B3:GetPoint(1))) .. " " .. Boss3TargetFrame:GetTop())
--- The stock pieces veiled; happiness, the party's icons, the frames themselves kept.
-assert(PetPortrait:GetAlpha() == 0 and PetFrameHealthBar:GetAlpha() == 0 and PetFrameHappiness:GetAlpha() == 1 and PetFrame:IsShown(), "pet veiled")
+-- The stock pieces veiled (happiness too: ours draws it); the frames themselves kept.
+assert(PetPortrait:GetAlpha() == 0 and PetFrameHealthBar:GetAlpha() == 0 and PetFrameHappiness:GetAlpha() == 0 and PetFrame:IsShown(), "pet veiled")
 assert(not PetFrameHealthBar:IsMouseMotionEnabled() and not PetFrameManaBar:IsMouseMotionEnabled(), "the pet's faded bars still take the mouse")
 -- The game writes the threat flash's and attack pulse's vertex alpha (which is
 -- their alpha): emptied, not faded, they stay unseen.
 stub.secure(function() PetFrameFlash:SetVertexColor(1, 0, 0); PetAttackModeTexture:SetVertexColor(1, 0, 0, 1) end)
 assert(PetFrameFlash:GetAtlas() == nil and PetAttackModeTexture:GetAtlas() == nil and PetAttackModeTexture:GetTexture() == nil,"pet flash and attack pulse emptied")
-assert(not m1.Portrait:IsShown() and m1.HealthBarContainer:GetAlpha() == 0 and m1.PartyMemberOverlay.LeaderIcon:GetAlpha() == 1 and not m1:IsMouseEnabled(), "party member veiled")
+assert(not m1.Portrait:IsShown() and m1.HealthBarContainer:GetAlpha() == 0 and m1.PartyMemberOverlay.LeaderIcon:GetAlpha() == 0 and not m1:IsMouseEnabled(), "party member veiled")
 assert(not m1.HealthBarContainer.HealthBar:IsMouseMotionEnabled() and not m1.ManaBar:IsMouseMotionEnabled(), "a party member's faded bars still take the mouse")
 assert(Boss1TargetFrame.TargetFrameContainer:IsShown() == false, "boss veiled")
 -- Texts: a dead member, an offline one, a boss's ?? level.
