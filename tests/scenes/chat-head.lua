@@ -1,6 +1,7 @@
 --@ title: Chat: the window head (band, rim) and shadow, docked and floating
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, ChatFrame3, ChatFrame3ButtonFrame, ChatFrame3Tab
 --@ stubs: stub_chat.lua
+--@ saved: PolestarUIDB = { chatRest = 0.35, chatHides = "never" }
 -- The chat as a Polestar window: over the docked tabs the header band (sky, stars, haze) and the accent rim with its light, round header and window the window shadow; each follows Polestar's own setting live (Header band, Rim, Shadow). A window pulled off the dock gets a header of its own under its tab, with the same head and shadow; docked again, it is gone. With "Fade chat when idle" the head and shadow rest with the ground. Switched off, nothing of ours is left.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end

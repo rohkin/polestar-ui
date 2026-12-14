@@ -8,6 +8,9 @@
 -- (the game's mouse-over fade-in, read from `hasBeenFaded`, or typing): the
 -- full ground and its hairline, the side icons back. Calm only with "Fade
 -- chat when idle" on (PolestarUIDB.chatFade); off, the default, always warm.
+-- "Chat hides" takes the chrome away in fights and the whole chat when idle
+-- (the windows' own alpha, which the game never writes); each message's time
+-- is ours through the game's secure fade setters (`lines`, `reveal`).
 -- The tabs', edit box's and buttons'
 -- art faded with SetAlpha; textures of ours added, kept in a weak table by
 -- frame (on the chat's menus, through the menu's own compositor). No
@@ -97,20 +100,40 @@ local function place(f, l)
 	l.fill:SetPoint("BOTTOMRIGHT", left and bg or side, "BOTTOMRIGHT", 0, 0)
 end
 
+-- Our options (Settings.lua), flat in PolestarUIDB beside chatFade: nil is the default.
+-- chatRest: the faded chat's opacity (0..1, with "Fade chat when idle");
+-- chatLineTime: seconds each message stays (SetTimeVisible, every window);
+-- chatHides: "never", "combat", "idle" (in fights and when idle) or "always";
+-- chatIdle: seconds with no new line before the idle chat hides.
+local DEFAULTS = { chatRest = 0, chatLineTime = 30, chatHides = "idle", chatIdle = 10 }
+local function opt(k)
+	local v = PolestarUIDB[k]
+	if v == nil then return DEFAULTS[k] end
+	return v
+end
+
 -- Polestar's window ground (bg at the Background opacity setting), not the
 -- player's chat opacity, and its hairline; over the tabs the window head and
--- round it all the window shadow: REST of them at rest, all of them while
--- warm (the panel keeps a faint outline at rest). The driver eases `l.warm` between 0 and 1.
-local REST = 0.35
+-- round it all the window shadow: chatRest of them at rest, all of them while
+-- warm. The driver eases `l.warm` between 0 and 1.
+local OLD_REST = 0.35 -- the rest the tabs' and shadow's looks were tuned at: full there, scaled below it
 local FADE_IN, FADE_OUT = 0.15, 1 -- seconds: the game's fade-in, a calmer fade-out
+
+-- "Chat hides": `chrome` (panel, head, shadow, tabs, buttons) and `text` (the
+-- windows' own alpha, so the lines too: idle only), each 0 hidden to 1 shown,
+-- eased by the driver: out over HIDE_OUT, back over HIDE_IN (at once under
+-- Reduce motion).
+local HIDE_OUT, HIDE_IN = 0.6, 0.35
+local chrome, text = 1, 1
 
 -- The warmth `w` (0 at rest, 1 warm) on a ground and its hairline (a
 -- texture's alpha is its vertex colour's: the whole alpha is set here), and
--- on a header's head and shadow. A window's top edge is its header's foot:
+-- on a header's head and shadow, times `chrome`. A window's top edge is its header's foot:
 -- not drawn (the header's own edges carry the outline round both). The
 -- header's foot never is.
 local function paintWarm(l, w)
-	local k = REST + (1 - REST) * w
+	local rest = opt("chatRest")
+	local k = (rest + (1 - rest) * w) * chrome
 	local ground = H.GroundAlpha(LOOK) * k
 	l.fill:SetAlpha(ground)
 	local _, r, g, b, a = H.Edge(LOOK)
@@ -120,7 +143,14 @@ local function paintWarm(l, w)
 	end
 	if l.head then
 		H.PaintHead(l.head, true, k)
-		H.PaintShadow(l.shadow, true, ground, LOOK)
+		H.PaintShadow(l.shadow, k > 0, ground, LOOK)
+		-- Its +0.1 would linger on a clear chat: faded out below the old rest.
+		if k < OLD_REST then
+			for _, t in ipairs(l.shadow) do
+				local sr, sg, sb, sa = t:GetVertexColor()
+				t:SetVertexColor(sr, sg, sb, sa * k / OLD_REST)
+			end
+		end
 	end
 end
 
@@ -288,6 +318,7 @@ local function tab(t)
 	t.Text:SetIgnoreParentAlpha(on)
 	l.bar:SetIgnoreParentAlpha(true)
 	t.Text:SetAlpha(1)
+	if t.conversationIcon then t.conversationIcon:SetAlpha(1) end -- the driver fades it while on
 	placeTab(t, l, 0) -- the driver measures the offset
 	local f = l.font
 	Theme.SetFace(t.Text, on and (Theme.FontSpec("label")) or f[1], f[2], f[3] or "")
@@ -301,8 +332,15 @@ end
 -- footer, whether the game hides the box (classic style) or leaves it shown
 -- at 0.35 (IM style, the default). The driver follows the focus.
 local FOOTER = 24 -- below the window's ground, the stock box's text centred in it
+-- An edit box's focus: HasFocus came back secret in dungeon fights (rule 3),
+-- then the game's own pick of the box being typed in.
+local function focused(e)
+	local v = ns.Clean(e:HasFocus())
+	if v == nil then return ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow() == e or false end
+	return v and true or false
+end
 local function paintFocus(e, l)
-	l.focus = e:HasFocus()
+	l.focus = focused(e)
 	l.fill:SetShown(l.focus)
 	l.well:SetShown(l.focus)
 	for _, t in ipairs(l.edges) do t:SetShown(l.focus) end
@@ -882,6 +920,38 @@ local function copyStrip()
 	if copyButton then copyButton:SetShown(ns.Enabled("chat") and strip:IsVisible()) end
 end
 
+-- The messages: ScrollingMessageFrameSecureMixin's SetTimeVisible,
+-- SetFading and ResetAllFadeTimes are secure elevation barriers (they run as
+-- if untainted: docs/CLIENT.md, rule 15), ours to call on any chat window, in
+-- combat too. Each line stays chatLineTime (the game's 120), then fades over
+-- the game's 3 s. While a window is warm (the mouse on it, typing) its faded
+-- lines come back (SetFading(false)); cooled, every line stays chatLineTime
+-- more: the game's own gamepad focus pattern, left to it while it has that focus.
+local GAME_TIME = 120 -- ChatFrameMixin:OnLoad's
+local function reveal(f, l, hot)
+	l.hot = hot
+	if not f.SetFading or (f.HasGamepadFocus and f:HasGamepadFocus()) then return end
+	if not hot and not l.revealed then return end
+	l.revealed = hot or nil
+	f:SetFading(not hot)
+	if not hot then f:ResetAllFadeTimes() end
+end
+
+-- Every window's line time and its own alpha (`text`); switched off, the game's.
+local function lines()
+	local on = ns.Enabled("chat")
+	local t = on and opt("chatLineTime") or GAME_TIME
+	for _, name in ipairs(CHAT_FRAMES) do
+		local f = _G[name]
+		if f and f.SetTimeVisible then
+			if f:GetTimeVisible() ~= t then f:SetTimeVisible(t) end
+			f:SetAlpha(on and text or 1)
+			local l = looks[f]
+			if not on and l and l.revealed then reveal(f, l, false) end
+		end
+	end
+end
+
 function M.Apply()
 	for _, name in ipairs(CHAT_FRAMES) do
 		local f = _G[name]
@@ -908,7 +978,52 @@ function M.Apply()
 	else
 		for f, l in pairs(looks) do if l.bubble then bubble(f, false) end end
 	end
+	lines()
 	driver:SetShown(ns.Enabled("chat"))
+end
+
+-- "Chat hides" (chatHides): in fights (PLAYER_REGEN_*) and under "Always" the
+-- chrome goes and the lines float with their own time; idle (no new line in
+-- a shown window for chatIdle seconds, out of combat) the whole chat goes,
+-- lines too. The mouse on it or typing brings it back in every mode, a new
+-- line too while idle. A C_Timer, restarted by each of those, says idle.
+local combat, idle, idleTimer = false, false, nil
+local function wake()
+	idle = false
+	if idleTimer then idleTimer:Cancel() end
+	idleTimer = C_Timer.NewTimer(opt("chatIdle"), function() idleTimer, idle = nil, true end)
+end
+
+-- What counts as a new line: talk and system lines, not loot, money,
+-- currency, skill, XP or reputation (not registered), and only in a window
+-- shown (a docked one only while its tab is selected) that takes it
+-- (the game registers each window for its message groups), a channel's only
+-- where that window lists the channel.
+local NEW_LINES = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_WHISPER",
+	"CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+	"CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER",
+	"CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL", "CHAT_MSG_SYSTEM", "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL",
+	"CHAT_MSG_MONSTER_EMOTE", "CHAT_MSG_MONSTER_WHISPER", "CHAT_MSG_MONSTER_PARTY" }
+local function newLine(event, ...)
+	if not ns.Enabled("chat") then return end
+	for _, name in ipairs(CHAT_FRAMES) do
+		local f = _G[name]
+		if f and f:IsVisible() and f:IsEventRegistered(event) then
+			-- A channel's base name (arg 9) may be secret: then it counts.
+			local ch = event == "CHAT_MSG_CHANNEL" and f.ContainsChannel and ns.Clean((select(9, ...)))
+			if not ch or f:ContainsChannel(ch) then return wake() end
+		end
+	end
+end
+
+-- Our options (Settings.lua): nil sets the default again; applied live.
+M.Option = opt
+function M.SetOption(k, v)
+	PolestarUIDB[k] = v
+	if not driver then return end
+	for _, l in pairs(looks) do l.paint, l.alpha = nil, nil end -- the driver repaints the rest
+	lines()
+	wake()
 end
 
 function M.Enable()
@@ -923,6 +1038,12 @@ function M.Enable()
 		"CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_PARTY" }) do
 		Polestar.RegisterEvent(e, function() listen = 1 end)
 	end
+	for _, e in ipairs(NEW_LINES) do Polestar.RegisterEvent(e, newLine) end
+	combat = ns.Clean(InCombatLockdown()) and true or false
+	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() combat = true end)
+	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function() combat = false wake() end)
+	wake()
+	local anyHot = false -- a shown window warm last frame
 	driver:SetScript("OnUpdate", function(_, elapsed)
 		-- Off (the default): always warm; on, calm at rest (Settings, "Fade chat when idle").
 		local fading = PolestarUIDB.chatFade
@@ -934,6 +1055,23 @@ function M.Enable()
 				bubbles()
 			end
 		end
+		-- Chat hides: eased toward what the mode, the fight, the idle clock and
+		-- last frame's warmth (`anyHot`) ask.
+		local mode = opt("chatHides")
+		local textOff = mode == "idle" and idle and not combat and not anyHot
+		local chromeOff = not anyHot and (textOff or mode == "always" or combat and mode ~= "never")
+		local snap = Theme.ReduceMotion()
+		local c = snap and (chromeOff and 0 or 1) or chromeOff and math.max(0, chrome - elapsed / HIDE_OUT) or math.min(1, chrome + elapsed / HIDE_IN)
+		local t = snap and (textOff and 0 or 1) or textOff and math.max(0, text - elapsed / HIDE_OUT) or math.min(1, text + elapsed / HIDE_IN)
+		chrome = c
+		if t ~= text then
+			text = t
+			for _, name in ipairs(CHAT_FRAMES) do
+				local f = _G[name]
+				if f then f:SetAlpha(t) end
+			end
+		end
+		local hotNow = false
 		local warmest, docked, dockTab = 0, 0, false
 		for _, name in ipairs(CHAT_FRAMES) do
 			local t = _G[name .. "Tab"]
@@ -945,10 +1083,14 @@ function M.Enable()
 				-- social button: the game's fade-in waits for a still mouse, and
 				-- leaves at the edit box.
 				local tab, e = _G[f:GetName() .. "Tab"], f.editBox
-				local hot = f.hasBeenFaded or (e and (e:HasFocus() or (e:IsVisible() and e:IsMouseOver())))
+				-- The edit box's state through ns.Clean: secret in dungeon fights (focused()).
+				local hot = f.hasBeenFaded or (e and (focused(e) or (ns.Clean(e:IsVisible()) and ns.Clean(e:IsMouseOver()))))
 					or (f.isDocked and dockTab) or (tab and tab:IsVisible() and tab:IsMouseOver())
 					or (f == ChatFrame1 and social and social.hit:IsVisible() and social.hit:IsMouseOver())
 					or (f == ChatFrame1 and copyButton and copyButton:IsVisible() and copyButton.Button:IsMouseOver())
+				hot = hot and true or false
+				if hot ~= l.hot then reveal(f, l, hot) end
+				if hot and f:IsShown() then hotNow = true end
 				local w = (hot or not fading) and math.min(1, l.warm + elapsed / FADE_IN) or math.max(0, l.warm - elapsed / FADE_OUT)
 				l.warm = w
 				local floats = not f.isDocked and f:IsShown()
@@ -956,8 +1098,8 @@ function M.Enable()
 					l.floats = floats
 					float(f, l) -- pulled off the dock, shown floating or docked: its own header
 				end
-				if w ~= l.paint then
-					l.paint = w
+				if w ~= l.paint or c ~= l.chrome then
+					l.paint, l.chrome = w, c
 					paintWarm(l, w)
 					if l.float and not f.isDocked then paintWarm(l.float, w) end
 				end
@@ -965,19 +1107,22 @@ function M.Enable()
 				if f:IsShown() and f.isDocked and w > docked then docked = w end
 			end
 		end
+		-- Cooled: the idle clock starts again.
+		if anyHot and not hotNow then wake() end
+		anyHot = hotNow
 		local h = looks[_G.GeneralDockManager]
-		if h and h.paint ~= docked then
-			h.paint = docked
+		if h and (h.paint ~= docked or h.chrome ~= c) then
+			h.paint, h.chrome = docked, c
 			paintWarm(h, docked)
 		end
 		for f, l in pairs(looks) do
-			if l.focus ~= nil and l.focus ~= f:HasFocus() and f:IsVisible() then
+			if l.focus ~= nil and l.focus ~= focused(f) and f:IsVisible() then
 				paintFocus(f, l)
 			elseif l.glyph and f:IsVisible() then
 				paintState(f, l)
 			end
 			if l.mark then
-				local a = l.dim * (l.side and warmest or 1)
+				local a = l.dim * (l.side and warmest or 1) * c
 				if a ~= l.shown then
 					l.shown = a
 					l.mark:SetAlpha(a)
@@ -1003,19 +1148,23 @@ function M.Enable()
 				local bottom, base = f:GetBottom(), foot and foot:GetBottom()
 				local dy = bottom and base and math.floor((base - bottom) * 10 + 0.5) / 10 or 0
 				if dy ~= l.dy then placeTab(f, l, dy) end
-				local rest = TAB_REST[l.sel and true or false]
+				-- Below the old rest (chatRest) the labels fade with the ground, to 0 at 0.
+				local q = math.min(1, opt("chatRest") / OLD_REST)
+				local rest = TAB_REST[l.sel and true or false] * q
 				local w = over and 1 or wl and wl.paint or 0
-				local a = (rest + (1 - rest) * w) * (f:GetParent():GetEffectiveAlpha() or 1)
+				local a = (rest + (1 - rest) * w) * (f:GetParent():GetEffectiveAlpha() or 1) * c
 				if a ~= l.alpha then
 					l.alpha = a
 					f.Text:SetAlpha(a)
 					l.bar:SetAlpha(a)
+					-- The conversation icon too (under the tab's own fade); the alert glow stays the game's.
+					if f.conversationIcon then f.conversationIcon:SetAlpha((q + (1 - q) * w) * c) end
 				end
 			end
 		end
-		if social then paintSocial(warmest) end
+		if social then paintSocial(warmest * c) end
 		if copyButton then
-			copyButton:SetAlpha(warmest)
+			copyButton:SetAlpha(warmest * c)
 			local show = _G.ChatFrameMenuButton:IsVisible()
 			if copyButton:IsShown() ~= show then copyButton:SetShown(show) end
 		end

@@ -11,19 +11,61 @@ menus and chat bubbles.
 - **Calm and warm:** by default the chat is always warm (no fade). With
   "Fade chat when idle" on (Settings, HUD, Chat; `PolestarUIDB.chatFade`,
   account-wide, read by the driver each frame, so live) it is quiet at rest:
-  a soft ground, a faint outline, no footer, the side strip's icons gone,
-  the tabs' labels dimmed but legible.
-  It turns warm while the game fades it in (the mouse over it, read from
+  ground, outline, head and shadow at "Faded chat opacity"
+  (`PolestarUIDB.chatRest`, 0 to 100%, default 0: all of it gone; the
+  shadow's own +0.1 faded out below 35%), no footer, the side strip's icons
+  gone, the tabs' labels at 0.85/0.7 of that (`TAB_REST`, full from 35% up,
+  scaled down to 0 below), a whisper tab's conversation icon the same. The
+  messages stay. It turns warm while the game fades it in (the mouse over it, read from
   the window's `hasBeenFaded`), while the mouse is on a tab (any docked tab
   warms the docked windows), on its shown edit box or on the social button,
   or while its edit box is typed in: the full ground and its hairline, the
   side icons back. Ours eases in over 0.15 s
   (the game's fade-in) and out over 1 s. What stays the game's either way:
-  the tabs' own frame alpha (0.4/0.2 at rest: the conversation icon, glow and
-  hover wash follow it), an undocked window's button frame and the scroll
-  bar's fade, and the messages fading after inactivity
-  (`ScrollingMessageFrameMixin:SetFading` writes a Lua key on the stock
-  frame, rule 15: not ours to call).
+  the tabs' own frame alpha (0.4/0.2 at rest: the glow and hover wash follow
+  it; the alert glow on a tab with a new whisper shows whatever ours does),
+  an undocked window's button frame and the scroll bar's fade.
+  The edit box's focus and hover are read through `ns.Clean`: `HasFocus`
+  came back secret in dungeon fights (rule 3); then the game's own pick,
+  `ChatFrameUtil.GetActiveWindow()`. Not done: the minimise, resize and
+  scroll-to-bottom glyphs do not follow the rest opacity (only "Chat hides").
+- **Chat hides:** "Chat hides" (`PolestarUIDB.chatHides`: `never`, `combat`
+  "In fights", `idle` "In fights and when idle", the default, `always`).
+  In a fight (`PLAYER_REGEN_DISABLED` to `_ENABLED`) or under Always only
+  the chrome goes (ground, hairlines, head, shadow, tab labels and
+  underline, conversation icons, side, social, copy and window button
+  glyphs: all ours, times one eased factor), the lines float with their own
+  time. Idle (out of a fight, no new line in a shown window for "Hide after"
+  seconds, `PolestarUIDB.chatIdle`, 3 to 120, default 10) the whole chat
+  goes: the chrome and every chat window's own alpha (`SetAlpha` on
+  `ChatFrameN`, which the game never writes; the edit box and button strip,
+  its children, with it; given back at 1 when switched off). A new line is a
+  talk or system message (say, yell, emotes, whispers, BN whispers, party,
+  raid, raid warning, instance, guild, officer, channels, system, NPC
+  speech) that a shown window takes (`IsEventRegistered`; a docked window
+  only while selected), a channel's only where that window lists the
+  channel (`ContainsChannel`, the name read through `ns.Clean`); loot,
+  money, currency, skill, XP and reputation lines are not listened to. The
+  mouse over the chat (the game's fade-in, a tab, the edit box, the social
+  or copy button) and typing bring it back in every mode, a new line while
+  idle; cooled, the idle clock starts again. The clock is a `C_Timer`
+  restarted by each of those, the fight two events; no polling of ours (the
+  driver that already eases the warmth eases this too: out over 0.6 s, back
+  over 0.35 s, at once under Reduce motion). A minimised window and chat
+  bubbles are not hidden. Scene: `chat-fade` (the `chat` and `chat-head`
+  scenes pin `chatRest = 0.35` and `chatHides = "never"`, their old look).
+- **Messages:** each line stays "Messages stay" (`PolestarUIDB.chatLineTime`,
+  3 to 120 s, default 30; the game's 120) on every chat window, a whisper
+  window as it opens too, then fades over the game's 3 s. While a window is
+  warm its faded lines come back (`SetFading(false)`); cooled, fading is on
+  again and every line stays its time once more (`ResetAllFadeTimes`): the
+  game's own gamepad focus pattern, left to the game while a window has
+  gamepad focus. `SetTimeVisible`, `SetFading` and `ResetAllFadeTimes` are
+  `ScrollingMessageFrameSecureMixin`'s secure elevation barriers (rule 15):
+  ours to call, in combat too, on `ChatFrame1` as well. Switched off: 120 s
+  and fading on again. The game's fade globals (`CHAT_TAB_*_ALPHA`,
+  `CHAT_FRAME_FADE_*`) are never written. Lines fade only while the window
+  is scrolled to the bottom (the game's).
 - **Ground:** one flat Polestar surface per chat window: one ground (`bg` at
   the Background opacity setting) round the message area, the button strip
   on its side (left or right, as the game puts it; re-placed when it moves)
@@ -76,9 +118,9 @@ menus and chat bubbles.
   ours on the dock or the floating window, no key written; one frame of ours
   under the host tells the head its width (`Polestar.CreateFrameUnder`).
   Head and shadow rest and warm with the ground (`paintWarm`), so "Fade chat
-  when idle" fades them too; switched off, all hidden. At rest the ground is 35% of Polestar's
-  (`REST`), warm all of it; its 1px `border` hairline likewise (35% at rest,
-  so the panel keeps its outline over the world, as the damage meter). The
+  when idle" fades them too; switched off, all hidden. At rest the ground is
+  "Faded chat opacity" of Polestar's (`chatRest`, default 0), warm all of it;
+  its 1px `border` hairline likewise. The
   player's chat opacity no longer scales it. All of it our textures on the
   window, anchored to the stock grounds (window and button frame), whose
   pieces are hidden and grounds emptied: no stock frame is moved or sized.
@@ -102,7 +144,7 @@ menus and chat bubbles.
   made later (`FCF_OpenTemporaryWindow`, post-hooked) is dressed the same. Label and underline are out of the tab's
   fade (`SetIgnoreParentAlpha`; the game's 0.2 left a label unreadable over
   the world): ours fades them, 0.85 selected and 0.7 the others at rest
-  (`TAB_REST`), full with the window's warmth (the header's, docked) or
+  (`TAB_REST`, scaled down below a 35% faded opacity), full with the window's warmth (the header's, docked) or
   hovered, times the alpha above the tab (its parent's). A hovered tab: its
   label unchanged (as a shell tab's) on the hover wash, which lies under the label (BACKGROUND, shown by our driver); in the
   HIGHLIGHT layer it drew over the label and washed it out. Which

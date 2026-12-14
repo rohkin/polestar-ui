@@ -1,7 +1,7 @@
 --@ title: Chat: history and copy
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, QuickJoinToastButton, PolestarUIChatSocialIcon, PolestarUIChatCopyButton, PolestarUIChatCopy
 --@ stubs: stub_chat.lua
---@ saved: PolestarUICharDB = { chat = { at = 1700000000, [1] = { { "|cff40ff40[Guild] [Jegba]: see you tomorrow|r", 1, 1, 1 }, { "You receive loot: |cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|rx2.", 0, 0.667, 0 } }, [2] = { { "a combat log line", 1, 1, 1 } } } }
+--@ saved: PolestarUIDB = { chatHides = "never" }; PolestarUICharDB = { chat = { at = 1700000000, [1] = { { "|cff40ff40[Guild] [Jegba]: see you tomorrow|r", 1, 1, 1 }, { "You receive loot: |cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|rx2.", 0, 0.667, 0 } }, [2] = { { "a combat log line", 1, 1, 1 } } } }
 -- Logged in again: the last session's lines put back above this one's, dimmed, under a divider; the combat log never. This session's lines, a secret one among them; the strip's copy button (warm) opens the copy window on the selected window: plain text, an item as [Name], the secret line a placeholder, all of it selected. At logout the history is saved again: once each, at its own colour, no divider, no secret line, at most 500 lines a window.
 local f = ChatFrame1
 f:RemoveMessagesByPredicate(function(...) return select(8, ...) == nil end) -- the stub's login lines (Polestar's install warning)

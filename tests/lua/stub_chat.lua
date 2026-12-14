@@ -224,6 +224,8 @@ dock:SetFrameLevel(1)
 ChatFrameUtil = ChatFrameUtil or {}
 function ChatFrameUtil.StartFlash(region) region:SetAlpha(0) region:Show() end
 function ChatFrameUtil.StopFlash(region) region:SetAlpha(1) region:Hide() end
+-- The edit box being typed in (ACTIVE_CHAT_EDIT_BOX), set by stub.activateChat.
+function ChatFrameUtil.GetActiveWindow() return stub.activeChat end
 
 local tabs = {}
 local function makeTab(id, text)
@@ -325,6 +327,7 @@ function stub.activateChat(e)
 	e:Show()
 	e:SetAlpha(1)
 	e:SetFocus()
+	stub.activeChat = e
 	for _, t in ipairs({ e.focusLeft, e.focusMid, e.focusRight }) do t:Show() end
 end
 
@@ -332,6 +335,7 @@ end
 -- still shown, at 0.35, no header, no focus art.
 function stub.deactivateChat(e)
 	e:ClearFocus()
+	if stub.activeChat == e then stub.activeChat = nil end
 	e:SetAlpha(0.35)
 	e.header:SetText("")
 	for _, t in ipairs({ e.focusLeft, e.focusMid, e.focusRight }) do t:Hide() end
@@ -400,6 +404,21 @@ local function makeChat(id, name)
 		if #self.history >= 128 then return end
 		table.insert(self.history, 1, entry(self, text, r, g, b, ...))
 		draw(self)
+	end
+	-- ScrollingMessageFrameSecureMixin's fade setters (line alpha not modelled):
+	-- 120 s and fading on at load (ChatFrameMixin:OnLoad, OnPreLoad); `resets` counts ResetAllFadeTimes.
+	f.timeVisible, f.fading, f.fadeDuration, f.resets = 120, true, 3, 0
+	function f.SetTimeVisible(self, t) self.timeVisible = t end
+	function f.GetTimeVisible(self) return self.timeVisible end
+	function f.SetFading(self, on) self.fading = on and true or false end
+	function f.GetFading(self) return self.fading end
+	function f.ResetAllFadeTimes(self) self.resets = self.resets + 1 end
+	function f.HasGamepadFocus() return false end
+	-- Its message groups (ChatFrameMixin:RegisterForMessages registers their events) and channels.
+	f.channelList = id == 1 and { "General", "Trade" } or {}
+	function f.ContainsChannel(self, ch) for _, c in ipairs(self.channelList) do if c == ch then return true end end return false end
+	if id == 1 then
+		for _, ev in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM" }) do f:RegisterEvent(ev) end
 	end
 	function f.GetNumMessages(self) return #self.history end
 	function f.GetMaxLines() return 128 end

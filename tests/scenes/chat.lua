@@ -1,7 +1,7 @@
 --@ title: Chat
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrameToggleVoiceDeafenButton, ChatFrameToggleVoiceMuteButton, ChatFrame1EditBox, ChatFrame1Tab, ChatFrame2Tab, ChatFrame11Tab, QuickJoinToastButton, PolestarUIChatSocialIcon
 --@ stubs: stub_chat.lua
---@ saved: PolestarUIDB = { chatFade = true }
+--@ saved: PolestarUIDB = { chatFade = true, chatRest = 0.35, chatHides = "never" }
 -- With "Fade chat when idle" on. At rest (as the client shows it at login, the IM style's edit box at 0.35): a soft ground and faint outline, no footer, the side icons gone, the tabs' labels dimmed but legible (out of the game's tab fade); the messages and edit box in the game's chat font. A message through a filter and another addon's AddMessage line show; a whisper window (alerting, its conversation icon flat) is restyled; the ground is Polestar's, not the player's chat opacity, and warms on the game's fade-in; the combat log strip when it loads; switched off and on live; the side buttons, scroll bar, grip and scroll-to-bottom button (a press nudges the glyph). Then warm (mouse over) and typing. Beside them: a minimised window, the dock's overflow list, the tab menu (no other menu on the pooled frame), a bubble (never a forbidden one), switched off and on live.
 local W = "Polestar" local function ours(f, layer) local n = 0
 for _, r in ipairs({ f:GetRegions() }) do local t = r.GetTexture and r:GetTexture()
