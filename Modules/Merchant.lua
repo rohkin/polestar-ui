@@ -542,7 +542,17 @@ function paint()
 	W.ShellBody(f, h)
 end
 
+-- PolestarUIDB.bags.sellJunk: the greys sold as the vendor opens, by the
+-- client's own sell-all-junk (the footer's Sell junk without asking). Not
+-- while Polestar's own "Sell grey items" is on: it sells them already.
+local function sellJunk()
+	local MF, Q = C_MerchantFrame, Polestar.QoL
+	if not ns.BagsDB().sellJunk or (Q and Q.On and Q.On("sellJunk")) then return end
+	if MF.IsSellAllJunkEnabled and MF.IsSellAllJunkEnabled() and MF.GetNumJunkItems() > 0 then MF.SellAllJunkItems() end
+end
+
 function M.Show()
+	sellJunk()
 	if not f then build() end
 	tab = "buy"
 	paint()

@@ -24,7 +24,8 @@ function CooldownFrame_Set(cd, start, duration, enable)
 end
 
 -- The bags: slot = { icon, quality, count, locked, extra } (extra: quest,
--- cooldown = { start, duration, enable }, filtered). Slot counts per bag.
+-- cooldown = { start, duration, enable }, filtered, id (item ID, else
+-- 2000 + slot), set (in an equipment set), noValue, name (in its link)). Slot counts per bag.
 stub.bagSlots = { [0] = 20, 12, 12, 14, 12, 6, [-2] = 4 }
 stub.bags = {
 	[0] = { { 134400, 1, 20 }, { 135274, 2, 1 }, { 133784, 3, 1 }, { 132940, 4, 1 }, { 134939, 0, 5 }, { 133970, 1, 200, true },
@@ -64,8 +65,36 @@ function C_Container.GetContainerItemInfo(bag, slot)
 	local s = slotOf(bag, slot)
 	if not s then return nil end
 	local x = s[5] or {}
-	return { iconFileID = s[1], quality = s[2], stackCount = stub.secretBags and stub.SECRET or s[3], isLocked = s[4] or false,
-		isFiltered = stub.search ~= nil and stub.search ~= "" and not x.match, itemID = 2000 + slot, hyperlink = "item:" .. (2000 + slot) }
+	local id = x.id or 2000 + slot
+	-- stub.secretItems: the item itself secret too (its ID, link and quality).
+	local function hide(v) if stub.secretItems then return stub.SECRET end return v end
+	return { iconFileID = s[1], quality = hide(s[2]), stackCount = stub.secretBags and stub.SECRET or s[3], isLocked = s[4] or false,
+		isFiltered = stub.search ~= nil and stub.search ~= "" and not x.match, itemID = hide(id), hyperlink = hide(x.name and ("|cffffffff|Hitem:%d|h[%s]|h|r"):format(id, x.name) or "item:" .. id), hasNoValue = x.noValue or false, isBound = hide(x.bound or false) }
+end
+function C_Container.GetContainerItemEquipmentSetInfo(bag, slot)
+	local s = slotOf(bag, slot)
+	return s and s[5] and s[5].set or false, ""
+end
+-- stub.items[itemID] = { classID, equipLoc, ilvl, bindType }: GetItemInfoInstant, the item level and GetItemInfo's 14th value (bindType).
+-- A slot's extra `bound = true` is its isBound.
+stub.items = {}
+C_Item = C_Item or {}
+local instant = C_Item.GetItemInfoInstant
+function C_Item.GetItemInfoInstant(item)
+	local id = tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
+	local d = id and stub.items[id]
+	if d then return id, "", "", d[2] or "", 134400, d[1], 0 end
+	if instant and type(item) == "string" then return instant(item) end
+end
+local itemInfo = C_Item.GetItemInfo -- an earlier stub's (the auction one has the vendor price)
+function C_Item.GetItemInfo(item, ...)
+	local d = stub.items[tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))]
+	if not d then if itemInfo then return itemInfo(item, ...) end return end
+	return "Item", "", 1, d[3], 1, "", "", 1, d[2], 134400, 0, d[1], 0, d[4] or 0
+end
+function C_Item.GetDetailedItemLevelInfo(link)
+	local d = stub.items[tonumber(tostring(link):match("item:(%d+)"))]
+	return d and d[3]
 end
 function C_Container.GetContainerItemQuestInfo(bag, slot)
 	local s = slotOf(bag, slot)
@@ -86,7 +115,18 @@ function C_Container.SetItemSearch(text)
 end
 function C_Container.SortBags() stub.sortedBags = stub.sortedBags + 1 end
 function C_Container.ContainerIDToInventoryID(bag) return 30 + bag end
-function C_Container.PickupContainerItem(bag, slot) stub.picked = { bag, slot } end
+-- A pickup puts the item on the cursor (GetCursorInfo: "item", its ID); ClearCursor puts it back.
+function C_Container.PickupContainerItem(bag, slot)
+	stub.picked = { bag, slot }
+	local s = slotOf(bag, slot)
+	stub.bagCursor = s and { "item", s[5] and s[5].id or 2000 + slot } or nil
+end
+GetCursorInfo = GetCursorInfo or function() if stub.bagCursor then return unpack(stub.bagCursor) end end
+local clearCursor = ClearCursor
+function ClearCursor()
+	stub.bagCursor = nil
+	if clearCursor then clearCursor() end
+end
 -- Protected: the client blocks it when addon code is anywhere on the stack
 -- (a tainted click). Our wells' clicks start in the template's own script.
 function C_Container.UseContainerItem(bag, slot)
@@ -376,3 +416,8 @@ end
 
 stub.money = stub.money or 1234567
 GetMoney = GetMoney or function() return stub.money end
+
+-- The mouse: over stub.mouseOver (a scene sets it), else over nothing (a heading's drag drop).
+local B = stub.Methods
+local mouseOver = B.IsMouseOver
+B.IsMouseOver = function(self, ...) return stub.mouseOver == self or mouseOver(self, ...) end

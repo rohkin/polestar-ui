@@ -48,3 +48,10 @@ f.footerButtons.left[1]:Click()
 assert(stub.sortedBags == 1, "Clean up did not sort")
 assert(tostring(f.Subtitle:GetText()):match("· 57 of 70 free%.$"), "subtitle: " .. tostring(f.Subtitle:GetText()))
 assert(not other.psNew:IsShown(), "a cleared item glows again")
+-- Layout: the equipped bags sit left of the search on the tab row (the stub has no layout: anchors and widths), the money is the footer's right end, Clean up its left.
+local function at(fr, side) for _, p in ipairs(fr.points) do if p.point == side then return p end end end
+local s, q = at(f.psStrip, "LEFT"), at(f.Search, "RIGHT")
+assert(f.psStrip:GetParent() == f.TabRow and f.Search:GetParent() == f.TabRow and s.rel == f.TabRow and q.rel == f.TabRow, "the bag slots and the search are not in one row")
+assert(s.x + f.psStrip:GetWidth() < f:GetWidth() - 2 + q.x - f.Search:GetWidth() and f.Search:GetWidth() >= 120, "the bag slots are not left of the search")
+local m = at(f.psMoney, "RIGHT")
+assert(f.psMoney:GetParent() == f.Footer and m.rel == f.Footer and m.relPoint == "RIGHT" and m.x == -f.psPad and at(f.footerButtons.left[1], "LEFT"), "the money is not at the footer's bottom right beside Clean up")

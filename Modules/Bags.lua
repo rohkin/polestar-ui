@@ -17,10 +17,32 @@ local NAME = "PolestarUIBags"
 local COLS, SIZE, GAP = 11, 36, 4 -- Bank's grid
 local BAG_COLS, BAG_PAD, BAG_HEAD = 4, 8, 24 -- a separate bag's window: the stock ContainerFrame's 4 columns, a slim head
 local SEARCH_H, MONEY_H = 22, 16 -- the backpack window's search row and money line
-local STRIP = 28 -- the equipped bags' wells on the first row
-local TOP = 16 + STRIP + 16 -- the grid starts under the first row
-local MAX_H = 600 -- past this the body scrolls
+local STRIP = 28 -- the equipped bags' wells, on the tab row left of the search
+local TOP = 16 -- the grid starts under the tab row
+local SIZES, SCREEN_MARGIN = { SIZE, 32, 28 }, 60 -- the well sizes the combined window shrinks through to fit the screen, the room kept clear of its edges
 local SPACING, COLUMN_GAP, OFFSET_Y = 8, 11, 85 -- UpdateContainerFrameAnchors' stack
+local HEAD_H, SECTION_GAP = W.PLAIN_SECTION_H or 30, 8 -- a category's heading, the room under its wells
+local MIN_COLS, MAX_COLS = COLS, 20 -- narrower cuts the band's subtitle
+local Cat = ns.BagCategories
+
+-- PolestarUIDB.bags: the combined window's view ("grid": by bag, "categories"),
+-- its columns, the item level on gear, and Merchant's selling of greys.
+-- Categories the player shapes (BagCategories.lua): custom groups
+-- ({ name, search } by key), pins (item ID -> group), renamed built-ins, the
+-- collapsed groups, their heading colours and hidden groups, and the order (a list of keys; nil: the default).
+local DEFAULTS = { view = "grid", columns = COLS, ilvl = true, sellJunk = false }
+local TABLES = { "custom", "pins", "names", "collapsed", "colors", "hidden" }
+local filled
+function ns.BagsDB()
+	local d = PolestarUIDB.bags
+	if type(d) ~= "table" then d = {}; PolestarUIDB.bags = d end
+	if d ~= filled then
+		for k, v in pairs(DEFAULTS) do if d[k] == nil then d[k] = v end end
+		for _, k in ipairs(TABLES) do if type(d[k]) ~= "table" then d[k] = {} end end
+		filled = d
+	end
+	return d
+end
 
 local strip
 local views = {} -- the windows: "main" (PolestarUIBags: every bag, or the backpack), else by bag
@@ -33,6 +55,11 @@ local made = 0
 local M = {}
 local look -- the look the windows were last opened in (combinedBags)
 local relayout, restack, assigned, showSettings
+-- Categories: each slot's group as last grouped (out of combat only), the
+-- slots emptied while the window showed (kept in their group, a gap, until it
+-- closes: nothing slides under the cursor), the bags changed since (BAG_UPDATE).
+local slotCat, gaps, heads, ilvls = {}, {}, {}, {}
+local dirty = { [0] = true, true, true, true, true, true, [-2] = true }
 
 local function combined() return GetCVar("combinedBags") ~= "0" end
 local function keyring() return C_ActionBar.ShouldShowKeyring() and GetCVarBool("showKeyring") end
@@ -123,6 +150,14 @@ local function makeWell(bag, slot)
 	edge:SetScript("OnHide", function() pulse:Stop() end)
 	edge:Hide()
 	w.psNew = edge
+	-- Ours, never the template's JunkIcon (its UpdateJunkItem owns that).
+	w.psIlvl = W.Text(w, "number", "text", "OVERLAY")
+	w.psIlvl:SetPoint("TOPLEFT", w, "TOPLEFT", 3, -3)
+	w.psJunk = w:CreateTexture(nil, "OVERLAY", nil, 5)
+	w.psJunk:SetAtlas("bags-junkcoin")
+	w.psJunk:SetSize(14, 14)
+	w.psJunk:SetPoint("TOPRIGHT", w, "TOPRIGHT", -2, -2)
+	w.psJunk:Hide()
 	-- The template's hover clears the game's flag (RemoveNewItem); ours follows.
 	w:HookScript("OnEnter", function(self)
 		newItems[key(self.psBag, self.psSlot)] = nil
@@ -149,22 +184,67 @@ local function paintCooldown(w, empty)
 	return grey
 end
 
--- The search dims what does not match.
+-- The search dims what does not match: the client's (isFiltered), or ours
+-- (`query`, BagCategories' syntax) while the text is ours; an item whose
+-- facts are secret keeps its dimming.
 -- The frame's own SetAlpha: the template's (ItemButtonMixin) fades only its parts, none of them ours.
+local query
 local function paintSearch(w, it)
-	UIParent.SetAlpha(w, it and ns.Clean(it.isFiltered) and 0.25 or 1)
+	local miss = it and ns.Clean(it.isFiltered)
+	if query and it then
+		local f = Cat.Facts(w.psBag, w.psSlot, it, newItems[key(w.psBag, w.psSlot)])
+		if not f then return end
+		miss = not query(f)
+	end
+	UIParent.SetAlpha(w, miss and 0.25 or 1)
 end
 
+-- A weapon's or armor's item level, nil for anything else or not known yet
+-- (an item not loaded: no text until the next paint). Kept by link.
+local function gearLevel(link)
+	local n = ilvls[link]
+	if n ~= nil then return n or nil end
+	local _, _, _, loc, _, classID = C_Item.GetItemInfoInstant(link)
+	if not ((classID == 2 or classID == 4) and loc and loc ~= "") then
+		ilvls[link] = false
+		return
+	end
+	n = ns.Clean(C_Item.GetDetailedItemLevelInfo(link))
+	if n then ilvls[link] = n > 1 and n or false end
+	return n and n > 1 and n or nil
+end
+Cat.Level = gearLevel -- the search's ilvl terms
+
 -- One slot as the stock bags show it: icon, quality, count, locked, search
--- miss, quest mark, cooldown, new. Values the client may hand over secret in
--- combat are read clean (docs/CLIENT.md, rule 3). Returns the item, if any.
+-- miss, quest mark, cooldown, new; then ours: the item level on gear, a coin
+-- on a grey item. Values the client may hand over secret in combat are read
+-- clean (docs/CLIENT.md, rule 3); a secret link keeps the level last shown.
+-- Returns the item, if any.
+local api = Polestar.API
 local function paintSlot(w)
 	local bag, slot = w.psBag, w.psSlot
 	local it = C_Container.GetContainerItemInfo(bag, slot)
-	ns.PaintItem(w, it and { icon = it.iconFileID, quality = ns.Clean(it.quality), count = ns.Num(it.stackCount), desat = ns.Clean(it.isLocked) })
+	local quality = it and ns.Clean(it.quality)
+	ns.PaintItem(w, it and { icon = it.iconFileID, quality = quality, count = ns.Num(it.stackCount), desat = ns.Clean(it.isLocked) })
 	paintSearch(w, it)
 	local q = it and C_Container.GetContainerItemQuestInfo(bag, slot)
 	w:UpdateQuestItem(q and q.isQuestItem, q and q.questID, q and q.isActive)
+	local link = it and ns.Clean(it.hyperlink)
+	if not it or not ns.BagsDB().ilvl then
+		w.psIlvl:SetText("")
+	elseif link then
+		w.psIlvl:SetText(gearLevel(link) or "")
+	end
+	w.psJunk:SetShown(quality == 0 and not ns.Clean(it.hasNoValue) and not (q and (ns.Clean(q.isQuestItem) or ns.Clean(q.questID)))
+		and not (api and api.IsItemNeeded and api.IsItemNeeded(ns.Clean(it.itemID))) or false)
+	-- Polestar's marks (quest, upgrade, step glow, keep lock; 0.4.5): textures on the well, none of its keys written.
+	-- Handed over only when the slot's item changed: Polestar repaints them itself when a mark changes.
+	-- A secret link (combat) keeps the marks: Polestar would read the slot, secret too, and clear them.
+	local marked = link or (not it and "")
+	if api and api.PaintBagButton and marked and marked ~= w.psMarked then
+		w.psMarked = marked
+		api.PaintBagButton(w, bag, slot, link)
+	end
 	w.psGrey = paintCooldown(w, not it)
 	local k = key(bag, slot)
 	if it and C_NewItems.IsNewItem(bag, slot) then newItems[k] = true end
@@ -173,13 +253,241 @@ local function paintSlot(w)
 	return it
 end
 
+-- The combined window in categories (PolestarUIDB.bags.view).
+local function catView(v) return v.key == "main" and ns.BagsDB().view == "categories" end
+local function mainOpen() return views.main and views.main.f:IsShown() or false end
+
+-- Groups the slots of every changed bag (dirty), out of combat only. While the
+-- combined window shows in categories, a slot emptied keeps its group (a gap)
+-- and a recent item stays recent, so nothing moves under the cursor; both end
+-- as it closes. Returns whether a slot changed group.
+-- `force` (the player changed the groups): recent items are grouped again too.
+local function regroup(force)
+	if InCombatLockdown() then return false end
+	local keep, changed = mainOpen() and catView(views.main), false
+	for bag in pairs(dirty) do
+		for slot = 1, numSlots(bag) do
+			local k = key(bag, slot)
+			local was = slotCat[k]
+			local it = C_Container.GetContainerItemInfo(bag, slot)
+			if not it and keep and was and was ~= "empty" then
+				gaps[k] = true
+			elseif force or not (keep and was == "recent" and it) then
+				gaps[k] = nil
+				slotCat[k] = Cat.Of(bag, slot, it, it and (newItems[k] or C_NewItems.IsNewItem(bag, slot))) or was or "other"
+			end
+			changed = changed or slotCat[k] ~= was
+		end
+	end
+	dirty = {}
+	return changed
+end
+
+-- The combined window closed: its gaps are empty slots again, and the bags
+-- of its recent items (no longer new) are grouped again.
+local function ungap()
+	for k, c in pairs(slotCat) do
+		if gaps[k] then slotCat[k] = "empty" end
+		if c == "recent" then dirty[tonumber(k:match("^(-?%d+)"))] = true end
+	end
+	gaps = {}
+end
+
+local function putWell(w, h, grid, x, y, size)
+	w:SetSize(size, size)
+	w:ClearAllPoints() -- the template anchors itself BOTTOMRIGHT of its parent
+	w:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -y)
+	w:SetFrameLevel(h:GetFrameLevel() + 2)
+	w.psNew:SetFrameLevel(w:GetFrameLevel() + 3)
+	w.psFree = nil
+	if w.psFreeText then w.psFreeText:Hide() end
+	w:Show()
+end
+
+-- The free tile: an empty slot of its kind standing for all of them (the
+-- rest hidden), "n free" on it; an item dropped on it goes in that slot.
+local FREE_TIP = { "Free slots in your bags.", "Free slots in the reagent bag.", "Free slots on the keyring." }
+local function paintFree(w, n)
+	if not w.psFreeText then
+		-- A frame of ours: the count and "free" show and hide together.
+		w.psFreeText = CreateFrame("Frame", nil, w)
+		w.psFreeText:SetAllPoints(w)
+		w.psFreeN = W.Text(w.psFreeText, "number", "text")
+		w.psFreeN:SetPoint("CENTER", w, "CENTER", 0, 6)
+		local word = W.Text(w.psFreeText, "caption", "textMuted")
+		word:SetPoint("CENTER", w, "CENTER", 0, -7)
+		word:SetText("free")
+		w:HookScript("OnEnter", function(self)
+			if not self.psFree or C_Container.GetContainerItemInfo(self.psBag, self.psSlot) then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(("%d free"):format(self.psFreeCount or 0))
+			GameTooltip:AddLine(FREE_TIP[self.psFree] or FREE_TIP[1], nil, nil, nil, true)
+			ns.TooltipHint("Drop an item here to put it in.")
+			GameTooltip:Show()
+		end)
+	end
+	w.psFreeCount = n
+	w.psFreeN:SetText(n)
+	w.psFreeText:SetShown(not C_Container.GetContainerItemInfo(w.psBag, w.psSlot))
+end
+
+local rethink, headMenu, pinTo
+local HGAP = 12 -- between groups side by side
+
+-- A group's heading: a click folds it, a right-click opens its menu, an item
+-- dropped on it is pinned there.
+local function makeHead(grid, k)
+	local head = W.SectionHeader(grid, { plain = true })
+	head:SetHeight(HEAD_H)
+	head.psKey = k
+	head:EnableMouse(true)
+	head:SetScript("OnMouseUp", function(self, button)
+		if GetTime() == self.psDragEnd then return end -- the drop's own mouse-up
+		if GetCursorInfo() == "item" then return pinTo(self.psKey) end
+		if button == "RightButton" then return headMenu(self) end
+		local c = ns.BagsDB().collapsed
+		c[self.psKey] = not c[self.psKey] or nil
+		ns.BagsRefresh()
+	end)
+	head:SetScript("OnReceiveDrag", function(self) pinTo(self.psKey) end)
+	-- Dragged onto another heading: takes its place (our frames only).
+	head:RegisterForDrag("LeftButton")
+	head:SetScript("OnDragStart", function(self)
+		if GetCursorInfo() then return end
+		self.psDragging = true
+		self:SetAlpha(0.5)
+	end)
+	head:SetScript("OnDragStop", function(self)
+		if not self.psDragging then return end
+		self.psDragging, self.psDragEnd = nil, GetTime()
+		self:SetAlpha(1)
+		for target, other in pairs(heads) do
+			if other ~= self and other:IsShown() and other:IsMouseOver() then
+				if Cat.MoveTo(self.psKey, target) then ns.BagsRefresh() end
+				return
+			end
+		end
+	end)
+	head:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(Cat.Name(self.psKey))
+		local pins = Cat.Pins(self.psKey)
+		if pins > 0 then GameTooltip:AddLine(("%d pinned"):format(pins), nil, nil, nil, true) end
+		local can = self.psKey ~= "recent" and self.psKey ~= "empty"
+		ns.TooltipHint((ns.BagsDB().collapsed[self.psKey] and "Click to show." or "Click to fold.") .. " Right-click for options. Drag onto another heading to reorder."
+			.. (can and " Drop an item here to keep it in this group." or ""))
+		GameTooltip:Show()
+	end)
+	head:SetScript("OnLeave", W.HideTooltip)
+	heads[k] = head
+	return head
+end
+
+-- Categories: every slot painted, then laid out under its group's heading (in
+-- Cat.Order, the group's slots in bag order). Groups pack side by side, a
+-- row of them as wide as the grid, each as wide as its wells (its heading's
+-- text at least); one wider than the grid takes its own rows. Empty slots
+-- show as one free tile per kind (bags, reagent bag, keyring); a folded
+-- group its heading alone. Grouped first when out of combat; in combat by
+-- the last grouping (a slot never grouped: Other, or Empty). Returns as `layout`.
+local function layoutGroups(v)
+	local grid, cols, size = v.grid, v.cols, v.size or SIZE
+	regroup()
+	local was = v.has
+	v.has = {}
+	local lists, free, total = {}, 0, 0
+	local tiles, freeBy = {}, {}
+	for g, bags in ipairs(groups(v)) do
+		for _, bag in ipairs(bags) do
+			local h = holder(bag, grid)
+			local n = numSlots(bag)
+			laid[bag], v.has[bag] = n, true
+			for slot = 1, n do
+				local w = wells[bag][slot] or makeWell(bag, slot)
+				local it = paintSlot(w)
+				if g == 1 then
+					total = total + 1
+					if not it then free = free + 1 end
+				end
+				local c = slotCat[key(bag, slot)] or (it and "other" or "empty")
+				if not Cat.Exists(c) then c = it and "other" or "empty" end -- a group deleted since
+				w.psCat, w.psKind = c, g
+				if c == "empty" then
+					freeBy[g] = (freeBy[g] or 0) + 1
+					if not tiles[g] then tiles[g] = w end
+				else
+					lists[c] = lists[c] or {}
+					lists[c][#lists[c] + 1] = w
+				end
+			end
+			for slot = n + 1, #wells[bag] do wells[bag][slot]:Hide() end
+		end
+	end
+	for g = 1, #groups(v) do
+		if tiles[g] then
+			lists.empty = lists.empty or {}
+			lists.empty[#lists.empty + 1] = tiles[g]
+		end
+	end
+	for bag in pairs(was or {}) do
+		if not v.has[bag] and holders[bag]:GetParent() == grid then holders[bag]:Hide() end
+	end
+	local db = ns.BagsDB()
+	local width, step = cols * (size + GAP) - GAP, size + GAP
+	local x, y, rowH, placed, shown = 0, 0, 0, {}, {}
+	for _, k in ipairs(Cat.Order()) do
+		local list = lists[k]
+		if list then
+			local head = heads[k] or makeHead(grid, k)
+			local folded = db.collapsed[k]
+			local count = k == "empty" and (freeBy[1] or 0) + (freeBy[2] or 0) + (freeBy[3] or 0) or #list
+			W.SetSection(head, Cat.Name(k), count)
+			W.Color(head.Text, folded and "textMuted" or Cat.Color(k) or "text")
+			local n = folded and 0 or #list
+			local textW = head.Text:GetStringWidth() + 12 + head.Count:GetStringWidth()
+			local c = math.min(cols, math.max(n, math.ceil((textW + GAP) / step)))
+			local bw = c * step - GAP
+			local bh = HEAD_H + (n > 0 and math.ceil(n / c) * step - GAP or 0)
+			if x > 0 and x + bw > width then
+				x, y, rowH = 0, y + rowH + SECTION_GAP, 0
+			end
+			head:ClearAllPoints()
+			head:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -y)
+			head:SetWidth(bw)
+			head:Show()
+			for i = 1, n do
+				local w = list[i]
+				putWell(w, holders[w.psBag], grid, x + ((i - 1) % c) * step, y + HEAD_H + math.floor((i - 1) / c) * step, size)
+				shown[w] = true
+				if k == "empty" then
+					w.psFree = w.psKind
+					paintFree(w, freeBy[w.psKind])
+				end
+			end
+			x, rowH = x + bw + HGAP, math.max(rowH, bh)
+			placed[k] = true
+		end
+	end
+	for k, head in pairs(heads) do if not placed[k] then head:Hide() end end
+	-- Hidden only now: a well shown again in the same pass never runs its OnHide.
+	for bag in pairs(v.has) do
+		for slot = 1, laid[bag] do if not shown[wells[bag][slot]] then wells[bag][slot]:Hide() end end
+	end
+	v.f.psHeads = heads
+	v.tiles = tiles
+	grid:SetHeight(math.max(1, y + rowH))
+	return free, total
+end
+
 -- Paints every slot of window `v` and returns the free and total slots of
 -- its first group (combined: the backpack and equipped bags, the stock
 -- count's). `place` lays the wells out in its grid first; without it they
 -- stay where they are (the caller knows the grid still fits: `fits`).
 local function layout(v, place)
-	local grid, cols = v.grid, v.cols
-	local i, free, total = 0, 0, 0
+	if place and catView(v) then return layoutGroups(v) end
+	if place and v.key == "main" then for _, h in pairs(heads) do h:Hide() end end
+	local grid, cols, size = v.grid, v.cols, v.size or SIZE
+	local i, free, total, freeBy = 0, 0, 0, {}
 	local was = v.has
 	if place then v.has = {} end
 	for g, bags in ipairs(groups(v)) do
@@ -190,19 +498,14 @@ local function layout(v, place)
 			if place then laid[bag], v.has[bag] = n, true end
 			for slot = 1, n do
 				local w = wells[bag][slot] or makeWell(bag, slot)
-				if place then
-					w:ClearAllPoints() -- the template anchors itself BOTTOMRIGHT of its parent
-					w:SetPoint("TOPLEFT", grid, "TOPLEFT", (i % cols) * (SIZE + GAP), -math.floor(i / cols) * (SIZE + GAP))
-					w:SetFrameLevel(h:GetFrameLevel() + 2)
-					w.psNew:SetFrameLevel(w:GetFrameLevel() + 3)
-					w:Show()
-				end
+				if place then putWell(w, h, grid, (i % cols) * (size + GAP), math.floor(i / cols) * (size + GAP), size) end
 				i = i + 1
 				local it = paintSlot(w)
 				if g == 1 then
 					total = total + 1
 					if not it then free = free + 1 end
 				end
+				if not it then freeBy[g] = (freeBy[g] or 0) + 1 end
 			end
 			if place then for slot = n + 1, #wells[bag] do wells[bag][slot]:Hide() end end
 		end
@@ -213,7 +516,13 @@ local function layout(v, place)
 			if not v.has[bag] and holders[bag]:GetParent() == grid then holders[bag]:Hide() end
 		end
 		-- Never 0 high (docs/CLIENT.md, rule 12).
-		grid:SetHeight(math.max(1, math.ceil(i / cols) * (SIZE + GAP) - GAP))
+		grid:SetHeight(math.max(1, math.ceil(i / cols) * (size + GAP) - GAP))
+	elseif catView(v) then
+		-- Repainted in place: the free tiles' counts (no tile moves).
+		for g, w in pairs(v.tiles or {}) do if w.psFree then paintFree(w, freeBy[g] or 0) end end
+		if heads.empty and heads.empty:IsShown() then
+			W.SetSection(heads.empty, Cat.Name("empty"), (freeBy[1] or 0) + (freeBy[2] or 0) + (freeBy[3] or 0))
+		end
 	end
 	return free, total
 end
@@ -318,14 +627,170 @@ local function relook()
 	for _, bag in ipairs(bags) do openBag(bag) end
 end
 
+-- Settings changed (the menu's Categories, our settings page): the combined
+-- window laid out again; the item levels repainted.
+function ns.BagsRefresh()
+	local v = views.main
+	if v and v.f:IsShown() then relayout(v) end
+	for _, x in pairs(views) do
+		if x.f:IsShown() and x ~= v then relayout(x) end
+	end
+	restack()
+end
+
+-- The search box (both looks): our syntax (BagCategories) dims by our own
+-- test, with the client's search cleared; plain words stay the client's.
+local function setSearch(text)
+	text = text or ""
+	query = Cat.IsQuery(text) and Cat.Compile(text) or nil
+	C_Container.SetItemSearch(query and "" or text)
+	eachWell(function(w) paintSearch(w, C_Container.GetContainerItemInfo(w.psBag, w.psSlot)) end)
+end
+
+---------------------------------------------------------------------------
+-- The groups the player shapes: fold, order, rename, custom groups, pins
+---------------------------------------------------------------------------
+
+-- The groups changed: every bag grouped again (recent items too), out of
+-- combat (else once it ends), and the window laid out again.
+function rethink()
+	for bag in pairs(laid) do dirty[bag] = true end
+	for bag = 0, Constants.InventoryConstants.NumBagSlots + 1 do dirty[bag] = true end
+	dirty[KEYRING_CONTAINER] = true
+	ns.AfterCombat(function()
+		regroup(true)
+		ns.BagsRefresh()
+	end, "bagsRegroup")
+end
+
+-- The item on the cursor kept in group `k` (by item ID) and put back.
+function pinTo(k)
+	local kind, id = GetCursorInfo()
+	if kind ~= "item" or not id then return end
+	ClearCursor()
+	if k == "recent" or k == "empty" then return end
+	ns.BagsDB().pins[id] = k
+	rethink()
+end
+
+-- The name and search dialog: a custom group (`k` nil: a new one), or a
+-- built-in group's name (search nil).
+local editor
+local function editGroup(k)
+	if not editor then
+		editor = CreateFrame("Frame", NAME .. "GroupEditor", UIParent)
+		editor:SetSize(352, 1)
+		local function field(label, y)
+			local t = W.Text(editor, "label", "textMuted")
+			t:SetPoint("TOPLEFT", editor, "TOPLEFT", 0, -y)
+			t:SetText(label)
+			local e = ns.TextField(editor, 352, 60)
+			e:SetPoint("TOPLEFT", editor, "TOPLEFT", 0, -(y + 18))
+			e:SetScript("OnEnterPressed", function() PolestarModal.Box.Action:Click() end)
+			return e, t
+		end
+		editor.Name = field("Name", 0)
+		editor.Search, editor.SearchLabel = field("Items matching", 56)
+	end
+	local custom = not k or Cat.IsCustom(k)
+	local c = k and ns.BagsDB().custom[k]
+	editor.Name:SetText(k and Cat.Name(k) or "")
+	editor.Search:SetText(c and c.search or "")
+	editor.Search:SetShown(custom)
+	editor.SearchLabel:SetShown(custom)
+	editor:SetHeight(custom and 104 or 48)
+	local text = custom and "Items matching the search join this group before the built-in ones. Words search the name and kind; also #armor, q>rare, ilvl>50, ilvl20-30, boe, bop, soulbound, account, ! (not), & (and), | (or), ( ) to group."
+		or "A name of your own for this group. Leave it empty for its own name."
+	ns.ModalWith({ title = not k and "New group" or custom and "Edit group" or "Rename group", text = text, action = "Save",
+		onAccept = function()
+			local name = strtrim(editor.Name:GetText() or "")
+			local search = strtrim(editor.Search:GetText() or "")
+			local db = ns.BagsDB()
+			if not custom then
+				db.names[k] = name ~= "" and name or nil
+				return ns.BagsRefresh()
+			end
+			if name == "" or not Cat.Compile(search) then
+				return UIErrorsFrame:AddExternalErrorMessage("A group needs a name and a search.")
+			end
+			if k then
+				db.custom[k].name, db.custom[k].search = name, search
+			else
+				Cat.Add(name, search)
+			end
+			rethink()
+		end }, editor)
+	editor.Name:SetFocus()
+end
+
+-- A heading's right-click menu.
+function headMenu(head)
+	if W.MenuShown(head) then return W.HideMenu() end
+	local k, db = head.psKey, ns.BagsDB()
+	local order = Cat.Order()
+	local items = {
+		{ text = db.collapsed[k] and "Show" or "Fold", onClick = function() db.collapsed[k] = not db.collapsed[k] or nil; ns.BagsRefresh() end },
+		{ text = "Move earlier", disabled = order[1] == k or nil, onClick = function() Cat.Move(k, -1); ns.BagsRefresh() end },
+		{ text = "Move later", disabled = order[#order] == k or nil, onClick = function() Cat.Move(k, 1); ns.BagsRefresh() end },
+		{ text = Cat.IsCustom(k) and "Edit..." or "Rename...", onClick = function() editGroup(k) end },
+	}
+	items[#items + 1] = { text = "Colour", onClick = function()
+		local rows = { { text = "Default", checked = not Cat.Color(k) or nil, onClick = function() db.colors[k] = nil; ns.BagsRefresh() end } }
+		for _, c in ipairs(Cat.COLORS) do
+			rows[#rows + 1] = { text = c[2], color = c[1], checked = Cat.Color(k) == c[1] or nil, onClick = function() db.colors[k] = c[1]; ns.BagsRefresh() end }
+		end
+		W.ShowMenu(head, rows, { minWidth = 140, short = true, point = "TOPLEFT", relPoint = "BOTTOMLEFT" })
+	end }
+	if Cat.CanHide(k) then
+		items[#items + 1] = { text = "Hide group", tip = "Its items go to the next group that fits, or Other. Show it again from the bags' menu.",
+			onClick = function() db.hidden[k] = true; rethink() end }
+	end
+	local pins = Cat.Pins(k)
+	if pins > 0 then
+		items[#items + 1] = { text = ("Unpin %d item%s"):format(pins, pins == 1 and "" or "s"), onClick = function()
+			for id, to in pairs(db.pins) do if to == k then db.pins[id] = nil end end
+			rethink()
+		end }
+	end
+	if Cat.IsCustom(k) then
+		items[#items + 1] = { text = "Delete group", color = "danger", onClick = function()
+			W.Modal({ title = "Delete " .. Cat.Name(k) .. "?", text = "Its items go back to the built-in groups.", action = "Delete", danger = true,
+				onAccept = function() Cat.Remove(k); rethink() end })
+		end }
+	end
+	items[#items + 1] = { separator = true }
+	items[#items + 1] = { text = "New group...", icon = "plus", onClick = function() editGroup() end }
+	W.ShowMenu(head, items, { minWidth = 180, short = true, point = "TOPLEFT", relPoint = "BOTTOMLEFT" })
+end
+
 local function menu()
 	local on, docked = combined(), ns.BagsDocked()
-	return { { text = on and "Separate bags" or "Combine bags", onClick = function()
+	local items = { { text = on and "Separate bags" or "Combine bags", onClick = function()
 		SetCVar("combinedBags", on and "0" or "1")
 		relook()
 	end }, { text = docked and "Unlock bags" or "Lock bags", icon = docked and "move" or "lock",
 		tip = docked and "Drag each bag's window where you like; it stays there." or "The bags stack at the bottom right again, as the game's.",
 		onClick = function() ns.SetBagsDocked(not docked) end } }
+	if on then
+		local db = ns.BagsDB()
+		items[#items + 1] = { text = "Sort into categories", checked = db.view == "categories" or nil,
+			tip = "Groups the items by kind (Consumables, Armor, Junk...) instead of by bag.",
+			onClick = function()
+				db.view = db.view == "categories" and "grid" or "categories"
+				ns.BagsRefresh()
+			end }
+		if db.view == "categories" then
+			items[#items + 1] = { text = "New group...", icon = "plus", tip = "A group of your own, filled by a search.", onClick = function() editGroup() end }
+			local first = true
+			for _, k in ipairs(Cat.Order()) do
+				if Cat.Hidden(k) then
+					if first then items[#items + 1] = { text = "Hidden groups", heading = true, disabled = true }; first = false end
+					items[#items + 1] = { text = "Show " .. Cat.Name(k), onClick = function() db.hidden[k] = nil; rethink() end }
+				end
+			end
+		end
+	end
+	return items
 end
 
 -- Docked (ns.BagsDocked), no window of ours drags, and Move frames shows no box for it.
@@ -455,25 +920,29 @@ local function wire(v)
 				end
 			end
 		end
+		if v.key == "main" then ungap() end
 		-- The client's one search is the bank's too: ours ends only what it set.
 		if v.search and v.search:GetText() ~= "" then
 			v.search:SetText("")
-			C_Container.SetItemSearch("")
+			setSearch("")
 		end
 		restack()
 	end)
 	Polestar.CloseOnEscape(f:GetName())
 end
 
+-- The combined window's columns (PolestarUIDB.bags.columns) and its width:
+-- the grid, the compact pad (ns.Compact's) each side, the frame's 2px edge.
+local function mainCols() return math.max(MIN_COLS, math.min(MAX_COLS, math.floor(tonumber(ns.BagsDB().columns) or COLS))) end
+local function mainWidth(cols, size) return cols * ((size or SIZE) + GAP) - GAP + 2 * (W.SHELL.pad - 8) + 2 end
+
 -- The combined window: a Polestar shell.
 local function buildMain()
-	local v = { key = "main", cols = COLS, top = TOP }
-	-- As wide as the grid needs: its columns, the compact pad (ns.Compact's) each side, the frame's 2px edge.
-	local width = COLS * (SIZE + GAP) - GAP + 2 * (W.SHELL.pad - 8) + 2
-	local f = ns.Shell(NAME, { width = width, height = 400, searchPlaceholder = "Search the bags",
-		onSearch = function(text) C_Container.SetItemSearch(text or "") end })
+	local v = { key = "main", cols = mainCols(), top = TOP }
+	local f = ns.Shell(NAME, { width = mainWidth(v.cols), height = 400, searchPlaceholder = "Search the bags",
+		onSearch = setSearch })
 	v.f, v.search = f, f.Search
-	ns.Float(f, "Bags", unlocked)
+	v.place = ns.Float(f, "Bags", unlocked)
 	-- The shell drags only a frame that answers IsMovable (as ns.Dock's).
 	local isMovable = f.IsMovable
 	f.IsMovable = function(self) return unlocked() and isMovable(self) end
@@ -481,13 +950,14 @@ local function buildMain()
 	ns.Plain(f)
 	ns.Compact(f)
 	ns.TopNav(f, {}, nil, function() end) -- the search onto the tab row
-	strip = ns.ItemGrid(f.Body, 6, STRIP, 4)
-	strip:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -16)
+	strip = ns.ItemGrid(f.TabRow, 6, STRIP, 4)
+	strip:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad, 0)
 	f.psStrip = strip
-	v.money = ns.Money(f.Body)
-	v.money:SetPoint("RIGHT", f.Body, "TOPRIGHT", -f.psPad, -16 - STRIP / 2)
+	v.money = ns.Money(f.Footer) -- bottom right, across from Clean up
+	v.money:SetPoint("RIGHT", f.Footer, "RIGHT", -f.psPad, 0)
+	f.psMoney = v.money
 	v.grid = CreateFrame("Frame", nil, f.Body)
-	v.grid:SetSize(COLS * (SIZE + GAP) - GAP, 1)
+	v.grid:SetSize(v.cols * (SIZE + GAP) - GAP, 1)
 	v.grid:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -TOP)
 	f.psGrid = v.grid
 	return v
@@ -571,7 +1041,7 @@ local function buildBag(k)
 	f.Title:SetPoint("RIGHT", right, "LEFT", -4, 0)
 	local top = BAG_HEAD + 4
 	if backpack then
-		v.search = W.SearchBox(f, "Search", function(text) C_Container.SetItemSearch(text or "") end)
+		v.search = W.SearchBox(f, "Search", setSearch)
 		v.search:SetHeight(SEARCH_H)
 		v.search:SetPoint("TOPLEFT", f, "TOPLEFT", BAG_PAD, -top)
 		v.search:SetPoint("RIGHT", f, "RIGHT", -(BAG_PAD + SEARCH_H + 4), 0)
@@ -587,12 +1057,41 @@ local function buildBag(k)
 	v.grid:SetSize(BAG_COLS * (SIZE + GAP) - GAP, 1)
 	v.grid:SetPoint("TOPLEFT", f, "TOPLEFT", BAG_PAD, -top)
 	f.psGrid = v.grid
-	ns.Float(f, LABELS[k] or "Keyring", unlocked)
+	v.place = ns.Float(f, LABELS[k] or "Keyring", unlocked)
 	return v
+end
+
+-- Every bag window is the Menu scale times the "Bags scale" place scale
+-- (ns.PlaceScale(NAME), Settings' Layout tab): a hook on its SetScale
+-- multiplies what the shell or buildBag set (`psBase`).
+local function userScale(f)
+	f.psBase = f:GetScale()
+	hooksecurefunc(f, "SetScale", function(self, s)
+		if self.psRescaling then return end
+		self.psBase, self.psRescaling = s, true
+		self:SetScale(s * ns.PlaceScale(NAME))
+		self.psRescaling = nil
+		local v = views.main
+		if v and v.f == self and self:IsShown() then relayout(v); restack() end -- the screen's room changed
+	end)
+	f:SetScale(f.psBase)
+end
+local function rescale()
+	for _, v in pairs(views) do v.f:SetScale(v.f.psBase) end
+	restack()
+end
+-- Movers.lua keeps the scale; the windows follow it as it is set.
+local setPlaceScale = ns.SetPlaceScale
+if setPlaceScale then
+	function ns.SetPlaceScale(key, scale)
+		setPlaceScale(key, scale)
+		if key == NAME then rescale() end
+	end
 end
 
 local function build(k)
 	local v = k == "main" and buildMain() or buildBag(k)
+	userScale(v.f)
 	wire(v)
 	views[k] = v
 	return v
@@ -610,9 +1109,46 @@ end
 -- Everything of a window: the grid laid out, the window sized to it, the
 -- footer. On open, when a bag comes or goes (BAG_CONTAINER_UPDATE), when the
 -- look changes. The caller restacks.
+-- The combined window never scrolls: it fits all its slots. Taller than the
+-- screen allows, it takes more columns first (up to the screen's width; the
+-- columns the player chose are the normal width), then a smaller well, and
+-- past that overflows the bottom, clamped to the screen. Runs on relayout only.
+local function fitMain(v)
+	local f, base = v.f, mainCols()
+	local k = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+	local screenW, screenH = UIParent:GetWidth() * k - SCREEN_MARGIN, UIParent:GetHeight() * k - SCREEN_MARGIN
+	local room = screenH - (f.psHead + f.psTabsH + f.psFootH + 2 + v.top + 24)
+	local free, total
+	local function try(size, cols)
+		v.size, v.cols = size, cols
+		f:SetWidth(mainWidth(cols, size))
+		v.grid:SetWidth(cols * (size + GAP) - GAP)
+		free, total = layout(v, true)
+		return v.grid:GetHeight() <= room
+	end
+	local size, widest
+	for _, s in ipairs(SIZES) do
+		size = s
+		if try(size, base) then return free, total end
+		widest = math.max(base, math.floor((screenW - mainWidth(0, size) + GAP) / (size + GAP)))
+		if widest > base and try(size, widest) then
+			local lo, hi = base, widest -- the fewest columns that fit
+			while hi - lo > 1 do
+				local mid = math.floor((lo + hi) / 2)
+				if try(size, mid) then hi = mid else lo = mid end
+			end
+			try(size, hi)
+			return free, total
+		end
+	end
+	try(size, widest) -- nothing fits: the smallest wells, the widest window
+	return free, total
+end
+
 function relayout(v)
 	local f = v.f
-	local free, total = layout(v, true)
+	local free, total
+	if v.key == "main" then free, total = fitMain(v) else free, total = layout(v, true) end
 	if v.key == "main" then paintStrip() end
 	if v.money then ns.SetMoney(v.money, GetMoney()) end
 	title(v, free, total)
@@ -620,9 +1156,13 @@ function relayout(v)
 		return f:SetHeight(v.top + v.grid:GetHeight() + BAG_PAD + (v.money and MONEY_H + 4 or 0))
 	end
 	local h = v.top + v.grid:GetHeight() + 24
-	f:SetHeight(math.min(MAX_H, f.psHead + f.psTabsH + f.psFootH + h + 2))
+	f:SetHeight(f.psHead + f.psTabsH + f.psFootH + h + 2) -- all of it: the body never scrolls
 	ns.Footer(f, { { label = "Clean up", onClick = cleanUp } }, {}) -- after the height: it lays the view out
 	W.ShellBody(f, h)
+	if v.key == "main" then -- the search takes the tab row's room right of the bag strip (120 at least, 200 at most)
+		local room = f:GetWidth() - 2 - 2 * f.psPad - strip:GetWidth() - 12
+		f.Search:SetWidth(math.max(120, math.min(200, room)))
+	end
 end
 
 -- The contents only: every slot where it is, the equipped bags, the free
@@ -648,14 +1188,16 @@ end
 -- ones: in the order they opened, up from the bottom right clear of the right
 -- bars, a new column to the left when the screen's height runs out; one
 -- closed leaves no gap. Unlocked (not ns.BagsDocked), one the player dragged
--- (or placed with Move frames) stays where it was left; docked, its place is
--- kept for when they unlock.
+-- (or placed with Move frames) goes where the Edit Mode layout keeps it
+-- (ns.Place); docked, its place is kept for when they unlock.
 function restack()
 	local x, y, colW
 	local docked = ns.BagsDocked()
 	for _, v in ipairs(order) do
 		local f = v.f
-		if docked or not PolestarUIDB.pos[f:GetName()] then
+		if not docked and ns.Placed(f:GetName()) then
+			v.place()
+		else
 			local screenH = UIParent:GetHeight() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
 			if not x then
 				x, y, colW = -(EditModeUtil:GetRightActionBarWidth() + 10), OFFSET_Y, 0
@@ -668,6 +1210,9 @@ function restack()
 		end
 	end
 end
+
+-- A layout switch: each shown window where the new layout keeps it.
+ns.OnPlaces(rescale)
 
 -- Stock's OpenBag: the bag's window (combined: the one window), if allowed and the bag is there.
 function openBag(bag)
@@ -877,6 +1422,18 @@ function M.Enable()
 		restack()
 	end)
 	for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_NEW_ITEMS_UPDATED", "QUEST_ACCEPTED", "PLAYER_REGEN_ENABLED" }) do on(e, function() repaint() end) end
+	-- Categories: a changed bag is grouped again once the bags settled, out of
+	-- combat (else when it ends), open or not, so a window opened mid-fight
+	-- has its groups; the open window is laid out again only if a slot moved.
+	Polestar.RegisterEvent("BAG_UPDATE", function(_, bag) if bag then dirty[bag] = true end end)
+	local function regrouped()
+		if not ns.Enabled("bags") or ns.BagsDB().view ~= "categories" then return end -- grouped when they are
+		if regroup() and mainOpen() and catView(views.main) then
+			relayout(views.main)
+			restack()
+		end
+	end
+	Polestar.RegisterEvent("BAG_UPDATE_DELAYED", function() ns.AfterCombat(regrouped, "bagsRegroup") end)
 	on("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then repaint() end end)
 	-- An equipped item's lock names no slot.
 	on("ITEM_LOCK_CHANGED", function(bag, slot)

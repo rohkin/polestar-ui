@@ -1,0 +1,352 @@
+-- The Bags' categories (docs/windows/bags.md, "Categories"): which group a
+-- bag slot's item goes in, from what the client knows without loading the
+-- item (C_Item.GetItemInfoInstant, the link's name, the slot's quest and
+-- equipment-set info), and our search syntax (custom groups and the search
+-- box). Called only out of combat for grouping (Bags.lua groups then): a
+-- value still secret leaves the item where it was (Cat.Of returns nil).
+
+local ADDON, ns = ...
+
+local Cat = {}
+ns.BagCategories = Cat
+
+-- The built-in groups in the window's default order.
+Cat.GROUPS = {
+	{ key = "recent", name = "Recent" },
+	{ key = "quest", name = "Quest items" },
+	{ key = "consumable", name = "Consumables" },
+	{ key = "weapon", name = "Weapons" },
+	{ key = "armor", name = "Armor" },
+	{ key = "reagent", name = "Reagents" },
+	{ key = "tradegoods", name = "Trade goods" },
+	{ key = "key", name = "Keys" },
+	{ key = "other", name = "Other" },
+	{ key = "junk", name = "Junk" },
+	{ key = "empty", name = "Empty" },
+}
+local BUILTIN = {}
+for _, g in ipairs(Cat.GROUPS) do BUILTIN[g.key] = g end
+
+-- Item classes (Enum.ItemClass; the numbers the client has always used).
+local CONSUMABLE, CONTAINER, WEAPON, GEM, ARMOR, REAGENT, PROJECTILE, TRADEGOODS, RECIPE, QUIVER, QUEST, KEY, MISC = 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 13, 15
+
+-- The first test that passes names the group. Quest and equipment-set items
+-- come before Junk: a grey one kept for a set or a quest must never read as junk.
+Cat.PRIORITY = { "recent", "quest", "junk", "key", "consumable", "weapon", "armor", "reagent", "tradegoods" }
+local TESTS = {
+	recent = function(f) return f.recent end,
+	quest = function(f) return f.quest end,
+	junk = function(f) return f.quality == 0 and not f.inSet and not f.quest end,
+	key = function(f) return f.classID == KEY end,
+	consumable = function(f) return f.classID == CONSUMABLE end,
+	weapon = function(f) return f.classID == WEAPON end,
+	armor = function(f) return f.classID == ARMOR end,
+	reagent = function(f) return f.classID == REAGENT end,
+	tradegoods = function(f) return f.classID == TRADEGOODS end,
+}
+
+-- What the client knows of the item `it` (C_Container.GetContainerItemInfo)
+-- in bag, slot without loading it; nil while its ID is secret.
+function Cat.Facts(bag, slot, it, recent)
+	local id = ns.Clean(it.itemID)
+	if not id then return end
+	local q = C_Container.GetContainerItemQuestInfo(bag, slot)
+	local _, typeName, subName, loc, _, classID = C_Item.GetItemInfoInstant(id)
+	local link = ns.Clean(it.hyperlink)
+	local slotName = loc and loc ~= "" and _G[loc]
+	return {
+		id = id,
+		link = link,
+		name = link and (link:match("%[(.-)%]") or ""):lower() or "",
+		kind = ((typeName or "") .. "\n" .. (subName or "") .. "\n" .. (type(slotName) == "string" and slotName or "")):lower(),
+		recent = recent and true or false,
+		quality = ns.Clean(it.quality),
+		classID = classID,
+		quest = classID == QUEST or (q and (ns.Clean(q.isQuestItem) or ns.Clean(q.questID) ~= nil)) or false,
+		bound = ns.Clean(it.isBound) or false,
+		inSet = C_Container.GetContainerItemEquipmentSetInfo and ns.Clean(C_Container.GetContainerItemEquipmentSetInfo(bag, slot)) or false,
+	}
+end
+
+---------------------------------------------------------------------------
+-- The groups the player shapes (PolestarUIDB.bags: order, names, custom,
+-- pins, collapsed; ns.BagsDB fills them)
+---------------------------------------------------------------------------
+
+-- Every group's key, in the window's order: the saved order, then any
+-- built-in group it lacks where it falls, then custom ones it lacks.
+function Cat.Order()
+	local db = ns.BagsDB()
+	local out, seen = {}, {}
+	local function add(k)
+		if not seen[k] and (BUILTIN[k] or db.custom[k]) then seen[k] = true; out[#out + 1] = k end
+	end
+	for _, k in ipairs(type(db.order) == "table" and db.order or {}) do add(k) end
+	for _, g in ipairs(Cat.GROUPS) do add(g.key) end
+	local rest = {}
+	for k in pairs(db.custom) do if not seen[k] then rest[#rest + 1] = k end end
+	table.sort(rest)
+	for _, k in ipairs(rest) do add(k) end
+	return out
+end
+
+function Cat.Exists(k) return BUILTIN[k] ~= nil or ns.BagsDB().custom[k] ~= nil end
+function Cat.IsCustom(k) return ns.BagsDB().custom[k] ~= nil end
+
+function Cat.Name(k)
+	local db = ns.BagsDB()
+	local c = db.custom[k]
+	if c then return c.name end
+	return db.names[k] or (BUILTIN[k] and BUILTIN[k].name) or k
+end
+
+-- `k` one place earlier (delta -1) or later (+1); false at an end.
+function Cat.Move(k, delta)
+	local order = Cat.Order()
+	for i, x in ipairs(order) do
+		if x == k then
+			local j = i + delta
+			if j < 1 or j > #order then return false end
+			order[i], order[j] = order[j], order[i]
+			ns.BagsDB().order = order
+			return true
+		end
+	end
+	return false
+end
+
+-- `k` to the place of group `target` (a drag of its heading); false if none.
+function Cat.MoveTo(k, target)
+	local order = Cat.Order()
+	local from, to
+	for i, x in ipairs(order) do
+		if x == k then from = i end
+		if x == target then to = i end
+	end
+	if not from or not to or from == to then return false end
+	table.remove(order, from)
+	table.insert(order, to, k)
+	ns.BagsDB().order = order
+	return true
+end
+
+-- Heading colours: a palette of Theme tokens (they follow the scheme), by
+-- group in PolestarUIDB.bags.colors; nil is the heading's own.
+Cat.COLORS = { { "accent", "Accent" }, { "success", "Green" }, { "warning", "Orange" }, { "danger", "Red" }, { "manual", "Purple" }, { "skipped", "Cyan" } }
+function Cat.Color(k)
+	local t = ns.BagsDB().colors[k]
+	for _, c in ipairs(Cat.COLORS) do if c[1] == t then return t end end
+end
+
+-- A built-in group the player hid (all but Other and Empty): its items fall
+-- to the next group that fits.
+function Cat.CanHide(k) return BUILTIN[k] ~= nil and k ~= "other" and k ~= "empty" end
+function Cat.Hidden(k) return ns.BagsDB().hidden[k] == true and Cat.CanHide(k) end
+
+-- A new custom group, first in the order; returns its key.
+function Cat.Add(name, search)
+	local db = ns.BagsDB()
+	local n = 1
+	while db.custom["c" .. n] do n = n + 1 end
+	local k = "c" .. n
+	local order = Cat.Order()
+	db.custom[k] = { name = name, search = search }
+	table.insert(order, 1, k)
+	db.order = order
+	return k
+end
+
+function Cat.Remove(k)
+	local db = ns.BagsDB()
+	db.custom[k], db.collapsed[k], db.colors[k] = nil, nil, nil
+	for id, to in pairs(db.pins) do if to == k then db.pins[id] = nil end end
+	db.order = Cat.Order()
+end
+
+-- The items pinned to group `k`.
+function Cat.Pins(k)
+	local n = 0
+	for _, to in pairs(ns.BagsDB().pins) do if to == k then n = n + 1 end end
+	return n
+end
+
+---------------------------------------------------------------------------
+-- Our search syntax: words (the name, the item's kind), `#word` (the kind
+-- and our keywords only), `q>rare` (`q<op>quality`), `ilvl>50` and
+-- `ilvl20-30`, the binding words (boe, bop, bou, boa/account, soulbound),
+-- `!` not, `&` (or a space) and, `|` or `;` or, `( )` to group; and binds
+-- tighter than or. An unclosed ( closes at the end, a stray ) is dropped.
+---------------------------------------------------------------------------
+
+local QUALITY = { poor = 0, junk = 0, common = 1, uncommon = 2, rare = 3, epic = 4, legendary = 5, artifact = 6, heirloom = 7 }
+local KEYWORDS = {
+	junk = TESTS.junk, quest = TESTS.quest, new = TESTS.recent, recent = TESTS.recent,
+	set = function(f) return f.inSet end,
+	gear = function(f) return f.classID == WEAPON or f.classID == ARMOR end,
+	consumable = TESTS.consumable, weapon = TESTS.weapon, armor = TESTS.armor, reagent = TESTS.reagent,
+	tradegoods = TESTS.tradegoods, trade = TESTS.tradegoods, key = TESTS.key,
+	container = function(f) return f.classID == CONTAINER end, bag = function(f) return f.classID == CONTAINER end,
+	gem = function(f) return f.classID == GEM end, recipe = function(f) return f.classID == RECIPE end,
+	ammo = function(f) return f.classID == PROJECTILE end, quiver = function(f) return f.classID == QUIVER end,
+	misc = function(f) return f.classID == MISC end,
+}
+-- What the client says of the item's binding: C_Item.GetItemInfo's 14th value
+-- (Enum.ItemBind: 1 pickup, 2 equip, 3 use, 7-9 an account), kept by item ID
+-- once known (an item not loaded yet answers nothing). Whether this item is
+-- bound now is the slot's isBound (f.bound).
+local binds = {}
+local function bindOf(id)
+	local b = binds[id]
+	if b == nil then
+		local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+		b = info and select(14, info(id))
+		if type(b) == "number" then binds[id] = b else b = nil end
+	end
+	return b
+end
+local function account(f) local b = bindOf(f.id); return b == 7 or b == 8 or b == 9 end
+local BIND = {
+	boe = function(f) return bindOf(f.id) == 2 and not f.bound end,
+	bop = function(f) return bindOf(f.id) == 1 end,
+	bou = function(f) return bindOf(f.id) == 3 and not f.bound end,
+	soulbound = function(f) return f.bound and not account(f) end,
+	boa = account,
+}
+BIND.accountbound, BIND.account, BIND.warbound, BIND.bound = BIND.boa, BIND.boa, BIND.boa, BIND.soulbound
+for k, fn in pairs(BIND) do KEYWORDS[k] = fn end
+local function plural(w) return KEYWORDS[w] or (w:sub(-1) == "s" and KEYWORDS[w:sub(1, -2)]) end
+
+local function compare(a, op, b)
+	if a == nil or b == nil then return false end
+	if op == ">" then return a > b elseif op == ">=" then return a >= b
+	elseif op == "<" then return a < b elseif op == "<=" then return a <= b end
+	return a == b
+end
+
+local function atom(s)
+	local test
+	local op, v = s:match("^q([<>=:]=?)(%w+)$")
+	local lo, hi = s:match("^ilvl(%d+)%-(%d+)$")
+	local iop, n = s:match("^ilvl([<>=:]=?)(%d+)$")
+	if op then
+		op = op:gsub(":", "="):gsub("==", "=")
+		local want = tonumber(v) or QUALITY[v]
+		test = function(f) return compare(f.quality, op, want) end
+	elseif lo or iop then
+		iop = iop and iop:gsub(":", "="):gsub("==", "=")
+		lo, hi, n = tonumber(lo), tonumber(hi), tonumber(n)
+		test = function(f)
+			local l = f.link and Cat.Level and Cat.Level(f.link)
+			if not l then return false end
+			if lo then return l >= lo and l <= hi end
+			return compare(l, iop, n)
+		end
+	elseif s:sub(1, 1) == "#" then
+		local w = s:sub(2)
+		local kw = plural(w)
+		test = function(f) return (kw and kw(f)) or f.kind:find(w, 1, true) ~= nil end
+	else
+		local kw = plural(s)
+		test = function(f) return (kw and kw(f)) or f.name:find(s, 1, true) ~= nil or f.kind:find(s, 1, true) ~= nil end
+	end
+	return test
+end
+
+-- Whether `text` is ours to search (an operator, a keyword mark or a
+-- comparison), not plain words for the client's own search.
+function Cat.IsQuery(text)
+	text = (text or ""):lower()
+	for w in text:gmatch("%w+") do if BIND[w] then return true end end
+	return text:find("[&|;!#()]") ~= nil or text:find("%f[%w]q[<>=:]") ~= nil or text:find("%f[%w]ilvl[%d<>=:]") ~= nil
+end
+
+-- Words and operators of `text`: "(" ")" "&" "|" "!" and the words between.
+local function tokens(text)
+	local out, depth = {}, 0
+	for sep, word in text:gmatch("([%(%)&|;!]?)([^%s%(%)&|;!]*)") do
+		if sep == "(" then depth = depth + 1 end
+		if sep == ")" then depth = depth - 1 end
+		if sep ~= "" and depth >= 0 then out[#out + 1] = sep == ";" and "|" or sep end
+		depth = math.max(depth, 0)
+		if word ~= "" then out[#out + 1] = word end
+	end
+	return out
+end
+
+-- or > and > not > a word or a ( group ); a term with nothing in it is nil.
+local function parse(tk)
+	local pos = 1
+	local expr
+	local function unary()
+		local t = tk[pos]
+		if t == "!" then
+			pos = pos + 1
+			local x = unary()
+			return x and function(f) return not x(f) end
+		elseif t == "(" then
+			pos = pos + 1
+			local x = expr()
+			if tk[pos] == ")" then pos = pos + 1 end
+			return x
+		elseif t and t ~= ")" and t ~= "&" and t ~= "|" then
+			pos = pos + 1
+			return atom(t)
+		end
+	end
+	local function conj()
+		local all = {}
+		while tk[pos] and tk[pos] ~= "|" and tk[pos] ~= ")" do
+			if tk[pos] == "&" then pos = pos + 1 end
+			local before = pos
+			local x = unary()
+			if x then all[#all + 1] = x end
+			if pos == before then pos = pos + 1 end -- never stuck
+		end
+		if #all == 0 then return end
+		return function(f) for _, t in ipairs(all) do if not t(f) then return false end end return true end
+	end
+	function expr()
+		local any = {}
+		repeat
+			local x = conj()
+			if x then any[#any + 1] = x end
+			local more = tk[pos] == "|"
+			if more then pos = pos + 1 end
+		until not more
+		if #any == 0 then return end
+		return function(f) for _, t in ipairs(any) do if t(f) then return true end end return false end
+	end
+	return expr()
+end
+
+-- `text` as a test of an item's facts (Cat.Facts), nil for no terms. Cached.
+local compiled = {}
+function Cat.Compile(text)
+	text = strtrim((text or ""):lower())
+	local c = compiled[text]
+	if c ~= nil then return c or nil end
+	c = parse(tokens(text))
+	compiled[text] = c or false
+	return c
+end
+
+-- The group of the item `it` (C_Container.GetContainerItemInfo) in bag, slot:
+-- "empty" for none, nil while its ID is secret. A pin first, then the custom
+-- groups in the window's order, then the built-in tests.
+function Cat.Of(bag, slot, it, recent)
+	if not it then return "empty" end
+	local f = Cat.Facts(bag, slot, it, recent)
+	if not f then return end
+	local db = ns.BagsDB()
+	local pin = db.pins[f.id]
+	if pin and Cat.Exists(pin) and pin ~= "empty" and not Cat.Hidden(pin) then return pin end
+	for _, k in ipairs(Cat.Order()) do
+		local c = db.custom[k]
+		local test = c and Cat.Compile(c.search)
+		if test and test(f) then return k end
+	end
+	for _, k in ipairs(Cat.PRIORITY) do
+		if not Cat.Hidden(k) and TESTS[k](f) then return k end
+	end
+	return "other"
+end

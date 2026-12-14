@@ -6,15 +6,20 @@ Made with the `stock-to-polestar` skill.
 ## As built (stage 1)
 - **Window:** `PolestarUIBags`, `W.Shell` 484 wide, `ns.Float` (never
   docked; first at the stock bags' place, bottom right clear of the right
-  bars; dragged, kept in `PolestarUIDB.pos`), `ns.WindowMenu`, `ns.Plain`,
+  bars; dragged, kept per Edit Mode layout in `PolestarUIDB.places`, `ns.Place`;
+  [movers.md](../movers.md)), `ns.WindowMenu`, `ns.Plain`,
   `ns.Compact`, `ns.TopNav(f, {})` for the search ("Search the bags",
   `C_Container.SetItemSearch`; closing ours clears it only if ours set it).
-  Height fits the bags, 600 at most, then the body scrolls.
+  Height fits every slot, never a scrollbar: on a screen too short it takes more columns, then smaller wells (see Fit).
 - **Band:** "Bags", subtitle "Name · n of m free." (`ns.PlayerText`, free
   and total over the backpack and bags 1-4, counted from empty slots, so no
   secret free count is read).
-- **First row:** the equipped bags (backpack, bags 1-4, reagent bag; 28px
-  wells, icon and `SetInventoryItem` tooltip only) and the money (`ns.Money`).
+- **Tab row:** the equipped bags (backpack, bags 1-4, reagent bag; 28px
+  wells, icon and `SetInventoryItem` tooltip only) at the left, the search
+  right of them (its width 120-200, whatever room the strip leaves: 132 at
+  the narrowest, 11 columns of 28px wells, so the strip never moves under
+  it). No row of its own in the body; the grid starts 16 under the tab row.
+  The money (`ns.Money`) is the footer's right end, Clean up its left.
 - **Grid (combined, `combinedBags` 1):** one grid: backpack and bags 1-4,
   then the reagent bag on a new row, then the keyring (while
   `C_ActionBar.ShouldShowKeyring()` and `showKeyring`) on a new row
@@ -37,7 +42,7 @@ Made with the `stock-to-polestar` skill.
   grid, and the "..." menu (Combine bags, Use game window); no strip (the
   game's bag bar is on screen) and no free count, as stock. Bags 1-4 and the
   reagent bag are `PolestarUIBagsBag<n>`, the keyring
-  `PolestarUIBagsKeyring`. Each is `ns.Float`ed (its own `PolestarUIDB.pos`
+  `PolestarUIBagsKeyring`. Each is `ns.Float`ed (its own place per layout
   and Move frames label: "Backpack", "Bag 1".."Bag 4", "Reagent bag",
   "Keyring"); the shown ones stack as `UpdateContainerFrameAnchors`: in open
   order, up from the bottom right (`-(right bars + 10)`, 85), 8 apart, a new
@@ -65,8 +70,9 @@ Made with the `stock-to-polestar` skill.
   `IsMovable` refuse), Move frames shows no box (`ns.Float(f, label,
   enabled)`, the mover spec's `enabled`), and a saved place is ignored but
   kept. Unlocked: each drags (head; the shell's header for the combined
-  one) and Move frames places it, a saved place is kept and the stack
-  skips it; one never dragged still stacks. Locking again snaps them all
+  one) and Move frames places it; one with a place in the active layout
+  goes there on every restack (also after locking and unlocking, and on a
+  layout switch through `ns.OnPlaces`); one never placed still stacks. Locking again snaps them all
   back (`M.Restack`). Switched by "Unlock bags" / "Lock bags" in the
   "..." menu (combined window and separate backpack), `/pui bagdock on|off`,
   and "Dock bags" under Docking on our settings page.
@@ -85,7 +91,7 @@ Made with the `stock-to-polestar` skill.
   right-click on a strip bag opens that bag's menu (stock's combined
   portrait lists every bag as a submenu); the strip's tooltip lists its
   filters too. Not built: the stock portrait's filter icon.
-- **Footer:** "Clean up" (`UI_BAG_SORTING_01`, `C_Container.SortBags`).
+- **Footer:** "Clean up" at the left (`UI_BAG_SORTING_01`, `C_Container.SortBags`), the money at the right.
 - **"..." menu:** "Combine bags" / "Separate bags" (`combinedBags`), on the
   combined window and the separate backpack's, then "Use game window" (live: ours closes, the game's keys
   and bag bar show the stock bags at once). Switching is live, as
@@ -139,10 +145,138 @@ Made with the `stock-to-polestar` skill.
   lights (it was the stock `OnShow`'s); with the Bag bar module on, every
   bag bar slot wears the accent while ours shows instead
   ([bagbar.md](bagbar.md)).
+- **Categories (Baganator-style, phase 1; `Modules/BagCategories.lua`):**
+  the combined window has two views, `PolestarUIDB.bags.view`: `"grid"`
+  (by bag, as above; the default) and `"categories"`, switched by "Sort into
+  categories" (a checked row) in its "..." menu (combined look only; the
+  separate look stays a window per bag). `ns.BagsDB()` fills the defaults
+  (`view = "grid"`, `columns = 11`, `ilvl = true`, `sellJunk = false`);
+  `ns.BagsRefresh()` lays the shown windows out again after a setting
+  changes. Groups, in the window's order (`Cat.GROUPS`): Recent, Quest
+  items, Consumables, Weapons, Armor, Reagents, Trade goods, Keys, Other,
+  Junk, Empty. `Cat.Of(bag, slot, info, recent)` picks the first test of
+  `Cat.PRIORITY` (recent, quest, junk, key, consumable, weapon, armor,
+  reagent, trade goods; else Other) from `C_Item.GetItemInfoInstant`'s class
+  (no item loading), the slot's quest info and
+  `C_Container.GetContainerItemEquipmentSetInfo`: a grey quest or
+  equipment-set item is never Junk; Recent is our `C_NewItems` set. Before
+  the built-in tests (phase 2): a pin (by item ID), then the custom groups
+  in the window's order. Each group: a plain `W.SectionHeader` (name and
+  count, 30 high), its slots in bag order under it. Groups pack side by
+  side (phase 2), in `Cat.Order()`: each as wide as its wells, or its
+  heading's text if wider, 12 apart; one that does not fit the row starts
+  the next row, 8 under the tallest group of the row; one wider than the
+  grid takes its own rows. The wells are the same stock template wells
+  (rule 18), only placed elsewhere; a well not placed is hidden after the
+  pass (one shown again in the same pass never runs its `OnHide`).
+- **Free tile (phase 2):** the Empty group shows one tile per kind of bag
+  (bags 0-4, the reagent bag, the keyring), each the first empty slot of
+  its kind (a real template well: an item dropped or clicked on it goes in
+  that slot), its count and "free" on a frame of ours; the other empty
+  slots are hidden. Tooltip: "n free", which bag. The heading counts every
+  free slot. Repainted in place (`BAG_UPDATE_DELAYED`), only the counts
+  change; in combat an item landing on the tile shows there (count hidden)
+  and no other slot takes its place until the next grouping. Slots emptied
+  while the window shows stay gaps in their group (as phase 1).
+- **Groups the player shapes (phase 2, `PolestarUIDB.bags`: `custom`
+  {key = {name, search}}, `pins` {itemID = key}, `names` {key = name},
+  `collapsed` {key = true}, `order` {keys}; `ns.BagsDB()` makes the
+  tables):** a heading takes the mouse: a click folds the group to its
+  heading (text muted; the count stays) and back; an item on the cursor
+  (picked up from a well) dropped or clicked on a heading is pinned to that
+  group (not Recent or Empty) and put back (`ClearCursor`); a right-click
+  opens its menu: Fold/Show, Move earlier, Move later, Rename... (a
+  built-in group; empty gives its own name back) or Edit... (a custom one:
+  name and search), Unpin n items, Delete group (custom; asked first, its
+  pins dropped), New group.... "New group..." is in the window's "..."
+  menu too (categories view only): Polestar's dialog with a name and a
+  search field (`PolestarUIBagsGroupEditor`, `ns.ModalWith`); a new group
+  goes first. Any change to groups or pins regroups every bag, recent
+  items too (`regroup(true)`), through `ns.AfterCombat(.., "bagsRegroup")`:
+  in combat it waits for the fight's end. Also (phase 3; `colors` {key =
+  token}, `hidden` {key = true}): the heading menu's "Colour" (a second menu
+  of Default and the `Cat.COLORS` Theme tokens: accent, success, warning,
+  danger, manual, skipped; the heading text follows the scheme through
+  `W.Color`, muted while folded) and "Hide group" (built-in groups but
+  Other and Empty: `Cat.CanHide`; `Cat.Of` skips a hidden group's test and
+  a pin to it, so its items fall to the next match or Other; the window's
+  "..." menu lists a "Hidden groups" heading with a "Show <name>" row each).
+  A heading dragged onto another (`RegisterForDrag`, our frame, dimmed
+  while dragged; on drop the heading under the mouse by `IsMouseOver`)
+  takes its place (`Cat.MoveTo`); the drop's own mouse-up is ignored
+  (`psDragEnd`). Not built: import/export.
+- **Search (phase 2, `BagCategories.lua`):** both looks' search boxes. Text
+  with our syntax (`Cat.IsQuery`: `& | ; ! #`, `q<op>`, `ilvl`) is ours: the
+  client's search is cleared and each well dims by our test of its facts
+  (`Cat.Facts`: name from the link, the instant info's class, subclass and
+  slot names, quality, quest, set, new; never an item load); an item whose
+  facts are secret keeps its dimming. Plain words stay the client's search
+  (it also reads tooltips). Syntax: a word matches the name or the kind
+  (and our keywords: junk, quest, new/recent, set, gear, weapon, armor,
+  consumable, reagent, trade/tradegoods, key, container/bag, gem, recipe,
+  ammo, quiver, misc; a trailing s allowed), `#word` the kind and keywords
+  only, `q>rare` (`> >= < <= = :`, a quality name or number), `ilvl>50`,
+  `ilvl20-30`, `!` not, `&` or a space and, `|` or `;` or, `( )` group (a
+  small recursive parser: or, and, not, term; an unclosed `(` closes at the
+  end, a stray `)` is dropped, an empty term is nothing). Binding words
+  (`bop`, `boe`, `bou`, `soulbound`, `boa`/`account`/`warbound`/
+  `accountbound`): the client's bindType (`C_Item.GetItemInfo`'s 14th value,
+  `Enum.ItemBind`; kept by item ID once known, an item not loaded answers
+  nothing) with the slot's `isBound` (clean only): boe = bind on equip and
+  not yet bound, bop = bind on pickup, bou likewise not yet bound, soulbound
+  = bound and not an account bind, boa = bindType 7-9.
+  Custom groups use the same test. Not built: "done". Columns:
+  `PolestarUIDB.bags.columns` (11-20, both views; narrower would cut the band's subtitle), the window's width
+  follows.
+  Grouping: out of combat only, per changed bag: `BAG_UPDATE(bag)` marks it,
+  `BAG_UPDATE_DELAYED` groups the marked bags (`ns.AfterCombat(fn,
+  "bagsRegroup")`: in combat, once it ends), open or closed, so a window
+  first opened mid-fight shows the groups worked out before it; an open
+  window is laid out again only if a slot changed group. In combat a slot
+  is repainted where it sits (secret values through `ns.Clean`; an item
+  whose ID is secret keeps its group). While the window shows, a slot
+  emptied stays in its group (a gap: nothing slides under the cursor while
+  selling) and a recent item stays Recent; closing ends both.
+- **Place scale (phase 3):** every bag window's scale is its own (the
+  shell's or `buildBag`'s Menu scale) times `ns.PlaceScale("PolestarUIBags")`
+  (Settings' "Bags scale" slider; one key for the combined window and all
+  the separate ones). `userScale` hooks each window's `SetScale` (`psBase`:
+  what the shell set) and multiplies; Bags.lua wraps `ns.SetPlaceScale` to
+  rescale and restack when that key is set, and `ns.OnPlaces` rescales on
+  a layout switch. The windows are not `scaled` in `ns.Place`: that sets the
+  scale to the place scale alone and would drop the Menu scale. Move
+  frames' box exists only while unlocked (`ns.Float`'s `enabled`); a box
+  while docked needs the stack itself to be a placed piece (not built).
+- **Marks (ours, never the template's keys):** the item level on weapons
+  and armor (`C_Item.GetDetailedItemLevelInfo` on the clean link, kept by
+  link, none under 2; top left, `number` font; `PolestarUIDB.bags.ilvl`),
+  and a coin (`bags-junkcoin`, 14, top right) on a grey item unless a quest
+  needs it (the slot's quest info, or `Polestar.API.IsItemNeeded`) or it
+  sells for nothing (shown always, not only at a vendor as the stock
+  `UpdateJunkItem`).
+- **Polestar's marks (`Polestar.API.PaintBagButton`, Polestar 0.4.5,
+  feature-detected):** its quest mark (top right), upgrade arrow (top left),
+  step glow and keep lock (bottom left), as on the stock bags: textures it
+  makes on the well, no key written into the template's table (so rule-safe
+  on `ContainerFrameItemButtonTemplate`). `paintSlot` hands a well over only
+  when its item changed (`w.psMarked`, the link last handed; "" empty); a
+  secret link (combat) keeps the marks, as Polestar would read the slot,
+  secret too, and clear them. Polestar repaints the handed wells on screen
+  itself when a mark changes (quest log, guide step, gear), so we listen to
+  nothing more. Its own hooks paint only the stock `ContainerFrame`s, never
+  ours: no double paint. Known overlap: its 20 px upgrade arrow (OVERLAY 3)
+  sits over our item level text (top left); its glow and leftover rings are
+  sized to the well when first made (the combined window's shrink to 32/28
+  is not followed).
+- **Sell junk on open (`Modules/Merchant.lua`, `PolestarUIDB.bags.sellJunk`,
+  default off):** the vendor's open runs the client's
+  `C_MerchantFrame.SellAllJunkItems` (the footer's Sell junk, without
+  asking) when there is junk; skipped while Polestar's own "Sell grey items"
+  (`Polestar.QoL.On("sellJunk")`, on by default) is on.
 - **Not built yet** (stage 2/3 below): the reagent bag and keyring as their
   own windows in the combined look, the strip's equip/pick-up/hover light/filter menu, the backpack's
   locked extra slots, currencies, junk coin, crafting quality and warbound
-  overlays, Polestar's upgrade arrow, step glow and quest mark. The split is
+  overlays. The split is
   the template's stock `StackSplitFrame` (decided); no search sync with the
   Bank (decided).
 - **Updates:** each event repaints only what it changed, as the stock
@@ -158,7 +292,7 @@ Made with the `stock-to-polestar` skill.
 - **Scenes:** `bags`, `bags-docked` (the stack without a gap, drag refused while docked, unlock, a drop kept, `/pui bagdock on` snapping back, the combined window's place and drag), `bags-separate` (keys, bag bar, B, the backpack's search and sort, sizes, the stack, bag settings, a
   dragged window, the menu's swap both ways), `bags-barclick`, `bags-combat`, `bags-npc`,
   `bags-targeting`, `bags-off`, `bags-sort` (the events of a sort, by item
-  reads counted), and the second `auction-bags` panel.
+  reads counted), and the second `auction-bags` panel; `bags-categories` (groups, priority over Junk, headings packed side by side, free tiles, gaps while open, the menu switch, columns), `bags-categories-combat` (an item landing on the free tile mid-fight), `bags-search-syntax`, `bags-search-bind` (binding words, parentheses and the parser, a secret item in combat), `bags-groups-look` (colour, hide and show, heading drag, the place scale), `bags-custom` (a new group, a refused one, pins in and out of combat, unpin, fold, move, rename, delete), `bags-ilvl` (with a stand-in Polestar quest mark through `PaintBagButton`), and `merchant-junk` (Merchant).
 
 ## Plan: the player's bags -> Polestar
 
@@ -197,8 +331,12 @@ none is open.
 - **Shell:** `ns.Shell(NAME, { width = 484, searchPlaceholder = "Search the bags", onSearch })`,
   `ns.WindowMenu(f, "bags", options)`, `ns.Plain(f)`, `ns.Compact(f)`,
   `Polestar.CloseOnEscape(NAME)`. The grid is Bank's (11 columns, 36px wells,
-  4 apart), so as wide as the grid needs: 484 = 436 + 2 × 24 pad + 2 edge (computed from COLS, SIZE, GAP; no scrollbar gutter, it sits in the pad). Height fits the rows, at most 600; past that
-  the body scrolls (`W.ShellBody`).
+  4 apart), so as wide as the grid needs: 484 = 436 + 2 × 24 pad + 2 edge (computed from COLS, SIZE, GAP; no scrollbar gutter, it sits in the pad). Height fits every row: the window never scrolls and shows no scrollbar.
+  Fit (`fitMain`, run by `relayout`: a bag change, a setting, `ns.BagsRefresh`, a scale change): the room is UIParent's height in the window's own scale
+  less 60. Too tall at the chosen columns, it widens to the fewest columns that fit (binary search, up to the screen's width less 60), then repeats at
+  well sizes 32 and 28; past that it keeps the smallest wells at the widest width and overflows the bottom, clamped to the screen. The chosen columns
+  (`PolestarUIDB.bags.columns`) are the normal width and return once the room is there. Separate bag windows are 4 columns and never scroll.
+  Scene `bags-fit`.
 - **Not docked.** The stock bags are no UI panel (no `UIPanelLayout`); ours
   opened beside Merchant or Bank must not push them or be closed by the dock
   as "oldest". New Core helper `ns.Float(f)`: the dock's `offLayer` (parent
@@ -247,7 +385,7 @@ none is open.
 | Locked, search miss | desaturated (`ns.PaintItem` desat), alpha 0.25 on `isFiltered` | `paintSlot` in `Bank.lua` | — |
 | Item context dim `ItemContextOverlay` (socketing, scrapper) | the template's own (ItemButton updates it on its context events) | — | Check it shows in the stub; restyle not needed |
 | Crafting quality pips, warbound overlay `IconOverlay` | the template's, through `SetItemButtonQuality(w, quality, link)` | ItemButton mixin | Then fade `IconBorder` again (that call shows it) |
-| Upgrade arrow `UpgradeIcon` | Polestar's verdict on the template's arrow | `Polestar.Gear.Bags.IsOn()` / `.IsUpgrade(link)`, feature-detected | Polestar draws its arrow, step glow and quest mark only on the stock bags, Baganator (`Gear/Bags.lua`, `QoL/BagGlow.lua`, `Quests/BagMarks.lua`): ours is a fourth view, painted from `Polestar.QoL.BagGlow.Items(...)` and `Polestar.QuestDB.IsItemNeeded(id)` (with `qol.questBagMarks`), repainted on the events those files listen to. Never edit Polestar |
+| Upgrade arrow `UpgradeIcon` | Polestar's own arrow, step glow, keep lock and quest mark on our well | `Polestar.API.PaintBagButton(w, bag, slot, link)` (0.4.5), feature-detected | Built (Marks, above): Polestar paints and repaints them; we hand a well over when its item changes. Never edit Polestar |
 | Split `StackSplitFrame` (opened by the template's `OnModifiedClick`) | **left stock** (a shared dialog, as StaticPopup) | — | Bank uses a Polestar stepper; ours cannot without taking the template's click (Taint) |
 | Bag bar slots (`BaseBagSlotButtonMixin`: click puts the cursor item in, else toggles; drag picks the bag up; tooltip with filters) | the first-row strip: wells with the bag's icon | `C_Container.ContainerIDToInventoryID`, `GameTooltip:SetInventoryItem`; `PutItemInBag(inv)`/`PutItemInBackpack()`, `PickupBagFromSlot(inv)` through `ns.Pickup`; `wireBag` in `Bank.lua` | Hover lights that bag's wells (the stock `BagSlot.OnEnter` highlight, Bank's `glow`). Click in the separate look toggles the bag's section. Check 6 (not protected) |
 | Bag menu (`PortraitButton` dropdown: Assign to, Ignore clean up, Exclude from junk sell) | right-click a strip well: `W.ShowMenu` with `checked` items | `C_Container.Get/SetBagSlotFlag`, `Get/SetBackpackAutosortDisabled`, `Get/SetBackpackSellJunkDisabled` (`ContainerFrame_AddButtons_BagFilters`, `_BagCleanup`) | Flat, no submenus: one menu per bag fits. Backpack, profession and reagent bags take no filter (`ContainerFrame_CanContainerUseFilterMenu`). Redraw after (rule 6) |
