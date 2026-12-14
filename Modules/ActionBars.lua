@@ -81,12 +81,82 @@ local function dotted(fs)
 	return RANGE_INDICATOR ~= nil and ns.Clean(t) == RANGE_INDICATOR
 end
 
+-- The game writes the key into a fixed box (ActionButton.lua: SetSize(width - 8, 10)) sized for
+-- its narrow Arial, and spells some keys out ("s-Mouse Wheel Up"): in Polestar's wider face they
+-- were cut to "s-M…". The box and its text are the game's (rule 16: no SetSize or SetText on it),
+-- so a key that does not fit first shrinks (to MIN_KEY); one still too wide is faded (SetAlpha, which
+-- the game never writes on it) and a string of ours over it says it short ("sWU", "cM4"), following
+-- the stock key's text, shown state and colour (red out of range) from tick.
+local MIN_KEY = 9 -- the smallest key size; a key that cannot fit at it is cut as the game would
+local SHORT = { { "KEY_MOUSEWHEELUP", "Mouse Wheel Up", "WU" }, { "KEY_MOUSEWHEELDOWN", "Mouse Wheel Down", "WD" },
+	{ "KEY_BUTTON3", "Middle Mouse", "M3" }, { "KEY_SPACE", "Spacebar", "Sp" }, { "KEY_PAGEUP", "Page Up", "PU" },
+	{ "KEY_PAGEDOWN", "Page Down", "PD" }, { "KEY_INSERT", "Insert", "Ins" }, { "KEY_DELETE", "Delete", "Del" } }
+for i = 4, 31 do SHORT[#SHORT + 1] = { "KEY_BUTTON" .. i, "Mouse Button " .. i, "M" .. i } end
+for i = 0, 9 do SHORT[#SHORT + 1] = { "KEY_NUMPAD" .. i, "Num Pad " .. i, "N" .. i } end
+-- The key said short: each spelt-out key name (the client's own string, else the English) as above.
+local function shortKey(t)
+	for _, k in ipairs(SHORT) do
+		local name = rawget(_G, k[1]) or k[2]
+		local a, b = t:find(name, 1, true)
+		if a then t = t:sub(1, a - 1) .. k[3] .. t:sub(b + 1) end
+	end
+	return t
+end
+-- The face on fs at the game's size, shrunk until its text fits w; -> whether it fits.
+local function fit(fs, face, size, flags, w)
+	Theme.SetFace(fs, face, size, flags)
+	local tw = fs:GetUnboundedStringWidth()
+	if w <= 0 or tw <= w then return true end
+	local n = math.max(MIN_KEY, math.floor(size * w / tw))
+	Theme.SetFace(fs, face, n, flags)
+	return n * tw / size <= w
+end
+-- The string of ours over the faded key: its shown state and colour, as the game's.
+-- (The game colours it with SetVertexColor; its text colour is set once, with the face.)
+local function follow(f)
+	local o, shown = f.over, f.fs:IsShown()
+	local r, g, b = f.fs:GetVertexColor()
+	if shown == o:IsShown() and r == f.r and g == f.g and b == f.b then return end
+	f.r, f.g, f.b = r, g, b
+	o:SetShown(shown)
+	o:SetVertexColor(r, g, b)
+end
 local function setFace(f, shown)
 	local s = f.stock
 	if not s[1] then return end
+	f.text = f.dot and f.fs:GetText() or nil
 	f.isDot = f.dot and dotted(f.fs) or false
 	local ours = shown and not f.isDot
-	Theme.SetFace(f.fs, ours and (Theme.FontSpec(f.role)) or s[1], s[2], (shown and f.flags) or s[3] or "")
+	local face, flags = ours and (Theme.FontSpec(f.role)) or s[1], (shown and f.flags) or s[3] or ""
+	local short
+	if ours and f.dot then
+		local t, w = ns.Clean(f.text) or "", f.fs:GetWidth()
+		if not fit(f.fs, face, s[2], flags, w) and (f.over or not InCombatLockdown()) then
+			short = shortKey(t)
+			if not f.over then
+				f.over = f.fs:GetParent():CreateFontString(nil, "OVERLAY")
+				Theme.SetFace(f.over, face, s[2], flags) -- a font before its text (rule 2)
+				f.over:SetPoint("TOPRIGHT", f.fs, "TOPRIGHT")
+				f.over:SetJustifyH("RIGHT")
+				f.over:SetWordWrap(false)
+			end
+			f.over:SetWidth(w)
+			f.over:SetText(short)
+			-- Still too wide: the modifiers' hyphens go too ("c-M4" -> "cM4").
+			if not fit(f.over, face, s[2], flags, w) then
+				f.over:SetText((short:gsub("(%a)%-", "%1")))
+				fit(f.over, face, s[2], flags, w)
+			end
+			f.over:SetTextColor(f.fs:GetTextColor())
+			f.r = nil
+			follow(f)
+		end
+	else
+		Theme.SetFace(f.fs, face, s[2], flags)
+	end
+	if f.dot then f.fs:SetAlpha(short and 0 or 1) end
+	if f.over and not short then f.over:Hide() end
+	f.short = short
 end
 
 -- Checked, or lit by the caller's own test (`l.lit`: the bag bar's open bags).
@@ -169,9 +239,9 @@ local function tick(b)
 	-- An item button's new icon resets its coords (SetItemButtonTexture: SetTexCoord(0, 1, 0, 1)).
 	-- (Coords come back as float32: compared loosely.)
 	if math.abs((l.icon:GetTexCoord() or 0) - CROP) > 1e-3 then l.icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
-	-- The key turned into the range dot or back (no event says so).
+	-- A new key, or the range dot and back (no event says so): its face and fit again.
 	for _, f in ipairs(l.fonts) do
-		if f.dot and dotted(f.fs) ~= f.isDot then setFace(f, true) end
+		if f.dot and f.fs:GetText() ~= f.text then setFace(f, true) elseif f.short then follow(f) end
 	end
 end
 

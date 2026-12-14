@@ -104,7 +104,7 @@ Polestar.RegisterEvent("UNIT_NAME_UPDATE", function(_, unit) if unit == "player"
 -- combat: a set asked for then goes on when the fight ends.
 
 local SET_H, QUESTION = 36, 134400 -- INV_Misc_QuestionMark
-local selectedSet, pendingSet
+local selectedSet
 local ignored = {} -- slot -> left out when the chosen set is saved
 
 -- Chooses a set: the slots it leaves out are left out of its next save, as
@@ -128,7 +128,7 @@ local function equipSet(id)
 	if not id then return end
 	local name = setInfo(id)
 	if InCombatLockdown() then
-		pendingSet = id
+		ns.AfterCombat(function() equipSet(id) end, "equipSet")
 		DEFAULT_CHAT_FRAME:AddMessage(("Polestar: UI: %s goes on when the fight ends."):format(name or ""))
 		return
 	end
@@ -318,11 +318,6 @@ Polestar.RegisterEvent("EQUIPMENT_SWAP_FINISHED", function(_, completed, id)
 		selectSet(id)
 	end
 	refresh()
-end)
-Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function()
-	local id = pendingSet
-	pendingSet = nil
-	if id then equipSet(id) end
 end)
 
 ---------------------------------------------------------------------------

@@ -103,6 +103,10 @@ local function button(name, parent, size, i, filled)
 	overlay:SetFrameLevel(500)
 	b.TextOverlayContainer = overlay
 	b.HotKey = text(overlay, KEYS[i] or "", 12, "OUTLINE", 0.6, 0.6, 0.6)
+	-- ActionButton.lua's keyboard box: SetSize(frameWidth - 8, 10), right-justified (the template);
+	-- its width only (the client draws the one line past the 10 high box, the preview would flag it).
+	b.HotKey:SetWidth(size - 8)
+	b.HotKey:SetJustifyH("RIGHT")
 	b.HotKey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -5)
 	b.Count = text(overlay, "", 12, "OUTLINE")
 	b.Count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -5, 5)

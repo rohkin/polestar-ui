@@ -308,6 +308,7 @@ local function build(uf, label)
 	local hc = CreateFrame("Frame", nil, uf)
 	uf.HealthBarsContainer = hc
 	local hb = CreateFrame("StatusBar", nil, hc)
+	Mixin(hb, NamePlateHealthBarMixin) -- copied when the bar is made, as the template's mixin
 	hc.healthBar, uf.healthBar = hb, hb
 	hb:SetAllPoints(hc)
 	hb:SetStatusBarTexture(WHITE)
@@ -503,6 +504,11 @@ stub.anchorRuns = 0
 NamePlateUnitFrameMixin = rawget(_G, "NamePlateUnitFrameMixin") or {}
 local Mx = NamePlateUnitFrameMixin
 
+-- NamePlateHealthBarMixin:UpdateShownState (Blizzard_NamePlateHealthBar.lua): the bar shows unless the plate is
+-- widgets-only, a name-only friendly player or a game object (psShow, set by the game's code below).
+NamePlateHealthBarMixin = rawget(_G, "NamePlateHealthBarMixin") or {}
+function NamePlateHealthBarMixin:UpdateShownState() self:SetShown(self.psShow ~= false) end
+
 function Mx:UpdateAnchors()
 	stub.anchorRuns = stub.anchorRuns + 1
 	local style = STYLES[tonumber(stub.cvars.nameplateStyle) or 1] or STYLES[1]
@@ -615,9 +621,13 @@ function Mx:UpdateHealth()
 end
 
 -- CompactUnitFrame_UpdateName, called by name (a post-hook on the global runs after it).
+-- ShouldShowName: no name on a widgets-only plate.
 function CompactUnitFrame_UpdateName(frame)
 	local d = plateData(frame.unit)
-	if d then frame.name:SetText(d.secret and stub.secret(d.name or "") or d.name or "") end
+	if not d then return end
+	if d.widgetsOnly then return frame.name:Hide() end
+	frame.name:SetText(d.secret and stub.secret(d.name or "") or d.name or "")
+	frame.name:Show()
 end
 function Mx:UpdateName() CompactUnitFrame_UpdateName(self) end
 
@@ -705,9 +715,12 @@ function Mx:UpdateWidgetsOnly()
 	local d = plateData(self.unit)
 	local only = d ~= nil and d.widgetsOnly == true
 	local friendlyNameOnly = d and d.player and (d.reaction or 4) >= 5 and stub.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits == "1"
-	self.HealthBarsContainer:SetShown(not only and not friendlyNameOnly)
+	-- As UpdateWidgetsOnlyMode: the name and level first, the health bar's shown state after (SetWidgetsOnlyMode).
+	CompactUnitFrame_UpdateName(self)
+	CompactUnitFrame_UpdatePlayerLevelDiff(self)
+	self.healthBar.psShow = not only and not friendlyNameOnly
+	self.healthBar:UpdateShownState()
 	self.WidgetContainer:SetShown(only)
-	self.name:SetShown(not only)
 end
 
 function Mx:OnEvent(event, unit)

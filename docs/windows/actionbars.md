@@ -52,7 +52,18 @@ stock frame and nothing is moved, sized, shown or hidden.
   (`RANGE_INDICATOR`, "●", "•" in some locales) stays in the game's face:
   Fira Sans and Open Sans have no glyph for it (it drew as a box). A frame of
   ours compares the key's text with it each frame, as the game does, and
-  swaps the face when it turns. The count is never read
+  swaps the face when it turns. The game writes the key into a fixed box
+  (`SetSize(width - 8, 10)`, sized for its narrow Arial) and spells some keys
+  out ("s-Mouse Wheel Up", "c-Mouse Button 4"): in Polestar's wider face they
+  were cut to "s-M…". The box and its text stay the game's (no `SetSize` or
+  `SetText` on a stock region, rule 16). A key that does not fit shrinks (9 at
+  least); one still too wide is faded (`SetAlpha`, which the game never writes
+  on it) and a font string of ours over it says it short (the client's
+  `KEY_MOUSEWHEELUP`, `KEY_BUTTONn`, `KEY_NUMPADn`, `KEY_SPACE`, page, insert
+  and delete names as WU/WD, Mn, Nn, Sp, PU/PD, Ins, Del; the modifier's hyphen
+  dropped too while still too wide), following the stock key's shown state
+  and vertex colour (red out of range) each frame. The same per-frame text
+  compare refits a rebound key. The count is never read
   (secret in combat).
 - **Not changed:** the equipped item's green `Border` (its alpha is the
   game's: it writes it with the colour), the attack `Flash`, spell alerts and

@@ -177,6 +177,18 @@ unit already wears it.
   on the mixin table (`NamePlateUnitFrameMixin`) set at load, which reaches
   every frame the pool makes after it (the mixin is copied in when a frame is
   made; plates are made after login).
+- *The names follow the bar:* the game shows or hides the health bar in
+  `NamePlateHealthBarMixin:UpdateShownState` (widgets-only, name-only, a game
+  object), and in some paths after it names the plate:
+  `UpdateWidgetsOnlyMode` calls `CompactUnitFrame_UpdateName` and
+  `_UpdatePlayerLevelDiff` before `SetWidgetsOnlyMode`, and `OnUnitSet` ends
+  with `healthBar:SetUnit`. Our name hooks read the bar's old state there, so
+  a plate whose bar came back showed the game's name over our bar (and one
+  whose bar went kept the game's name faded: no name). A post-hook on that
+  mixin method (the fallback above, set in `Enable`) decides both names again
+  after each change (`label`; `owners` maps the bar to its `UnitFrame`). Not
+  an `OnShow` on our frame: it would run inside the game's call, before its
+  hit-test update, which tainted code may not make in combat.
 
 **Parts:**
 | Stock part | Ours | How | Gotcha |
@@ -266,7 +278,10 @@ the name inside),
 (a frame reused for another unit, no second set of ours, the new unit's health),
 `nameplates-colours` (threat on the edge not the fill, tapped, a secret
 identity: the target frame's fallback, no level read), `nameplates-forbidden` (never touched),
-`nameplates-combat` (a plate added and hurt mid-fight), `nameplates-cvars-off` (no
+`nameplates-combat` (a plate added and hurt mid-fight), `nameplates-names`
+(a widgets-only plate whose bar comes back after the game named it, twice,
+and a pooled frame from one: exactly one name at every step, ours; the stub
+names the plate before `UpdateShownState`, as the game does), `nameplates-cvars-off` (no
 plates, no CVar written), `nameplates-off` (everything back, live: its golden is the stock plate).
 The preview resolves sizes from anchors only when it draws, so the scenes
 check ours by its anchors and offsets; the picture itself is the golden.
@@ -289,7 +304,13 @@ Level Box on, it moves the game's bar; ours follows the containers either
 way); a plate whose identity is secret (a PvP match, an encounter) in the
 target frame's fallback colour; that the game's name and level badge stay
 faded through name, faction and level updates (the two global hooks) and
-that a name-only plate keeps the game's name; whether `BorderShield:IsShown()`
+that a name-only plate keeps the game's name; the name shown twice on an
+enemy plate (screenshot 2026-12-06, "Crimsonguard Flonion", no bar visible,
+neither copy with a level): one `UnitFrame` cannot show both (`label` sets
+our name's shown state and the game's alpha from one test), so either the
+game wrote the name's alpha with no hooked call after it (`SetVertexColor`
+shares the Alpha aspect with `SetAlpha`), or two frames showed the unit;
+check the plate's `UnitFrame` count and its `name:GetAlpha()` there; whether `BorderShield:IsShown()`
 and `UnitSpellTargetName` come back secret for an enemy cast (then our shield
 and target name stay off); the aura countdown's size after the client sets
 it (`SetCountdownFont`).

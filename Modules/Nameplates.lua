@@ -52,6 +52,7 @@ local DEFAULTS = { castIcon = false, castHeight = 10 }
 local HIGHLIGHTS = { { "CastTargetIndicator", "danger" }, { "ImportantCastIndicator", "warning" } }
 
 local looks = setmetatable({}, { __mode = "k" }) -- pooled UnitFrame -> our textures on it
+local owners = setmetatable({}, { __mode = "k" }) -- the game's health bar -> its UnitFrame (ours on it)
 local auraLooks = setmetatable({}, { __mode = "k" }) -- pooled aura item -> ours on it
 local casting = setmetatable({}, { __mode = "k" }) -- UnitFrame -> true while its cast bar may show
 local castLooks = setmetatable({}, { __mode = "k" }) -- stock cast bar -> CastLook's pieces on it
@@ -153,6 +154,7 @@ local function look(uf)
 	l.faded[#l.faded + 1] = fill
 	for _, t in ipairs(l.faded) do l.alphas[t] = t:GetAlpha() end
 	looks[uf] = l
+	owners[hb] = uf
 	return l
 end
 
@@ -655,6 +657,19 @@ function M.Enable()
 				if l and on() then fn(frame, l) end
 			end)
 		end
+	end
+	-- After the game shows or hides a plate's health bar (widgets-only, name-only, a game object). It does that after
+	-- naming the plate in some paths (UpdateWidgetsOnlyMode; a pooled frame's SetUnit, last), which left the game's name
+	-- on our bar or no name at all: both names are decided again from what shows. A post-hook on the mixin table,
+	-- copied into each bar the pool makes after login (rule 20's fallback; an OnShow of ours would run inside the
+	-- game's call, before its hit-test update).
+	local HB = rawget(_G, "NamePlateHealthBarMixin")
+	if HB and HB.UpdateShownState then
+		hooksecurefunc(HB, "UpdateShownState", function(hb)
+			local uf = owners[hb]
+			local l = uf and looks[uf]
+			if l and on() then label(uf, l) end
+		end)
 	end
 	Theme.OnChanged(function() if ns.Enabled(KEY) then M.Apply() end end, true)
 	M.Apply()
