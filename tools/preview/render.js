@@ -22,12 +22,21 @@ function readTGA(file) {
 	const b = fs.readFileSync(file);
 	const w = b.readUInt16LE(12), h = b.readUInt16LE(14);
 	const topLeft = (b[17] & 0x20) !== 0;
+	const bpp = b[16] >> 3, rle = b[2] === 10;
+	let s = 18 + b[0]; // past the ID field
+	const raw = Buffer.alloc(w * h * bpp);
+	if (!rle) b.copy(raw, 0, s, s + raw.length);
+	else for (let o = 0; o < raw.length;) {
+		const c = b[s++], n = (c & 0x7f) + 1;
+		if (c & 0x80) { for (let i = 0; i < n && o < raw.length; i++, o += bpp) b.copy(raw, o, s, s + bpp); s += bpp; }
+		else { const len = Math.min(n * bpp, raw.length - o); b.copy(raw, o, s, s + len); o += len; s += n * bpp; }
+	}
 	const px = Buffer.alloc(w * h * 4);
 	for (let y = 0; y < h; y++) {
 		const sy = topLeft ? y : h - 1 - y;
 		for (let x = 0; x < w; x++) {
-			const s = 18 + (sy * w + x) * 4, d = (y * w + x) * 4;
-			px[d] = b[s + 2]; px[d + 1] = b[s + 1]; px[d + 2] = b[s]; px[d + 3] = b[s + 3];
+			const r = (sy * w + x) * bpp, d = (y * w + x) * 4;
+			px[d] = raw[r + 2]; px[d + 1] = raw[r + 1]; px[d + 2] = raw[r]; px[d + 3] = bpp === 4 ? raw[r + 3] : 255;
 		}
 	}
 	return { w, h, px };

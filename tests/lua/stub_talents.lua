@@ -16,7 +16,22 @@ local data
 do
 	local dir = os.getenv("POLESTAR_DIR") or "../polestar"
 	local ns = { L = setmetatable({}, { __index = function(_, k) return k end }), Talents = {} }
-	function ns.Talents.Register(d) if d.class == "MAGE" then data = d end end
+	-- Old form: a table. Current form: (class, packed N/E lines, textsFn), as Polestar's Talents.lua decodes it.
+	function ns.Talents.Register(d, packed, texts)
+		if type(d) == "table" then if d.class == "MAGE" then data = d end return end
+		if d ~= "MAGE" then return end
+		data = { class = d, nodes = {}, edges = {}, specs = texts().specs }
+		local first = true
+		for line in packed:gmatch("[^\n]+") do
+			if first then first = false; data.tree = tonumber(line:match("^([^|]*)|"))
+			elseif line:sub(1, 1) == "N" then
+				local id, entry, mx, sp, spec, row, col, name = line:match("^N(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|(.*)$")
+				data.nodes[tonumber(id)] = { tonumber(entry), tonumber(mx), tonumber(sp), tonumber(spec), tonumber(row), tonumber(col), name }
+			elseif line:sub(1, 1) == "E" then
+				for a, b in line:gmatch("(%d+),(%d+)") do data.edges[#data.edges + 1] = { tonumber(a), tonumber(b) } end
+			end
+		end
+	end
 	assert(loadfile(dir .. "/addon/Polestar/Talents/Builds.lua"))("Polestar", ns)
 end
 

@@ -66,6 +66,7 @@ end
 -- is 1.25 units. The icon sits inside its well's border edges and under them,
 -- so it cannot cover an edge (ns.ItemWell).
 PixelUtil = { GetNearestPixelSize = function() return 1.25 end }
+stub.fire("UI_SCALE_CHANGED")
 -- A plain node far off: the trees keep their grid, the node draws far below them.
 stub.stray = {}
 PolestarUI.Show("talents")
@@ -111,6 +112,7 @@ PixelUtil = { GetNearestPixelSize = function(size, scale, least)
 	local k = 768 / 1080
 	return math.max(least or 0, math.floor(size * scale / k + 0.5)) * k / scale
 end }
+stub.fire("UI_SCALE_CHANGED")
 stub.stray = nil
 PolestarUI.Show("talents")
 for _, menu in ipairs({ 0.7, 1.4 }) do

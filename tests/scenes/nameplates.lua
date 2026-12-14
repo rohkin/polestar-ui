@@ -75,11 +75,13 @@ PixelUtil = { GetNearestPixelSize = function(size, scale, min)
 	local unit = 768 / 1080
 	return math.max(math.floor(size * scale / unit + 0.5), min or 0) * unit / scale
 end }
+stub.fire("UI_SCALE_CHANGED")
 elite.scale = 768 / 1080 * 0.8 * 1.2
 stub.targetPlate("nameplate1")
 local px = e.ground.edges[2]:GetHeight()
 assert(px ~= 1 and e.bar.points[1].x == px and e.bar.points[1].y == -px and e.bar.points[2].x == -px and e.bar.points[2].y == px,
 	"the bar's inset is not the hairline's thickness at a fractional scale: " .. px .. " vs " .. tostring(e.bar.points[1].x))
 PixelUtil, elite.scale = nil, nil
+stub.fire("UI_SCALE_CHANGED")
 stub.targetPlate("nameplate1")
 assert(e.bar.points[1].x == 1, "the bar's inset did not follow the scale back")
