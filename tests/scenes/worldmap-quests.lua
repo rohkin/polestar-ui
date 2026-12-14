@@ -166,7 +166,26 @@ toggle(9)
 assert(stub.cvars.showQuestObjectivesInLog == "0" and not row("Kobold Camp Cleanup").Goals:IsShown(), "objectives hidden")
 toggle(9)
 assert(row("Kobold Camp Cleanup").Goals:IsShown(), "objectives shown")
--- The addon's submenu, in place: Back first, its check keeps it open.
+-- The addon's submenu: a flyout beside its row (Polestar 0.5.0), its check
+-- keeps the menu and the flyout open, read anew; its click (a gamepad's way)
+-- still opens it in place, Back first.
+local W = Polestar.Widgets
+if W.MenuFlyout then
+	local function flyRows()
+		local fl, t = W.MenuFlyout(), {}
+		for _, r in ipairs(fl and fl.rows or {}) do if r:IsShown() then t[#t + 1] = r end end
+		return t
+	end
+	local function flyTexts() local t = {} for i, r in ipairs(flyRows()) do t[i] = tostring(r.psItem.text) end return table.concat(t, " | ") end
+	stub.RunScript(mrow("Test services…"), "OnEnter")
+	assert(W.MenuFlyout() and flyTexts() == "Show test pins | Go there" and M:IsShown() and f.Search:IsShown(), "the submenu flies out: " .. flyTexts())
+	flyRows()[1]:Click()
+	assert(stub.testPins and M:IsShown() and f.Search:IsShown() and W.MenuFlyout() and flyRows()[1].psItem.checked, "its check kept the menu and flyout open, read anew")
+	flyRows()[2]:Click()
+	assert(stub.wentThere and not M:IsShown(), "its button picked, the dropdown shut")
+	stub.wentThere, stub.testPins = nil, nil
+	mapMenu()
+end
 mrow("Test services…"):Click()
 assert(M:IsShown() and not f.Search:IsShown() and texts() == "Back | Show test pins | Go there" and seps() == 2, "the submenu in place: " .. texts())
 mrow("Show test pins"):Click()
