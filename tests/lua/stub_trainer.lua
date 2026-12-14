@@ -86,3 +86,23 @@ login:SetScript("OnEvent", function()
 	Polestar.Engine.IsClassTrainer = function(npc) return npc == 914 end
 	Polestar.Compat.GetNpcID = function(unit) return tonumber((select(6, strsplit("-", UnitGUID(unit) or "")))) end
 end)
+
+-- Polestar 0.5.0's trainer plan panel (UI/TrainerPanel.lua): with no stock
+-- ClassTrainerFrame shown it floats at the centre; Show(true) is its TRAINER_SHOW open.
+-- Polestar is set as it loads, so a scene calls stub.trainerPanel() after login.
+function stub.trainerPanel()
+	local F
+	local TP = {}
+	function TP.Frame() return F end
+	function TP.Show(docked)
+		if not F then F = CreateFrame("Frame", "PolestarTrainerPanel", UIParent); F:SetSize(280, 200) end
+		F.psFromTrainer = docked or nil
+		F:ClearAllPoints()
+		F:SetPoint("CENTER", UIParent, "CENTER", 220, 40)
+		F:Show()
+	end
+	function TP.Hide() if F then F:Hide() end end
+	Polestar.UI = Polestar.UI or {}
+	Polestar.UI.TrainerPanel = TP
+	return TP
+end

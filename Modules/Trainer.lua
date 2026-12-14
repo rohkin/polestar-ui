@@ -315,12 +315,31 @@ function paint()
 	W.ShellBody(f, 24 + math.max(#list, 1) * ROW_H + 24)
 end
 
+-- Polestar's trainer plan panel (0.5.0, newer than our minimum) docks to the stock
+-- ClassTrainerFrame, which never shows here: it floats at the screen's centre.
+-- Dock it to ours as it does to the stock one (right edge, 8 out). Only the
+-- trainer's own open (psFromTrainer), not the /train one the player placed.
+local panelHooked
+local function dockPanel()
+	local tp = Polestar.UI and Polestar.UI.TrainerPanel
+	-- Hooked on our first show (the panel's Show follows ours, a tick after TRAINER_SHOW).
+	if tp and tp.Show and not panelHooked then
+		panelHooked = true
+		hooksecurefunc(tp, "Show", dockPanel)
+	end
+	local p = tp and tp.Frame and tp.Frame()
+	if not (p and p:IsShown() and p.psFromTrainer and f and f:IsShown()) then return end
+	p:ClearAllPoints()
+	p:SetPoint("TOPLEFT", f, "TOPRIGHT", 8, 0)
+end
+
 function M.Show()
 	if not f then build() end
 	cat, sel, query = ALL, nil, ""
 	f.Search:SetText("")
 	paint()
 	f:Show()
+	dockPanel() -- the panel can already be up (it shows a tick after TRAINER_SHOW)
 end
 
 function M.Enable()

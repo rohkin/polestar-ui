@@ -66,3 +66,20 @@ stub.trainer[2][8] = nil
 f:Hide()
 stub.interact(T.Trainer)
 stub.RunScript(rows[3], "OnClick")
+
+-- Polestar's trainer plan panel docks to ours, as to the stock frame (right edge, 8 out); its
+-- own /train open (not from the trainer) keeps its place.
+local TP = stub.trainerPanel()
+f:Hide()
+stub.interact(T.Trainer) -- hooks the panel as ours shows
+TP.Show(true)
+local p = TP.Frame()
+local pt, rel, relPt, x, y = p:GetPoint()
+assert(pt == "TOPLEFT" and rel == f and relPt == "TOPRIGHT" and x == 8 and y == 0, "plan panel not docked to ours: " .. tostring(pt) .. " " .. tostring(relPt))
+TP.Hide()
+TP.Show(false)
+assert(select(2, p:GetPoint()) ~= f, "the /train panel was docked")
+TP.Hide()
+f:Hide()
+stub.interact(T.Trainer)
+stub.RunScript(rows[3], "OnClick")

@@ -38,4 +38,14 @@ spell purchase (`QoL.Trainer.Start`) on purpose.
   button's for the slot. Redraws on `TRAINER_UPDATE`,
   `TRAINER_DESCRIPTION_UPDATE`, `TRAINER_SERVICE_INFO_NAME_UPDATE`, money and
   training points.
-- **Tests:** `stub_trainer.lua` (services with a header, categories and Categorize, the step and rank, training points, both open routes); scenes `trainer` (`TRAINER_SHOW` unregistered, the interaction taken, `ClassTrainerFrame` never shown, needs, header skipped), `trainer-filter` (filter, its count and Clear filters, Categorize, the search), `trainer-pet` (training points), `trainer-profession` (rank, next rank, no slot and the reason in Train's tooltip, a one-line row centred).
+- **Polestar's trainer panel** (0.5.0, `Polestar.UI.TrainerPanel`, the class trainer's
+  spell plan): it docks beside the stock `ClassTrainerFrame`, which never shows
+  here, so it would float at the screen's centre. `dockPanel` re-anchors it to
+  our right edge, 8 out (as Polestar's own `dockToTrainer`), after our show and
+  after every `TrainerPanel.Show` (post-hook, set on our first show), only
+  while it is up from the trainer (`psFromTrainer`; its `/train` open keeps its
+  place). It follows our window (anchored to it); Polestar hides it on
+  `TRAINER_CLOSED`. No panel (older Polestar, setting off): nothing happens.
+  Its content (a plan of what to buy and the riding saving) is not our list's, so
+  docking, not duplicating.
+- **Tests:** `stub_trainer.lua` (services with a header, categories and Categorize, the step and rank, training points, both open routes; `stub.trainerPanel()`, a stand-in for Polestar's panel); scenes `trainer` (`TRAINER_SHOW` unregistered, the interaction taken, `ClassTrainerFrame` never shown, needs, header skipped), `trainer-filter` (filter, its count and Clear filters, Categorize, the search), `trainer-pet` (training points), `trainer-profession` (rank, next rank, no slot and the reason in Train's tooltip, a one-line row centred).
