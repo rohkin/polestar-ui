@@ -74,6 +74,36 @@ end
 function ns.Say(msg) print("|cffe6ba66Polestar: UI|r " .. msg) end
 local say = ns.Say
 
+-- The game blocked or forbade a call of ours ("Interface action failed because
+-- of an AddOn"): one line naming it, once per function a session, so it is
+-- reported (docs/CLIENT.md, rule 4).
+local reported = {}
+local function onBlocked(_, addon, fn)
+	if addon ~= ADDON then return end
+	fn = tostring(fn)
+	if reported[fn] then return end
+	reported[fn] = true
+	say("the game blocked " .. fn .. ". Please report it.")
+end
+Polestar.RegisterEvent("ADDON_ACTION_BLOCKED", onBlocked)
+Polestar.RegisterEvent("ADDON_ACTION_FORBIDDEN", onBlocked)
+
+-- Runs fn now out of combat, else when the fight ends, in the order queued
+-- (rule 4); a `key` replaces the call queued earlier with that key.
+local afterCombat = {}
+function ns.AfterCombat(fn, key)
+	if not InCombatLockdown() then return fn() end
+	for _, q in ipairs(afterCombat) do
+		if key ~= nil and q.key == key then q.fn = fn return end
+	end
+	afterCombat[#afterCombat + 1] = { fn = fn, key = key }
+end
+Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	local q = afterCombat
+	afterCombat = {}
+	for _, e in ipairs(q) do xpcall(e.fn, geterrorhandler()) end
+end)
+
 -- Says why a blocked module stays off; true when it is.
 local function blocked(key)
 	local m = ns.modules[key]
@@ -90,6 +120,8 @@ function ns.Show(key, ...)
 end
 
 Polestar.OnLogin(function()
+	-- A first install (no saved data yet): the setup page opens once (Setup.lua).
+	ns.fresh = PolestarUIDB == nil
 	PolestarUIDB = PolestarUIDB or {}
 	PolestarUIDB.modules = PolestarUIDB.modules or {}
 	PolestarUIDB.pos = PolestarUIDB.pos or {}
@@ -105,15 +137,130 @@ Polestar.OnLogin(function()
 	end
 	local q = late
 	late = nil
-	for _, fn in ipairs(q) do fn() end
+	-- Each step on its own: one that errors is logged, the rest (and every module) still start.
+	local report = geterrorhandler()
+	for _, fn in ipairs(q) do xpcall(fn, report) end
 	for _, key in ipairs(ns.order) do
 		if ns.Enabled(key) then
 			ns.modules[key].psStarted = true
-			ns.modules[key].Enable()
+			xpcall(ns.modules[key].Enable, report)
 		end
 	end
 	if ns.WatchStock then ns.WatchStock() end
+	ns.AfterCombat(ns.AskClashes)
 end)
+
+-- Other addons that draw what a module of ours draws: { folder, our keys... }.
+-- Beside one, ours on and the pair not decided, one dialog at login asks
+-- whose to keep; the answer is kept in PolestarUIDB.clashes["<addon>:<key>"]
+-- ("ours" or "theirs"), never asked again. Theirs switches ours off (a saved
+-- choice, ns.Switch); the other addon is never touched. Bagnon and Baganator
+-- block our Bags and Bank outright (blockedBy, Addons/); Immersion, the
+-- auction addons and the plate addons in Nameplates.lua start ours off
+-- (defaultOff), so they ask only once ours was switched on.
+local FULL_UI = { "actionbars", "bagbar", "micromenu", "unitframes", "nameplates", "castbars", "auras", "chat",
+	"minimap", "tooltips", "statusbars", "bags", "bank" }
+ns.CLASHES = {
+	{ "ElvUI", unpack(FULL_UI) }, { "Tukui", unpack(FULL_UI) },
+	-- DaylightUI's core holds its windows, each its own switch there; its other parts are their own folders.
+	{ "DaylightUI", "character", "spellbook", "talents", "inspect", "crafting", "guild", "legacy", "groupfinder", "mail",
+		"social", "gossip", "questdialog", "merchant", "trainer" },
+	{ "DaylightUI_ActionBars", "actionbars" }, { "DaylightUI_AuctionHouse", "auction" }, { "DaylightUI_Bags", "bags", "bank" },
+	{ "DaylightUI_Buffs", "auras" }, { "DaylightUI_Chat", "chat" }, { "DaylightUI_InfoPanel", "statusbars", "damagemeter", "minimap" },
+	{ "DaylightUI_Nameplates", "nameplates" }, { "DaylightUI_Tooltip", "tooltips" }, { "DaylightUI_UnitFrames", "unitframes" }, { "DaylightUI_QoL", "lootfeed" },
+	{ "AdiBags", "bags", "bank" }, { "ArkInventory", "bags", "bank" }, { "BetterBags", "bags" }, { "Combuctor", "bags", "bank" },
+	{ "Bartender4", "actionbars", "bagbar", "micromenu" }, { "Dominos", "actionbars", "bagbar", "micromenu" },
+	{ "ShadowedUnitFrames", "unitframes" }, { "PitBull4", "unitframes" }, { "UnhaltedUnitFrames", "unitframes" },
+	{ "Plater", "nameplates" }, { "Platynator", "nameplates" }, { "Kui_Nameplates", "nameplates" }, { "TidyPlates_ThreatPlates", "nameplates" },
+	{ "Quartz", "castbars" },
+	{ "Prat-3.0", "chat" }, { "Glass", "chat" }, { "Chattynator", "chat" },
+	{ "Details", "damagemeter" }, { "Skada", "damagemeter" }, { "Recount", "damagemeter" },
+	{ "SexyMap", "minimap" }, { "TipTac", "tooltips" }, { "TinyTooltip", "tooltips" },
+}
+
+-- The undecided clashes: modules beside the same addons share a row,
+-- { keys = {...}, addons = {...} }, in the list's order.
+function ns.Clashes()
+	local A = C_AddOns or {}
+	local loaded = A.IsAddOnLoaded or IsAddOnLoaded
+	local decided = PolestarUIDB.clashes or {}
+	local byKey, keys = {}, {}
+	for _, c in ipairs(ns.CLASHES) do
+		if loaded and loaded(c[1]) then
+			for i = 2, #c do
+				local key = c[i]
+				if ns.modules[key] and ns.Enabled(key) and not decided[c[1] .. ":" .. key] then
+					if not byKey[key] then byKey[key], keys[#keys + 1] = {}, key end
+					table.insert(byKey[key], c[1])
+				end
+			end
+		end
+	end
+	local rows, bySet = {}, {}
+	for _, key in ipairs(keys) do
+		local set = table.concat(byKey[key], ",")
+		local row = bySet[set]
+		if not row then
+			row = { keys = {}, addons = byKey[key] }
+			bySet[set], rows[#rows + 1] = row, row
+		end
+		row.keys[#row.keys + 1] = key
+	end
+	return rows
+end
+
+-- The dialog: a switch per row, on keeping Polestar's; Save remembers each
+-- and switches ours off where the other addon's is kept. Ask later (or
+-- Escape) remembers nothing.
+local BODY_W = 352
+function ns.AskClashes()
+	local list = ns.Clashes()
+	if #list == 0 then return end
+	local W = Polestar.Widgets
+	local body = CreateFrame("Frame", nil, UIParent)
+	local y = 0
+	for _, row in ipairs(list) do
+		row.keep = true
+		local names = {}
+		for i, key in ipairs(row.keys) do names[i] = (ns.LABELS and ns.LABELS[key]) or key end
+		local others = table.concat(row.addons, ", "):gsub("_", " ")
+		local label = W.Text(body, "label", "text")
+		label:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -y)
+		label:SetWidth(BODY_W - 60)
+		label:SetJustifyH("LEFT")
+		label:SetWordWrap(true)
+		-- The other addon on the row itself: the state line names it only once switched off.
+		label:SetText(table.concat(names, ", ") .. " — " .. others)
+		local state = W.Text(body, "small", "textMuted")
+		state:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
+		local function paint() state:SetText(row.keep and "Polestar's" or others .. "'s (Polestar's off)") end
+		local sw = W.Switch(body, function() return row.keep end, function(v) row.keep = v; paint() end,
+			"On: Polestar's. Off: " .. others .. "'s.")
+		sw:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -y)
+		row.switch = sw
+		paint()
+		y = y + math.ceil(label:GetStringHeight()) + 2 + math.ceil(state:GetStringHeight()) + 12
+	end
+	body:SetSize(BODY_W, y - 12)
+	ns.ModalWith({
+		title = "Other addons do the same job",
+		text = "These addons draw the same parts of the game as Polestar: UI. Pick whose to keep; the other addon is never turned off. /pui switches them later.",
+		action = "Save", cancel = "Ask later",
+		onAccept = function()
+			PolestarUIDB.clashes = PolestarUIDB.clashes or {}
+			for _, row in ipairs(list) do
+				for _, key in ipairs(row.keys) do
+					if not row.keep then ns.Switch(key, false) end
+					-- Refused in combat: still undecided, asked again next login.
+					if row.keep or not ns.Enabled(key) then
+						for _, a in ipairs(row.addons) do PolestarUIDB.clashes[a .. ":" .. key] = row.keep and "ours" or "theirs" end
+					end
+				end
+			end
+		end,
+	}, body)
+	ns.clashBody = body
+end
 
 -- Ends the shown tooltip with a hint of what the player can do here, in
 -- textMuted after a blank line (docs/DESIGN.md, "Header").
@@ -312,32 +459,41 @@ end
 -- (Menu.PopulateDescription), so what other addons add under its tag
 -- (Menu.ModifyMenu) comes too; nothing of the game's menu frames is shown.
 -- Titles are headings, dividers and spacers separators, checkboxes and radios
--- checked rows, a submenu a "…" row that opens it in place, a "Back" row
--- first (Polestar has one menu frame, no flyouts). A click picks the entry
--- as the game's menu would (its responder, then its MenuResponse): Open and
--- Refresh show the level again, regenerated so checks are read anew; Close
--- goes up one level; nil and CloseAll leave it shut. `show(items, depth)`
+-- checked rows, a submenu a "…" row whose list flies out beside it (Polestar
+-- 0.5.0's item.flyout; one level: a submenu inside a flyout, and every
+-- submenu before 0.5.0, opens in place with a "Back" row first). A click
+-- picks the entry as the game's menu would (its responder, then its
+-- MenuResponse): Open and Refresh show the level again, regenerated so checks
+-- are read anew (a flyout's opened again); Close goes up one level (a
+-- flyout's: its menu); nil and CloseAll leave it shut. `show(items, depth)`
 -- shows one level (ns.FilterMenu or W.ShowMenu) and returns the menu.
-function ns.GameMenu(owner, generator, show)
-	local path = {}
-	local open
-	local function hookRows(menu)
-		for _, row in ipairs(menu.rows) do
-			if not rawget(row, "psGameHooked") then
-				row.psGameHooked = true
-				-- The entry's own tooltip (its OnEnter), on our row.
-				row:HookScript("OnEnter", function(self)
-					local it = self.psItem
-					if it and it.psEnter then pcall(it.psEnter, self, it.psDesc) end
-				end)
-				row:HookScript("OnLeave", function(self)
-					local it = self.psItem
-					if it and it.psLeave then pcall(it.psLeave, self, it.psDesc) end
-				end)
-			end
+local function hookGameRows(menu)
+	local W = Polestar.Widgets
+	for _, row in ipairs(menu.rows) do
+		if not rawget(row, "psGameHooked") then
+			row.psGameHooked = true
+			-- The entry's own tooltip (its OnEnter), on our row; the flyout it opened gets the same.
+			row:HookScript("OnEnter", function(self)
+				local it = self.psItem
+				if it and it.psEnter then pcall(it.psEnter, self, it.psDesc) end
+				local fl = it and it.flyout and W.MenuFlyout()
+				if fl then hookGameRows(fl) end
+			end)
+			row:HookScript("OnLeave", function(self)
+				local it = self.psItem
+				if it and it.psLeave then pcall(it.psLeave, self, it.psDesc) end
+			end)
 		end
 	end
-	local function rows(desc, depth)
+end
+
+function ns.GameMenu(owner, generator, show)
+	local flyouts = Polestar.Widgets.MenuFlyout ~= nil
+	local path = {}
+	local refly -- the row whose flyout a pick in it showed again
+	local open
+	-- fly: the text of the row whose flyout these rows are.
+	local function rows(desc, depth, fly)
 		local items, gap = {}, false
 		local function add(it)
 			if gap and #items > 0 then items[#items + 1] = { separator = true } end
@@ -345,7 +501,7 @@ function ns.GameMenu(owner, generator, show)
 			items[#items + 1] = it
 			return it
 		end
-		if depth > 0 then
+		if depth > 0 and not fly then
 			add({ text = BACK or "Back", onClick = function() path[#path] = nil; open() end })
 			gap = true
 		end
@@ -359,15 +515,34 @@ function ns.GameMenu(owner, generator, show)
 					it.checked = (e:IsCheckbox() or e:IsRadio()) and e:IsSelected() or nil
 					it.onClick = function()
 						local _, r = e:Pick(MenuInputContext.MouseButton, "LeftButton")
-						if r == MenuResponse.Close then path[#path] = nil end
-						if r == MenuResponse.Open or r == MenuResponse.Refresh or (r == MenuResponse.Close and depth > 0) then open() end
+						local again = r == MenuResponse.Open or r == MenuResponse.Refresh
+						if r == MenuResponse.Close and not fly then
+							if depth == 0 then return end
+							path[#path] = nil
+						elseif not again and r ~= MenuResponse.Close then
+							return
+						end
+						refly = again and fly or nil
+						open()
 					end
 				elseif not kids then
 					it.disabled, it.heading = true, true -- a title (disabled: 0.4.0 has no heading)
 				end
 				if kids then
-					local into = { text = (text or "") .. "…", disabled = it.disabled, onClick = function() path[#path + 1] = text; open() end }
-					if picks then add(into) else it.text, it.onClick = into.text, into.onClick end
+					local function into()
+						if fly then path[#path + 1] = fly end
+						path[#path + 1] = text
+						open()
+					end
+					if flyouts and not fly then
+						-- Its click still goes in (a gamepad's way), unless it picks.
+						it.text, it.psFly = (text or "") .. "…", text
+						it.flyout = function() return rows(e, depth + 1, text) end
+						if not picks then it.onClick = into end
+					else
+						local row = { text = (text or "") .. "…", disabled = it.disabled, onClick = into }
+						if picks then add(row) else it.text, it.onClick = row.text, row.onClick end
+					end
 				end
 			end
 		end
@@ -387,7 +562,19 @@ function ns.GameMenu(owner, generator, show)
 			desc, depth = found, depth + 1
 		end
 		for i = #path, depth + 1, -1 do path[i] = nil end
-		hookRows(show(rows(desc, depth), depth))
+		local menu = show(rows(desc, depth), depth)
+		hookGameRows(menu)
+		local again
+		again, refly = refly, nil
+		-- A pick in a flyout that keeps it (a check): the flyout shown again, its checks read anew.
+		for _, row in ipairs(again and menu.rows or {}) do
+			if row:IsShown() and row.psItem and row.psItem.psFly == again then
+				row:GetScript("OnEnter")(row)
+				local fl = Polestar.Widgets.MenuFlyout()
+				if fl then hookGameRows(fl) end
+				break
+			end
+		end
 	end
 	open()
 end
@@ -460,7 +647,8 @@ function ns.TopNav(f, items, active, onSelect)
 				t.psNavIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 			elseif icon then
 				t.psNavIcon:SetTexCoord(0, 1, 0, 1)
-				W.Color(t.psNavIcon, "textMuted")
+				-- A glyph in Polestar's idle glyph colour, as its nav rows and rail (the "icon" token, Polestar 0.4.0 on).
+				W.Color(t.psNavIcon, "icon")
 			end
 			local count = it.count and it.count ~= 0 and not it.dot
 			t.psNavCount:SetText(count and it.count or "")
@@ -1630,7 +1818,7 @@ end
 -- (ns.Enabled(`module`)) takes its doors; switched off, they are the game's.
 local keyOwner, keyButtons, keySig = CreateFrame("Frame"), {}, nil
 local function bindKeys()
-	if InCombatLockdown() then return end -- PLAYER_REGEN_ENABLED binds them
+	if InCombatLockdown() then return ns.AfterCombat(bindKeys, "bindKeys") end
 	local sig = {}
 	for action, d in pairs(keyButtons) do
 		if ns.Enabled(d.module) then sig[#sig + 1] = action .. "=" .. table.concat({ GetBindingKey(action) }, ",") end
@@ -1678,7 +1866,6 @@ function ns.Doors(module, name, actions, micro, onMicro)
 	end
 	if not keySig then
 		Polestar.RegisterEvent("UPDATE_BINDINGS", bindKeys)
-		Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", bindKeys)
 	end
 	keySig = false
 	bindKeys()
@@ -1907,47 +2094,15 @@ hooksecurefunc(Polestar.Widgets, "Modal", function() if PolestarModal:GetParent(
 -- pushes no window aside and the dock never closes it): off Polestar's layer,
 -- first where the stock bags open (UpdateContainerFrameAnchors: the bottom
 -- right, clear of the right action bars), then draggable and kept where the
--- player leaves it (PolestarUIDB.pos, by its name). Polestar's Move frames
--- (Polestar.Movers) places it too, through that same saved place; `label`
--- names its box there; `enabled()` false: no box (a docked bag's window).
-local function floatPoint(f)
-	local p = PolestarUIDB.pos[f:GetName()]
-	if p then return "TOPLEFT", "BOTTOMLEFT", p[1], p[2] end
-	return "BOTTOMRIGHT", "BOTTOMRIGHT", -(EditModeUtil:GetRightActionBarWidth() + 10), 85
-end
-local function floatPlace(f)
-	local point, rel, x, y = floatPoint(f)
-	f:ClearAllPoints()
-	f:SetPoint(point, UIParent, rel, x, y)
-end
+-- player leaves it: its place per Edit Mode layout, by its name (ns.Place,
+-- Movers.lua), which Polestar's Move frames moves too; `label` names its box
+-- there; `enabled()` false: not placed, no box (docked bags: Bags stacks them).
 function ns.Float(f, label, enabled)
 	offLayer(f)
-	local key = f:GetName()
-	floatPlace(f)
-	-- The shell drags it by its top-left off UIParent's bottom-left (Polestar's
-	-- ns.DragWindow, no StopMovingOrSizing, no onStop the shell hands out): that
-	-- point, set by a drag (or our own floatPlace), is the place kept.
-	hooksecurefunc(f, "SetPoint", function(self, point, rel, relPoint, x, y)
-		if point == "TOPLEFT" and rel == UIParent and relPoint == "BOTTOMLEFT" then PolestarUIDB.pos[key] = { x, y } end
-	end)
-	-- Movers speak UIParent's units; our place is in the window's (its Menu scale).
-	-- Absent only where Polestar's UI is not loaded (the preview loads Core and Theme).
-	local Movers = Polestar.Movers
-	if not Movers then return end
-	local function k() return f:GetEffectiveScale() / UIParent:GetEffectiveScale() end
-	Movers.Register({ key = key, label = label or key, frame = function() return f end, enabled = enabled,
-		anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
-		get = function()
-			local point, rel, x, y = floatPoint(f)
-			return point, rel, x * k(), y * k()
-		end,
-		set = function(_, _, x, y)
-			PolestarUIDB.pos[key] = { x / k(), y / k() }
-			floatPlace(f)
-		end,
-		reset = function()
-			PolestarUIDB.pos[key] = nil
-			floatPlace(f)
+	return ns.Place(f:GetName(), f, { label = label, enabled = enabled, dragged = true, anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
+		default = function()
+			local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			return "BOTTOMRIGHT", "BOTTOMRIGHT", -(EditModeUtil:GetRightActionBarWidth() + 10) * k, 85 * k
 		end })
 end
 
@@ -2008,7 +2163,8 @@ end
 -- are ours (Enable runs the first time). A module whose stock routing we
 -- stopped (reloadOff) is the game's again only after /reload. Never in
 -- combat: the doors' override bindings and secure buttons cannot change then.
-function ns.Switch(key, on)
+-- `quiet`: no chat line (the setup page says it itself).
+function ns.Switch(key, on, quiet)
 	local m = ns.modules[key]
 	if ns.tooOld then return print(NEEDS) end
 	if InCombatLockdown() then return say("windows cannot switch in combat; try again after it.") end
@@ -2019,13 +2175,16 @@ function ns.Switch(key, on)
 		m.psStarted = true
 		m.Enable()
 	elseif not on and m.reloadOff and m.psStarted then
-		return say(key .. ": the game's window after /reload.")
+		return quiet or say(key .. ": the game's window after /reload.")
 	elseif m.Apply and m.psStarted then
 		m.Apply()
 	end
 	if not on and m.psFrame then m.psFrame:Hide() end
 	bindKeys()
-	say(key .. ": " .. (on and "Polestar's " or "the game's ") .. (m.noun or "window") .. " (/pui " .. key .. (on and " off" or " on") .. " to switch back).")
+	if quiet then return end
+	-- noStock: a module with no game counterpart (the loot feed) is simply on or off.
+	local what = m.noStock and (on and "on" or "off") or ((on and "Polestar's " or "the game's ") .. (m.noun or "window"))
+	say(key .. ": " .. what .. " (/pui " .. key .. (on and " off" or " on") .. " to switch back).")
 end
 
 local function stateOf(key)
@@ -2229,7 +2388,8 @@ if not Polestar.GamepadUI() then
 	end
 
 	-- /pui opens our settings; /pui help lists the windows and whether each is
-	-- Polestar's; /pui <window> on|off switches it, /pui <window> opens ours.
+	-- Polestar's; /pui <window> on|off switches it, /pui <window> opens ours;
+	-- /pui move and /pui lock open and close Move frames (Movers.lua).
 	SLASH_POLESTARUI1 = "/pui"
 	SlashCmdList.POLESTARUI = function(msg)
 		local key, state = (msg or ""):lower():match("^(%S*)%s*(%S*)")
@@ -2239,10 +2399,16 @@ if not Polestar.GamepadUI() then
 		elseif key == "bagdock" then
 			if state == "on" or state == "off" then ns.SetBagsDocked(state == "on") end
 			say("bags " .. (ns.BagsDocked() and "stack as the game's do" or "move freely") .. " (/pui bagdock on|off)")
+		elseif key == "move" then
+			ns.MoveMode()
+		elseif key == "lock" then
+			ns.LockMoveMode()
 		elseif key == "" then
 			ns.ShowSettings()
+		elseif key == "setup" then
+			ns.ShowSetup()
 		elseif not ns.modules[key] then
-			say("/pui opens the settings. Windows (on: Polestar's, off: the game's): /pui <window> on|off, /pui dock on|off, /pui bagdock on|off")
+			say("/pui opens the settings, /pui setup the first-run setup. Windows (on: Polestar's, off: the game's): /pui <window> on|off, /pui dock on|off, /pui bagdock on|off, /pui move (move the bags, loot window and loot feed; also with Edit Mode), /pui lock")
 			for _, k in ipairs(ns.order) do say("  " .. k .. ": " .. stateOf(k)) end
 		elseif state == "on" or state == "off" then
 			ns.Switch(key, state == "on")

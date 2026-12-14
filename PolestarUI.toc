@@ -11,6 +11,7 @@
 ## SavedVariablesPerCharacter: PolestarUICharDB
 
 Core.lua
+Movers.lua
 Modules\CharacterPages.lua
 Modules\Character.lua
 Modules\CharacterGear.lua
@@ -51,7 +52,9 @@ Modules\GroupFinder.lua
 Modules\GroupFinderListing.lua
 Modules\GroupFinderBrowse.lua
 Modules\GroupFinderWho.lua
+Modules\BagCategories.lua
 Modules\Bags.lua
+Modules\LootFeed.lua
 Modules\Tooltips.lua
 Modules\Chat.lua
 Addons\AuctionHouse.lua
@@ -59,9 +62,11 @@ Addons\Baganator.lua
 Addons\Bagnon.lua
 Addons\HereBeDragons.lua
 Addons\Immersion.lua
+Addons\OpenMap.lua
 Addons\Questie.lua
 Addons\ForeverQuestTintData.lua
 Addons\ForeverQuestTint.lua
 Addons\TalentsForever.lua
 Addons\WhatsTraining.lua
 Settings.lua
+Setup.lua

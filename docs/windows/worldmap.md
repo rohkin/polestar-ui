@@ -93,8 +93,9 @@ zoom and click-to-open are the game's.
   and `ns.GameMenu` reads its elements into Polestar's menu rows, the game's
   menu never shown: titles as headings, dividers and spacers as one
   separator, checkboxes and radios as checked rows (each entry's own
-  tooltip on hover), a submenu as a "…" row that opens it in place with
-  "Back" first (Polestar's menu is one frame, no flyouts). A click picks the
+  tooltip on hover), a submenu as a "…" row whose list flies out beside it
+  (Polestar 0.5.0's flyouts; a click on the row, or any submenu before
+  0.5.0, opens it in place with "Back" first). A click picks the
   entry as the game's menu does (`Pick`: its responder, then its
   `MenuResponse`): a checkbox (Refresh) keeps the dropdown open and reads
   every check anew, Close goes up a level, a button closes it. The entries: the world quest submenu where the map has
@@ -151,4 +152,17 @@ zoom and click-to-open are the game's.
   "Show on map", world quest and bonus objective clicks, map, event and
   world quest links, `/mappin`, the minimap's zone text, NPC map
   interactions (`WORLD_MAP_OPEN`) and the spirit healer.
-
+- **With OpenMap (API 6):** OpenMap's map, the game's `WorldMapFrame`,
+  in Polestar's look instead of ours: its window art and the nav bar's art
+  faded, our ground, edge, shadow and head under it (no mouse); its buttons
+  dressed as DaylightUI dresses them, in our look (close and full screen
+  glyphs, the quest log toggles, filter, pin and floor dropdown as control
+  boxes, the breadcrumbs' separators, text and list arrows, a box round the
+  nav bar, the map's menus by tag), textures of ours on the stock buttons
+  with the hover in their HIGHLIGHT layer, no script or hook on them;
+  OpenMap's title bar and grips still move and size it. Left the game's:
+  DaylightUI's slim top row (it re-anchors the canvas OpenMap fits) and the
+  quest log panel (restyled only with hooks inside the map's opening).
+  Every door is the game's; L is the stock quest log inside it. Lost
+  against ours: our quest log, legend, nav and pin, coordinates, docking.
+  See docs/addons.md, "OpenMap".

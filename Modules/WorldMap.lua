@@ -616,7 +616,7 @@ local function build()
 	-- the tab row's end (ns.TopNav), lit while a filter is off its default.
 	-- It opens our dropdown: the search while the quest list shows, then the
 	-- game's menu (MENU_WORLD_MAP_TRACKING, with what other addons add to it)
-	-- read into its rows (ns.GameMenu); a submenu in its place.
+	-- read into its rows (ns.GameMenu); a submenu a flyout.
 	ns.SearchInFilter(f, function(self)
 		ns.GameMenu(self, f.psQuests.FilterMenu, function(items, depth)
 			if depth == 0 and searchable() then return ns.FilterMenu(f, items) end
@@ -669,6 +669,7 @@ function M.Refresh()
 end
 
 function M.Show()
+	if M.host then return M.host.Show() end
 	if not f then build() end
 	f:Show()
 	M.Refresh()
@@ -689,7 +690,13 @@ function M.ToggleQuests()
 	end
 end
 
+-- Another addon's map in our look in place of ours (Addons/OpenMap.lua), set
+-- before Enable: M.host = { Enable, Apply, Show }; it takes no doors (they stay
+-- the game's) and our map is never built.
+function M.Apply() if M.host then M.host.Apply() end end
+
 function M.Enable()
+	if M.host then return M.host.Enable() end
 	-- The map and quest log keys and the micro button open ours; the stock
 	-- map is never touched (docs/CLIENT.md, rule 8), a shift-click on the
 	-- micro button away. Every other door stays the game's (docs/CLIENT.md, rule 14).

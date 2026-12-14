@@ -1,6 +1,13 @@
-# OpenMap on our World Map (parked, 2026-11-22)
+# OpenMap on our World Map (parked 2026-11-22; restyle 2026-12-06)
 
-Goal: OpenMap's map (stitched art, pins, notes, routes) inside our World Map window, so we don't depend on per-addon hooks.
+## Now: OpenMap's map in Polestar's look (OpenMapAPI 6, docs/addons.md "OpenMap")
+OpenMap 0.8.16 (API 6) added `HoldWindow(owner, on)`, `IsWindowHeld`, `Showing()` and `OpenMap_Showing`.
+1. Held window framed by a window of ours: the held map came up blank (held, OpenMap's `Apply` stops, `Window.lua:151`).
+2. No hold, a 60 band on the map's top edge: looked bolted on.
+3. No hold, a shell head of ours over the title and nav strip, OpenMap's grips faded: worked, but lost resizing and the breadcrumb.
+4. Now, after DaylightUI's model (DaylightUI/OpenMap.lua, DaylightUI_Skins/MapMove.lua and its `worldmap` skin): the stock art faded, OpenMap's title bar and grips left alone (it owns moving and sizing), the nav bar's art faded with its breadcrumb kept, and everything of ours on one frame under the map that takes no mouse. Unlike DaylightUI: no re-anchoring of the nav bar or canvas (its slim top row), no script hooks on the map, no restyle of the quest log panel or breadcrumb buttons.
+
+Not done: our quest log, legend, nav or coordinates on it (each writes the stock canvas from our code), the map in our dock order (`SetPoint` on `WorldMapFrame`, which OpenMap found blocks group-dot actions in battlegrounds, #472), the quest log panel's and breadcrumb buttons' own art (DaylightUI restyles both; the panel is written by the game while the map opens).
 
 ## Where things stand
 - OpenMap (v0.8.12, MIT, https://github.com/openmap-world/openmap) takes over `WorldMapFrame` itself. It hard-codes `_G.WorldMapFrame` (`Map\WorldMap.lua:1444`, `:1837`, `PadView.lua:1052`, `Nav.lua:441`, `Routes.lua:225`) and keeps it in file-local `map`/`sc`. No public API draws on another canvas.

@@ -50,6 +50,22 @@ assert(PolestarUIDB.free == true and not ns.Docked(), "undock not saved")
 dock.set(nil)
 assert(PolestarUIDB.free == nil and dock.get() == true, "dock reset")
 
+-- The setup page again, first on the Windows tab.
+local setup = controls["Set Polestar: UI up again"]
+assert(setup and setup.kind == "button" and setup.button == "Setup", "no setup row")
+setup.onClick()
+assert(PolestarUISetup:IsShown(), "the setup row did not open it")
+PolestarUISetup:Hide()
+
+-- The bags' rows (Docking), over PolestarUIDB.bags.
+local cats, cols, ilvl, junk = controls["Sort bags into categories"], controls["Bag columns"], controls["Item level on gear"], controls["Sell junk at vendors"]
+assert(cats and cols and ilvl and junk and in_["Docking"]["Bag columns"], "no bag rows under Docking")
+cats.set(true); cols.set(14); ilvl.set(false); junk.set(true)
+local bdb = PolestarUIDB.bags
+assert(bdb.view == "categories" and cats.get() and bdb.columns == 14 and cols.get() == 14 and bdb.ilvl == false and bdb.sellJunk == true, "bag rows not saved")
+cats.set(false)
+assert(bdb.view == "grid", "categories not off")
+
 -- The HUD's look, per group: Polestar's by default (each value row greyed, showing Polestar's); "Override" seeds the group's own from Polestar's, which then rule it alone; reset follows again.
 local H, T, icons, frames = ns.HUD, Polestar.Theme, in_["Icons look"], in_["Frames look"]
 local override = icons["Override Polestar's look"]
@@ -165,6 +181,18 @@ fade.set(true)
 assert(PolestarUIDB.chatFade == true and fade.get(), "chat fade not saved")
 fade.set(nil)
 assert(PolestarUIDB.chatFade == nil and not fade.get(), "chat fade reset")
+local rest, hides, after, stay = controls["Faded chat opacity"], controls["Chat hides"], controls["Hide after"], controls["Messages stay"]
+assert(rest.get() == 0 and rest.disabled(), "faded opacity not 0 by default, or not greyed with the fade off")
+fade.set(true) assert(not rest.disabled(), "faded opacity greyed with the fade on") fade.set(nil)
+rest.set(35) assert(math.abs(PolestarUIDB.chatRest - 0.35) < 1e-9 and rest.get() == 35, "faded opacity not saved")
+rest.set(nil) assert(PolestarUIDB.chatRest == nil and rest.get() == 0, "faded opacity reset")
+assert(hides.get() == "idle" and not after.disabled(), "chat hides not In fights and when idle by default")
+hides.set("never") assert(PolestarUIDB.chatHides == "never" and after.disabled(), "chat hides not saved, or Hide after not greyed")
+hides.set(nil) assert(PolestarUIDB.chatHides == nil and hides.get() == "idle", "chat hides reset")
+assert(after.get() == 10) after.set(30) assert(PolestarUIDB.chatIdle == 30 and after.get() == 30, "hide after not saved")
+after.set(nil) assert(PolestarUIDB.chatIdle == nil and after.get() == 10, "hide after reset")
+assert(stay.get() == 30) stay.set(60) assert(PolestarUIDB.chatLineTime == 60 and ns.modules.chat.Option("chatLineTime") == 60, "messages stay not saved")
+stay.set(nil) assert(PolestarUIDB.chatLineTime == nil and stay.get() == 30, "messages stay reset")
 
 -- Settings... in the window's menu (Polestar's UI is absent in the preview: a stand-in) opens our page on the window's tab.
 local opened

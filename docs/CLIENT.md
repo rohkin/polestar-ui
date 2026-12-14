@@ -9,6 +9,17 @@ catch it next time.
 The design side of replacing stock frames is in [DESIGN.md](DESIGN.md), "The
 Replacement Contract".
 
+**Stock frames: a preference, not a ban.** Prefer the stock frame and its
+functionality: veil it, follow it, reuse it. Hiding, re-anchoring,
+unregistering events on or replacing a stock frame is allowed when needed;
+the code comment and `docs/windows/<key>.md` then say why. Two things still
+hold: no taint (no protected call in combat; no Lua key, method or hook on a
+secure frame unless proven safe) and nothing left broken for the player
+(switched off, it is given back). The rules below are what the client does,
+facts that stand; their "never" on a stock frame is the safe default. The
+"Exception (the user's leave)" entries are documented cases of this; a new one
+needs no leave, only the same write-up.
+
 ## 1. Never `HideUIPanel` from addon code
 
 **What happened:** the Character window opened beside the stock one.
@@ -382,6 +393,10 @@ bubbles come only from `C_ChatBubbles.GetAllChatBubbles()`, which leaves out
 the forbidden ones (every bubble in an instance); never touch a frame whose
 `IsForbidden()` is true.
 
+`ScrollingMessageFrameSecureMixin`'s `SetFading`, `SetTimeVisible`, `SetFadeDuration` and `ResetAllFadeTimes` (Blizzard_SharedXML/ScrollingMessageFrame.lua) are secure elevation barriers: called from tainted code they run as if untainted, so they are ours to call on any chat window, `ChatFrame1` included and in combat too (Chat's "Messages stay", `lines`/`reveal` in Chat.lua). Never write the game's chat fade globals (`CHAT_TAB_*_ALPHA`, `CHAT_FRAME_FADE_*`): the chat code reads them tainted. A chat window's own alpha (`ChatFrameN:SetAlpha`) is never written by the game; Chat's idle hide uses it and gives back 1 when switched off.
+
+Colour regions of ours under a stock frame with `Theme.Color`/`Theme.Wash`, never `W.Color`/`W.Text`'s colour: Polestar's full repaint defers a hidden region's colour by `HookScript("OnShow")` on its nearest hidden ancestor, which can be the stock frame (Widgets.lua `defer`/`hider`; `Addons/OpenMap.lua`).
+
 **Exception (the user's leave):** `QuestFrame:UnregisterEvent(...)`,
 `LootFrame:UnregisterEvent(...)` and `InspectFrame:UnregisterEvent(...)`,
 only on those three frames and only for their own open events
@@ -403,10 +418,66 @@ ours on each of our searches; ours opens on its Who page on that event
 instead (a long `/who` typed in chat too). Same kind of call as above, on that
 one frame and that one event only.
 
+**Exception (the user's leave), the tooltip card:** from
+`Modules/Tooltips.lua` only, on a tooltip with our look (a `NineSlice`, not
+forbidden, not embedded: no `IsEmbedded`), from the all-types
+`TooltipDataProcessor` post-call of a Unit or Item fill (before the game's
+`Show`), with clean values only. Allowed there, and nothing more:
+- `SetAlpha(0)` on the tooltip's own line font strings
+  (`<tooltip>TextLeft<i>`, `TextRight<i>`) of its head (a unit: the lines before the first quest line of that fill's `TooltipData` lines; an item: its name line and the lines after it of a head type (`ItemBinding`, `ItemQuality`, `ItemLevel`, `ItemUpgradeLevel`), or every line down to its slot line (`EquipSlot`) when that comes within its first six lines and before any section) and of a quest title or party member line (line type `QuestTitle`, `QuestPlayer`), with
+  `SetAlpha(1)` on the same strings at the start of every fill, on every
+  hide (the style-reset post-hook while hidden) and when switched off. The
+  card never changes a faded line's text, hides, moves or re-anchors it, or
+  changes its font object (but the quest lines below): the game lays it out and sizes the tooltip by it,
+  and an addon that reads a line (the unit's name on line 1) still finds it.
+- `SetFontObject` on a faded quest title or party member line
+  (`QuestTitle`, `QuestPlayer`): a font object of ours, the body face 6 px
+  taller, so the game lays the line out taller and ours, drawn on its bottom,
+  has room above it (the game keeps every line 2 px from the next, which left
+  a party's quest block cramped); its own font object given back with its
+  alpha (every fill, hide, switch-off). Past the "prefer stock" rule by
+  choice: the text stays the game's, nothing is moved or hooked, and the
+  game's next fill sets its own fonts anyway. Objective lines are not touched.
+- `SetPadding(right, bottom, left, top)`: the game's own right, bottom and
+  left kept (read through `ns.Clean` from `GetPadding`), a top of ours
+  computed once per fill from clean numbers (font sizes, the head's rows),
+  so the head drawn over the faded lines has room; set again after the game's own padding pass (a post-hook on the global `GameTooltip_CalculatePadding`, which `GameTooltip_OnShow` runs after the post-calls and which clears or sets all four sides), given back with `ClearPadding()` on the next fill, hide or switch-off (the game clears it
+  on every hide too, `GameTooltip_OnHide`, `SharedTooltip_OnHide`).
+- `SetMinimumWidth(w)`: the head's width, measured on our own strings, never
+  below the minimum read before (clean); that minimum given back the same way.
+- `SetAlpha(0)` on the tooltip's health bar (`tip.StatusBar`), `SetAlpha(1)`
+  the same way. Ours is a frame of ours on it (`SetIgnoreParentAlpha(true)`,
+  so it shows and hides with the game's), in the card's head; its fill's
+  right edge is the game's fill texture's, carried by anchors (rule 3:
+  nothing read).
+
+Everything the card shows is ours (font strings and textures on a frame of
+ours on the `NineSlice`), its text from the unit and item APIs (`UnitName`,
+`UnitEffectiveLevel`, `UnitReaction`, `UnitCreatureType`, `UnitRace`,
+`UnitClass`, `GetGuildInfo`, `C_Item.GetItemInfo`,
+`C_Item.GetDetailedItemLevelInfo`) and the fill's `TooltipData` (a head
+line's, a quest title's or a party member's `leftText`, `leftColor`, `type`), each through
+`ns.Clean`: nothing secret is compared or shown, and a unit whose name is
+secret gets no card (the game's lines as they are). Still forbidden on the
+tooltip: any hook but the post-call and the `SharedTooltip_SetBackdropStyle` and `GameTooltip_CalculatePadding` post-hooks, a replaced method, a Lua key on it, its lines or its bar;
+`Hide`, `SetPoint` or `SetParent` on a line or the bar; touching a line
+another addon adds (every line past the fill's `TooltipData` lines keeps its
+alpha and text) or a frame another addon puts on the tooltip; a forbidden
+tooltip; the card on an embedded one. Why it is safe: an alpha, the padding
+and the minimum width are widget properties, not Lua keys, written with
+clean numbers (the client's `SecretArgumentsAddAspect` on `SetPadding` and
+`SetMinimumWidth` marks only secret ones); the game never writes or reads a
+tooltip line's alpha or the health bar's (no `SetAlpha` on them in the
+source), writes padding only for an embedded item or bottom text
+(`GameTooltip_CalculatePadding`) or a style's padding, and clears it on
+every hide, so ours never outlives the fill it was set for.
+
 **Caught by:** the `groupfinder-who-door` scene (the stub's Who list shows
 the game's window on the event; on, late load, off and on again). The `tooltips` scene: another addon's hook adds its line, the
 look holds through a style reset (embedded and back), and switched off, the
-stock art and fonts are back. The `chat` scene: a filtered message and
+stock art and fonts are back. The `tooltips-unit`, `tooltips-quests` (a party's quest block: the roomy lines' pitch, given back on a hide) and `tooltips-item`
+scenes (the card: the head lines faded with their text kept, the padding,
+another addon's line after ours unfaded, all given back on a hide). The `chat` scene: a filtered message and
 another addon's `AddMessage` line show, a new whisper window is restyled,
 our ground is soft at rest and full while the game fades the window in, and switched off, the stock art is back;
 beside it, the tab menu is restyled and the next menu on the same pooled
@@ -431,15 +502,23 @@ Hiding, moving, scaling or reparenting one, or unregistering its events,
 would taint Edit Mode's state, end what hangs off it, and leave Edit Mode
 nothing to show the player.
 
-**Rule (the user's leave, Modules/UnitFrames.lua only):** the stock unit
+**Rule (Modules/UnitFrames.lua; the preferred veil):** the stock unit
 frames we replace stay shown, where Edit Mode puts them, with their events.
 Out of combat, from our code, only:
 - `EnableMouse(false)` on the frame (its clicks are ours now);
 - `Hide()` on the two plain child frames that hold its art and bars:
   `PlayerFrameContainer` and `PlayerFrameContent.PlayerFrameContentMain`
-  (the target's and focus's `TargetFrame...` alike). Its `Contextual` layer
-  (auras, leader, PvP, raid target, quest and threat icons) stays the game's
-  (but for the exception below);
+  (the target's and focus's `TargetFrame...` alike);
+- `SetAlpha(0)` on the status icons in its `Contextual` layer, which stay
+  where the stock frame is while ours are placed elsewhere (they leaked: the
+  zZ, the target's skull, PvP circle and crown floated over nothing): the
+  player's whole `PlayerFrameContentContextual` (a plain frame; the game
+  never writes its alpha); on a target, focus or boss the
+  `TargetFrameContentContextual` pieces but its `Auras` (`PvpBackgroundIcon`,
+  `HighLevelTexture`, `LeaderIcon`, `GuideIcon`, `RaidTargetIcon`,
+  `BossIcon`, `QuestIcon`, `PvpIcon`, `PrestigePortrait`, `PrestigeBadge`,
+  `PingIconFrame`, `NumericalThreat`: the game only shows and hides them);
+  ours draw them from the unit API;
 - the targets of target (`TargetFrameToT`, `FocusFrameToT`: no system, but
   children of one) faded with `SetAlpha(0)` and their mouse off;
 - the pet frame's and a party member's pieces, which the game only shows
@@ -454,8 +533,21 @@ Out of combat, from our code, only:
   the plain frame holding `PetHitIndicator` and `PetName`
   (`PetHitIndicator:GetParent()`, whose alpha the game never writes; the
   string's own it writes every frame) faded too: ours shows the hit text.
-  Happiness, the party's icons, auras and pets stay the game's. A boss frame
-  is veiled as the target's;
+  The status icons too: a member's `PartyMemberOverlay` `LeaderIcon`,
+  `GuideIcon`, `PVPIcon`, `Disconnect`, `RoleIcon`, its `ReadyCheck.Texture`
+  (the `ReadyCheck` frame's alpha `ReadyCheck_*` writes, its texture's never),
+  and its `NotPresentIcon` with `EnableMouse(false)` (ignoreParentAlpha, its
+  own tooltip); `PetFrameHappiness` with `EnableMouse(false)`, set again the
+  next frame after `UNIT_HAPPINESS` and the player's `UNIT_PET` (its
+  `UpdateHappiness` sets its tooltip scripts again). Ours draw them (the
+  pet's happiness is a `PetFrameHappinessTemplate` of our own). The party's
+  auras: their plain `AuraFrameContainer` (a member's and its pet's: the
+  game's pooled aura buttons) `ClearAllPoints`/`SetPoint` onto our frame and
+  back to its XML point (nothing of it is protected or anchors anything
+  secure; the game only lays its buttons out in it and sizes it). A member's
+  pet (`PetFrame`, a secure unit button) as a member: mouse off, its
+  `Portrait`, `Texture`, `Flash`, `Name`, `HealthBar` faded, the bar's hover
+  off. A boss frame is veiled as the target's;
 - `SetMouseMotionEnabled(false)` on the faded bars (TextStatusBar,
   `enableMouseMotion`: its `OnEnter` shows the unit's tooltip): the targets
   of target's `HealthBar` and `ManaBar`, `PetFrameHealthBar`,
@@ -485,15 +577,23 @@ layout still runs (the stock cast bar hangs off its rows), and switched off
 (`pcall`) or is forbidden is left alone and ours does not show. The bosses'
 containers are not touched.
 
-Never `Hide`, `Show`, `SetShown`, `SetPoint`, `ClearAllPoints`, `SetScale`,
-`SetSize`, `SetParent`, `SetScript` or `UnregisterEvent` on the frame
-itself, in or out of combat. Switched off, the same calls give everything
-back.
+`Hide`, `Show`, `SetShown`, `SetPoint`, `ClearAllPoints`, `SetScale`,
+`SetSize`, `SetParent`, `SetScript` or `UnregisterEvent` on the frame itself
+taint Edit Mode (above) and are protected in combat: none is used; one would
+need a proven-safe case written up here. Switched off, the same calls give
+everything back.
 
-Ours read the stock frame and never anchor to it (rule 10): each is placed on
-the system's `Selection` box (GetLeft, GetTop, size and effective scale),
-which Edit Mode lays where the stock frame's body is, so the box the player
-drags in Edit Mode is where ours are. A party member or boss sits on its own
+Ours never anchor to a stock frame (rule 10). By default they are placed by
+Polestar: UI's mover mode, from `PolestarUIDB.places` (per Edit Mode layout,
+read only; `ns.Place`, docs/movers.md), out of combat; a group's first place
+in a layout is read once off the stock frame's `Selection` box, so an
+upgrade keeps Edit Mode's. The stock frames stay where Edit Mode puts them,
+and what the game hangs off them (totems, combo points, the status icons,
+the cast bars) stays there. With "Placed by: Edit Mode"
+(`PolestarUIDB.unitPlacement[group] = "editmode"`) each is placed on the
+system's `Selection` box (GetLeft, GetTop, size and effective scale) and
+fills it, which Edit Mode lays where the stock frame's body is, so the box
+the player drags in Edit Mode is where ours are. A party member or boss sits on its own
 stock frame (a boss on its body); one the game has not shown yet, where its
 system will stack it. While Edit Mode shows the party, boss or pet frames
 with no unit, ours stand in with the player, as the game's do. They are
@@ -515,8 +615,13 @@ attribute change of a protected frame in combat; the `unitframes-editmode`
 scene drags and resizes the stock boxes and switches layouts, the
 `unitframes-combat` scene applies a layout mid-fight, `unitframes-group`
 veils the pet, party and boss frames and places ours on them,
-`unitframes-group-editmode` has ours stand in and follow a drag, and
-`unitframes-off` checks everything comes back.
+`unitframes-group-editmode` has ours stand in and follow a drag,
+`unitframes-off` checks everything comes back, `unitframes-icons` fades
+the stock status icons and gives them back, `unitframes-partypets` moves
+the party's aura rows onto ours and back (the stub refuses Blizzard_PingUI's
+forbidden `UnitPingIconFrameTemplate`, as the client does: "Cannot create a
+forbidden frame from a tainted context"), and `unitframes-move`
+places a secure frame's holder only after a fight.
 
 ## 17. Edit Mode system frames: never Hide/SetPoint/SetScale/reparent; fade art with SetAlpha; follow settings through the stock frame
 
@@ -594,7 +699,7 @@ The one exception is rule 16's veil on the stock unit frames we replace
 `Boss1TargetFrame`..`Boss5TargetFrame`): exactly the calls rule 16 lists
 (`EnableMouse(false)` on the frame, `SetMouseMotionEnabled(false)` on its
 faded bars, `Hide()` on its two art and bar children, `SetAlpha(0)` on the targets of target and the pet's and party's
-art regions, `SetTexture(nil)` on the pet's two flashes), out of combat, from `Modules/UnitFrames.lua`. Nothing else
+art regions and the stock status icons, `EnableMouse(false)` on the party's away icon and the pet's happiness, `ClearAllPoints`/`SetPoint` on the party's aura containers, `SetTexture(nil)` on the pet's two flashes), out of combat, from `Modules/UnitFrames.lua`. Nothing else
 of this rule is relaxed for them.
 
 **Caught by:** `tests/lua/stub_editmode.lua`: the minimap and action bar

@@ -10,8 +10,8 @@ Polestar.Widgets.OnOptionsRegistered(function(spec)
 	local t = {}
 	in_[spec.tab .. "/" .. spec.section] = t
 	for _, c in ipairs(spec.controls) do
-		assert((c.key == nil and c.get and c.set) or c.kind == "color", "a control with a PolestarDB key: " .. tostring(c.label))
-		assert(c.kind == "toggle" or c.kind == "slider" or c.kind == "dropdown" or c.kind == "color", "a control Polestar 0.4.0 does not know: " .. tostring(c.kind))
+		assert((c.key == nil and ((c.get and c.set) or c.kind == "button")) or c.kind == "color", "a control with a PolestarDB key: " .. tostring(c.label))
+		assert(c.kind == "toggle" or c.kind == "slider" or c.kind == "dropdown" or c.kind == "color" or c.kind == "button", "a control Polestar 0.4.0 does not know: " .. tostring(c.kind))
 		t[c.label] = c
 	end
 end)

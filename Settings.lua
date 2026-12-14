@@ -8,7 +8,7 @@ local ADDON, ns = ...
 if ns.tooOld then return end
 
 local PAGE, KEY = "Polestar: UI", "polestarui"
-local WINDOWS, HUD, ICONS = "Windows", "HUD", "Icons"
+local WINDOWS, HUD, ICONS, LAYOUT = "Windows", "HUD", "Icons", "Layout"
 -- The elements with a tab of their own (their options and their own look,
 -- ns.HUD's CHAT, METER and UNITS): module key (its hudLook group too), tab,
 -- what the look's help calls them, what its band and rim are.
@@ -20,7 +20,7 @@ local ELEMENTS = {
 local OWN_TAB = {}
 for _, e in ipairs(ELEMENTS) do OWN_TAB[e[1]] = e[2] end
 
--- Each module's name on the page; one missing here shows its /pui key.
+-- Each module's name on the page (and in the clash prompt, Core.lua); one missing here shows its /pui key.
 local LABELS = {
 	character = "Character", spellbook = "Spellbook", talents = "Talents", professions = "Professions",
 	crafting = "Crafting", legacy = "Legacy", map = "World map and quest log", bank = "Bank", mail = "Mail",
@@ -30,7 +30,9 @@ local LABELS = {
 	unitframes = "Unit frames", minimap = "Minimap", actionbars = "Action bars", bagbar = "Bag bar", micromenu = "Micro menu", auras = "Buffs and debuffs",
 	castbars = "Cast bars", statusbars = "Experience and reputation bars", cooldownviewer = "Cooldown viewer", resourcedisplay = "Personal resource display",
 	nameplates = "Nameplates", damagemeter = "Damage meter", tooltips = "Tooltips", chat = "Chat",
+	lootfeed = "Loot feed",
 }
+ns.LABELS = LABELS
 
 -- A module with no window of its own (a noun of its own, as "unit frames")
 -- is the HUD's; the Baganator skin dresses a window.
@@ -38,6 +40,7 @@ local function tabOf(key)
 	local m = ns.modules[key]
 	return m and m.noun and key ~= "baganator" and HUD or WINDOWS
 end
+ns.ModuleTab = tabOf
 
 -- The default with no saved choice (ns.Enabled's), read without changing it.
 local function default(key)
@@ -49,25 +52,32 @@ local function default(key)
 end
 
 -- As /pui <key> on|off (ns.Switch: refused in combat); nil: back to no saved choice.
-local function setModule(key, v)
+-- `quiet`: no chat line (the setup page, Setup.lua).
+local function setModule(key, v, quiet)
 	if v == nil then
 		local on = default(key)
-		if ns.Enabled(key) ~= on then ns.Switch(key, on) end
+		if ns.Enabled(key) ~= on then ns.Switch(key, on, quiet) end
 		if ns.Enabled(key) == on then PolestarUIDB.modules[key] = nil end
 	elseif v ~= ns.Enabled(key) then
-		ns.Switch(key, v)
+		ns.Switch(key, v, quiet)
 	end
 end
+ns.SetModule = setModule
 
 local function blockedNote(by) return "Off while " .. by .. " is loaded: its own bags and bank take its place." end
 
+-- A module switch's help (here and on the setup page, Setup.lua).
+function ns.ModuleHelp(key)
+	local m = ns.modules[key]
+	-- ns.Enabled: blocked beside another addon (Addons/Bagnon.lua), off and greyed.
+	if m.blockedBy then return blockedNote(m.blockedBy) end
+	local what = m.noun and ("the game's " .. m.noun) or "the game's own window"
+	return m.help or ("On: Polestar's. Off: " .. what .. (m.reloadOff and ", after /reload." or ".") .. " Not in combat.")
+end
+
 local function moduleToggle(key)
 	local m = ns.modules[key]
-	local what = m.noun and ("the game's " .. m.noun) or "the game's own window"
-	local help = "On: Polestar's. Off: " .. what .. (m.reloadOff and ", after /reload." or ".") .. " Not in combat."
-	-- ns.Enabled: blocked beside another addon (Addons/Bagnon.lua), off and greyed.
-	if m.blockedBy then help = blockedNote(m.blockedBy) end
-	return { kind = "toggle", label = LABELS[key] or key, search = "/pui " .. key, help = help,
+	return { kind = "toggle", label = LABELS[key] or key, search = "/pui " .. key, help = ns.ModuleHelp(key),
 		disabled = m.blockedBy and function() return true end or nil,
 		get = function() return ns.Enabled(key) end, set = function(v) setModule(key, v) end }
 end
@@ -92,6 +102,28 @@ local function plateCast()
 		{ kind = "slider", label = "Cast bar height", min = 6, max = 16, step = 1, format = "%d", search = "nameplate cast bar height, thin cast bar",
 			help = "In the plate's units (the game's Thin bar is 6, its cast area 16). Under 9, the spell's name and time go under the bar. Block and Cast Focus keep at least 16.",
 			get = get("castHeight"), set = set("castHeight") },
+	}
+end
+
+-- The loot feed: PolestarUIDB.lootfeed through the module's Option/SetOption (live).
+local function lootFeed()
+	local function get(k) return function() return ns.modules.lootfeed.Option(k) end end
+	local function set(k) return function(v) ns.modules.lootfeed.SetOption(k, v) end end
+	local function toggle(k, label, help) return { kind = "toggle", label = label, help = help, search = "loot feed, " .. label:lower(), get = get(k), set = set(k) } end
+	return {
+		toggle("items", "Items", "Items you loot, receive or create."),
+		{ kind = "dropdown", label = "Lowest quality", search = "loot feed, quality, grey, poor, filter",
+			help = "Items below it are left out of the feed (still in chat).",
+			choices = function() return { { value = 0, label = "Poor" }, { value = 1, label = "Common" }, { value = 2, label = "Uncommon" }, { value = 3, label = "Rare" }, { value = 4, label = "Epic" } } end,
+			get = get("minQuality"), set = set("minQuality") },
+		toggle("money", "Money", "Money you loot, the moment it lands, and your share of a group's."),
+		toggle("skills", "Skill-ups", "A skill's new rank, with its cap."),
+		{ kind = "slider", label = "Line time", min = 2, max = 20, step = 1, format = "%d s", search = "loot feed, time, duration, fade",
+			help = "Seconds a row stays after its last loot. The mouse over the feed holds it.", get = get("time"), set = set("time") },
+		{ kind = "slider", label = "Rows shown", min = 1, max = 10, step = 1, format = "%d", search = "loot feed, rows, max",
+			help = "At most this many rows; the oldest leaves to make room.", get = get("max"), set = set("max") },
+		toggle("growDown", "Grow down", "Newest at the top, older below (off: newest at the bottom)."),
+		toggle("left", "Left side", "Rows aligned to the left and sliding in from the left."),
 	}
 end
 
@@ -284,6 +316,9 @@ Polestar.OnLogin(function()
 		for i, c in ipairs(blocked) do head[#head + 1] = c; head[#head + 1] = note(names[i], blockedNote(ns.modules[names[i]].blockedBy)) end
 	end
 	for _, c in ipairs(windows) do head[#head + 1] = c end
+	-- The first-run setup page again (Setup.lua), first on the tab.
+	table.insert(head, 1, { kind = "button", wide = true, label = "Set Polestar: UI up again", button = "Setup",
+		search = "setup, first run, welcome, /pui setup", onClick = function() ns.ShowSetup() end })
 	windows = head
 	-- The page's subtitle (Polestar's registry keeps the first one given).
 	local v = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata)(ADDON, "Version")
@@ -295,15 +330,36 @@ Polestar.OnLogin(function()
 		{ kind = "toggle", label = "Dock bags", search = "dock, move, bags, lock, /pui bagdock",
 			help = "On: the bags open at the bottom right, each bag's window stacked on the last, as the game's. Off: drag each where you like.",
 			get = function() return ns.BagsDocked() end, set = function(v) ns.SetBagsDocked(v ~= false) end },
+		{ kind = "toggle", label = "Sort bags into categories", search = "bags, categories, sort, group, baganator", help = "The bags' window groups items by kind (Consumables, Armor, Junk...) instead of by bag.", get = function() return ns.BagsDB().view == "categories" end, set = function(v) ns.BagsDB().view = v and "categories" or "grid"; ns.BagsRefresh() end },
+		{ kind = "slider", label = "Bag columns", min = 11, max = 20, step = 1, format = "%d", search = "bags, columns, width", help = "Slots per row in the bags' window.", get = function() return ns.BagsDB().columns end, set = function(v) ns.BagsDB().columns = v; ns.BagsRefresh() end },
+		{ kind = "toggle", label = "Item level on gear", search = "bags, item level, ilvl", help = "Weapons and armor in the bags show their item level.", get = function() return ns.BagsDB().ilvl end, set = function(v) ns.BagsDB().ilvl = v and true or false; ns.BagsRefresh() end },
+		{ kind = "toggle", label = "Sell junk at vendors", search = "sell junk, grey items, vendor, merchant", help = "Sells your grey items when a vendor opens. Does nothing while Polestar's own Sell grey items is on.", get = function() return ns.BagsDB().sellJunk end, set = function(v) ns.BagsDB().sellJunk = v and true or false end },
 	} })
 	register({ tab = HUD, section = "HUD", controls = hud })
+	-- Where our own pieces sit (Movers.lua): per Edit Mode layout, moved in Polestar's Move frames.
+	local function scale(key, label, what)
+		return { kind = "slider", label = label, min = 50, max = 200, step = 5, format = "%d%%", search = "scale, size, " .. what,
+			help = "The " .. what .. "'s size, in the Edit Mode layout you are on.",
+			get = function() return math.floor(ns.PlaceScale(key) * 100 + 0.5) end,
+			set = function(v) ns.SetPlaceScale(key, v and v / 100 or 1) end }
+	end
+	register({ tab = LAYOUT, section = "Move frames", controls = {
+		{ kind = "button", wide = true, label = "Move the unit frames, the bags, the loot window and the loot feed", button = "Move frames",
+			search = "move, unlock, position, place, /pui move", onClick = function() ns.MoveMode() end },
+scale("PolestarUILoot", "Loot window scale", "loot window"),
+		scale("PolestarUILootFeed", "Loot feed scale", "loot feed"),
+		scale("PolestarUIBags", "Bags scale", "bags' window"),
+	} })
 	-- The HUD's look, per group (ns.HUD: Edge, ShadowColor, GroundAlpha): Polestar's
 	-- Frames settings, or with "Override" on the group's own, which start as
 	-- Polestar's (H.Seed). Every change repaints (Theme.Refresh).
 	for _, g in ipairs({ { "frames", "Frames look", "cast bars, the minimap, tooltips and (unless overridden on their own tabs) the unit frames, chat and the damage meter" },
 		{ "plates", "Plates look", "nameplates and their cast bars" } }) do
 		register({ tab = HUD, section = g[2], controls = lookControls(g[1], g[3]) })
-		if g[1] == "plates" then register({ tab = HUD, section = "Nameplate cast bars", controls = plateCast() }) end
+		if g[1] == "plates" then
+			register({ tab = HUD, section = "Nameplate cast bars", controls = plateCast() })
+			register({ tab = HUD, section = "Loot feed", controls = lootFeed() })
+		end
 	end
 	register({ tab = OWN_TAB.unitframes, section = "Unit frames", controls = {
 		ufToggle("portrait", "3D portraits", "The unit's model in a square beside the bars."),
@@ -315,11 +371,53 @@ Polestar.OnLogin(function()
 			help = "The part of the health bar the health has left: any colour and opacity. Right-click to go back to the frame's dark ground.",
 			shown = function() return Polestar.Theme.Color("bg") end },
 	} })
+	-- Where each unit frame group sits (UnitFrames.lua's PIECES): placed by
+	-- Polestar (Move frames, a place and scale per Edit Mode layout) or by Edit Mode (ours fill the stock box).
+	local places = { { kind = "button", wide = true, label = "Move the unit frames", button = "Move frames",
+		search = "move, unlock, position, unit frames, /pui move", onClick = function() ns.MoveMode() end } }
+	for _, piece in ipairs(uf().PIECES) do
+		local g, what = piece.group, piece.label:lower()
+		places[#places + 1] = { kind = "dropdown", label = piece.label .. ": placed by", search = "placed by, edit mode, move, " .. what,
+			help = "Polestar: moved with Move frames (/pui move), a place of its own in each Edit Mode layout. Edit Mode: on the game's own frame's box, moved in Edit Mode. The totems and the game's cast bars stay on the game's frame either way.",
+			choices = function() return { { value = "polestar", label = "Polestar" }, { value = "editmode", label = "Edit Mode" } } end,
+			get = function() return uf().Placement(g) end, set = function(v) uf().SetPlacement(g, v) end }
+		local s = scale(piece.key, piece.label .. " scale", what)
+		s.disabled = function() return uf().Placement(g) == "editmode" end
+		places[#places + 1] = s
+		-- Its size (per Edit Mode layout, as the scale): the compact default, bigger if wanted.
+		for i, d in ipairs({ { "width", 60, 400 }, { "height", 16, 120 } }) do
+			places[#places + 1] = { kind = "slider", label = piece.label .. " " .. d[1], min = d[2], max = d[3], step = 1, format = "%d",
+				search = "size, " .. d[1] .. ", bigger, " .. what,
+				help = "The " .. what .. "'s " .. d[1] .. " in its own units (before its scale), in the Edit Mode layout you are on. Placed by Edit Mode, centred on the game's box.",
+				get = function() return math.floor(select(i, uf().Size(g)) + 0.5) end,
+				set = function(v) if v == nil then v = false end if i == 1 then uf().SetSize(g, v, nil) else uf().SetSize(g, nil, v) end end }
+		end
+	end
+	register({ tab = OWN_TAB.unitframes, section = "Unit frame places", controls = places })
 	register({ tab = OWN_TAB.chat, section = "Chat", controls = {
 		{ kind = "toggle", label = "Fade chat when idle", search = "chat fade, chat background, tabs",
 			help = "On: the chat's background, outline, tabs and side buttons fade back when the mouse leaves it. Off: they stay fully shown. Old messages still fade out as the game does them.",
 			get = function() return PolestarUIDB.chatFade and true or false end,
 			set = function(v) PolestarUIDB.chatFade = v or nil end },
+		{ kind = "slider", label = "Faded chat opacity", min = 0, max = 100, step = 5, format = "%d%%", search = "chat fade, faded opacity, chat transparency",
+			help = "How much of the chat's background, outline and tabs stays while it is faded. 0: all of it goes; the messages stay.",
+			disabled = function() return not PolestarUIDB.chatFade end,
+			get = function() return math.floor(ns.modules.chat.Option("chatRest") * 100 + 0.5) end,
+			set = function(v) ns.modules.chat.SetOption("chatRest", v and v / 100 or nil) end },
+		{ kind = "dropdown", label = "Chat hides", search = "chat hides, hide chat, combat, idle, floating",
+			help = "When the chat's background, tabs and buttons go. In fights and Always: the messages stay, each for its time. When idle: all of it, after a while with no new message (loot, money, XP, reputation and skill lines don't count). The mouse over the chat or typing brings it back.",
+			choices = function() return { { value = "never", label = "Never" }, { value = "combat", label = "In fights" }, { value = "idle", label = "In fights and when idle" }, { value = "always", label = "Always" } } end,
+			get = function() return ns.modules.chat.Option("chatHides") end,
+			set = function(v) ns.modules.chat.SetOption("chatHides", v) end },
+		{ kind = "slider", label = "Hide after", min = 3, max = 120, step = 1, format = "%d s", search = "chat idle, hide after",
+			help = "Seconds with no new message before the idle chat hides.",
+			disabled = function() return ns.modules.chat.Option("chatHides") ~= "idle" end,
+			get = function() return ns.modules.chat.Option("chatIdle") end,
+			set = function(v) ns.modules.chat.SetOption("chatIdle", v) end },
+		{ kind = "slider", label = "Messages stay", min = 3, max = 120, step = 1, format = "%d s", search = "chat message time, line time, chat fade",
+			help = "How long each message stays before it fades. The mouse over the chat shows faded ones again.",
+			get = function() return ns.modules.chat.Option("chatLineTime") end,
+			set = function(v) ns.modules.chat.SetOption("chatLineTime", v) end },
 		{ kind = "toggle", label = "Keep chat across sessions", search = "chat history",
 			help = ns.CHAT_HISTORY_HELP,
 			get = function() return not PolestarUICharDB.chatNoHistory end,

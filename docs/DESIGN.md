@@ -79,7 +79,8 @@ How a stock element is replaced, for every module.
    Never `HideUIPanel`: it dispatches to the forbidden `FramePositionDelegate`
    and does nothing from addon code; the panel manager repairs a panel hidden
    directly before it places the next one (`RepairUIPanelState`). We
-   never replace the global, reparent the stock frame or unregister its events.
+   prefer not to replace the global, reparent the stock frame or unregister
+   its events; where a case needs it, it says why (CLIENT.md, "Stock frames").
    **Except** a stock window whose show/hide scripts touch secure frames
    (`PlayerSpellsFrame`: the action bars): hiding it from our code taints them
    (CLIENT.md, rule 8). Such a window is never touched; its keys are override
@@ -166,7 +167,9 @@ corner).
 - **Footer.** Only when a page has actions (Reset, Craft, Learn). Never "Close":
   the ✕ and Escape already close it.
 - **Opens where the stock window opened** (the stock UI panel's left slot), then
-  remembers where the player dragged it (`PolestarUIDB.pos[name]`).
+  remembers where the player dragged it (`PolestarUIDB.pos[name]`). Floating
+  windows and our HUD pieces with no Edit Mode system (Bags, the loot window,
+  the loot feed) keep a place per Edit Mode layout instead: [movers.md](movers.md).
 - **Flyouts** (a drawer, a side panel) are part of their window to the
   dock: one inside the window grows it (the map's quest log); one hung off
   its right edge (the Stats drawer) is given to `ns.DockFlyout`, so the
@@ -297,6 +300,7 @@ hidden):
 | Personal Resource Display (`PersonalResourceDisplayFrame`) | medium | built | [windows/resource.md](windows/resource.md) |
 | Nameplates: enemy and friendly (`NamePlateDriverFrame`, each plate's pooled `UnitFrame`; forbidden plates untouched) | high | built | [windows/nameplates.md](windows/nameplates.md) |
 | Damage meter (`DamageMeter`, `DamageMeterSessionWindow1`..`3`) | medium | built | [windows/damagemeter.md](windows/damagemeter.md) |
+| Loot feed (none: new, our own frame on `UIParent`; the game's `LootAlertSystem` toasts stay the game's) | low | built | [windows/lootfeed.md](windows/lootfeed.md) |
 
 Other addons (the Baganator skin, What's Training?'s Spellbook tab, Talents
 Forever's Talents button and ring) live in `Addons/<Addon>.lua`, each a no-op
