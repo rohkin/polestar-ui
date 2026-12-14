@@ -30,8 +30,9 @@ t:SetHyperlink("|cffa335ee|Hitem:19019|h[Thunderfury, Blessed Blade of the Winds
 t:Show() end
 local function styled() for _, k in ipairs({ "TopLeftCorner", "TopEdge", "RightEdge", "Center" }) do if n[k]:GetAlpha() ~= 0 then return false end end
 local ours = 0
-for _, r in ipairs({ n:GetRegions() }) do if r:IsShown() and r:GetAlpha() ~= 0 then ours = ours + 1 end end
-return ours == 5 and t.StatusBar:GetStatusBarTexture():GetTexture():find("Polestar") and GameTooltipText:GetFont() == Polestar.Theme.FontSpec("body") end
+for _, r in ipairs({ n:GetRegions() }) do if r:IsShown() and r:GetAlpha() ~= 0 and tostring(r:GetTexture()):find("white") then ours = ours + 1 end end
+-- ground, four hairlines and the rim's four pieces (the shadow and the rim's light are other art)
+return ours == 9 and t.StatusBar:GetStatusBarTexture():GetTexture():find("Polestar") and GameTooltipText:GetFont() == Polestar.Theme.FontSpec("body") end
 show()
 local found
 for _, l in ipairs(t.lines) do if l == "Another addon's line" then found = true end end
