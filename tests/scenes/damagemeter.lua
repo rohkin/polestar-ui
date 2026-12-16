@@ -21,8 +21,8 @@ assert(stub.cvars.damageMeterEnabled == "0", "the game's meter is still on")
 local rows = {}
 for _, r in ipairs(w.list.rows) do if r:IsShown() then rows[#rows + 1] = r end end
 assert(#rows >= 4, "rows: " .. #rows)
-assert(rows[1].rank:GetText() == "1. " and rows[1].who:GetText() == "Thrall", "the first row: " .. tostring(rows[1].who:GetText()))
-assert(rows[1].amount:GetText() == "412,000 (6,866)", "the amount: " .. tostring(rows[1].amount:GetText()))
-assert(rows[#rows].who:GetText() == "Rohk" and rows[#rows].rank:GetText() == "8. ", "the local player is not kept in view")
+assert(rows[1].rank:GetText() == "1" and rows[1].who:GetText() == "Thrall", "the first row: " .. tostring(rows[1].who:GetText()))
+assert(rows[1].amount:GetText() == "412K" and rows[1].aps:GetText() == "6.8K", "the amount: " .. tostring(rows[1].amount:GetText()) .. " " .. tostring(rows[1].aps:GetText()))
+assert(rows[#rows].who:GetText() == "Rohk" and rows[#rows].rank:GetText() == "8", "the local player is not kept in view")
 assert(rows[#rows].youMark:IsShown() and rows[#rows].you:IsShown() and not rows[1].youMark:IsShown(), "your row is not marked")
 assert(w.typeBtn.label:GetText() == "Damage Done" and w.session.label:GetText() == "O", "the head: " .. tostring(w.typeBtn.label:GetText()))

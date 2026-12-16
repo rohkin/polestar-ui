@@ -15,7 +15,7 @@ stub.dmUpdate()
 stub.advance(1.2)
 local w = M.Window(1)
 local r = w.list.rows[1]
-assert(r.who:GetText() == "Thrall" and r.amount:GetText() == "412,000 (6,866)", "the secret values do not show: " .. tostring(r.amount:GetText()))
+assert(r.who:GetText() == "Thrall" and r.amount:GetText() == "412K" and r.aps:GetText() == "6.8K", "the secret values do not show: " .. tostring(r.amount:GetText()))
 assert(w.timer:GetText() == "[1:15] ", "the timer: " .. tostring(w.timer:GetText()))
 stub.dmDuration = 76
 stub.advance(1)

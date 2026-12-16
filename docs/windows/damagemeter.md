@@ -57,17 +57,26 @@ stood), placed on its first show. Visibility (Always, In combat, In a group,
 Hidden) and Opacity are per meter.
 
 **Rows** (`PolestarUIDB.damagemeter.rows`, the damage meter tab's "Rows"):
-"lines" (the default): rank (muted), name, amount ("total (per second)" in
-the chosen format) on one text line, the guide window's progress line under
-it (3 high, `LINE_H`; track 18%, fill in the row colour lit toward white at
-its end), all 4 in from the row's ends (`ROW_PAD`). "bars": a slim bar per
-row (track 8%, fill gradient 35% to 70%) with the texts on it. Bar height,
-spacing and text size from the settings; the class icon (spec icon out of
-combat) on a hairlined well with "Spec icons". Colour: class colour, else the
-accent. Your own row (`isLocalPlayer`, clean in combat) is marked as the
-guide window marks the arrow's step, with "Mark your row" (on by default):
-the `selected` wash over the row, a 2 px `accent` rule at its left edge, 3 in
-from its top and foot (GuideFrame's `r.Mark`).
+"lines" (the default), drawn to the mock-up the player picked (2026-12-17: "I
+want the bars to look like the bars in the example"): rows edge to edge across
+the window (1 in from its sides, 1 under the head's rule, no spacing between
+them), Bar height + 10 high (`LINE_EXTRA`; 34 at the default 24), everything
+9 in from the row's ends (`LINE_PAD`). On one text line: the rank as a plain
+muted number, 6 before the name (`RANK_GAP`); at the right the amount short
+(`AbbreviateNumbers`, as the game writes "412K"; it takes a secret) and, 4
+after it, the per second muted (and the share with Numbers: Complete, out of
+combat), no brackets. Under it, 5 lower (`LINE_GAP`), the guide window's
+progress line, 3 high, 7 over the row's foot (`LINE_FOOT`): track in the
+progress wash at 12%, fill from 60% of the row colour to 25% of the way to
+white. "bars": a slim bar per row (track 8%, fill gradient 35% to 70%) with the
+texts on it in the game's formats ("412,000 (6,866)"), the rank "1.", 5 in
+from the window, Bar spacing between rows. Text size from the settings; the
+class icon (spec icon out of combat) on a hairlined well with "Spec icons"
+(guide lines: a square from the line's foot to 6 under the row's top, before
+the text). Colour: class colour, else the accent. Your own row
+(`isLocalPlayer`, clean in combat) is marked as the mock-up marks it after the
+guide window's step, with "Mark your row" (on by default): the accent at 6%
+over the row, a 2 px accent rule down its whole left edge.
 
 **Breakdown** (`PolestarUIDamageMeteriBreakdown`): click a row: a flyout
 beside the window (on the side away from the screen edge), FLYOUT_W 300, the

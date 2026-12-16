@@ -65,6 +65,25 @@ function AbbreviateLargeNumbers(v)
 	if issecretvalue(v) then return stub.secret(large(stub.reveal(v))) end
 	return large(v)
 end
+-- AbbreviateNumbers as the client writes it (checked in game: 607 -> "607",
+-- 5123 -> "5.1K", 29137 -> "29K", 412345 -> "412K", 1234567 -> "1.2M"); a
+-- secret in, a secret out. (The meter's scenes only: the unit frames' stub
+-- keeps its own.)
+local function short(v)
+	local function one(x, u)
+		local t = string.format("%.1f", x)
+		return (t:gsub("%.0$", "")) .. u
+	end
+	if v >= 1e7 then return math.floor(v / 1e6) .. "M" end
+	if v >= 1e6 then return one(math.floor(v / 1e5) / 10, "M") end
+	if v >= 1e4 then return math.floor(v / 1e3) .. "K" end
+	if v >= 1e3 then return one(math.floor(v / 1e2) / 10, "K") end
+	return tostring(math.floor(v))
+end
+function AbbreviateNumbers(v)
+	if issecretvalue(v) then return stub.secret(short(stub.reveal(v))) end
+	return short(v)
+end
 -- SecondsToClock: m:ss (errors on a secret, as maths does from addon code).
 function SecondsToClock(s)
 	s = math.floor(s)

@@ -33,15 +33,21 @@ local MIN_W, MIN_H = 180, 80
 local FLYOUT_W, FLYOUT_GROUND = 300, 0.94
 
 -- The rows' look ("Rows", the player's pick of mock-ups, 2026-12-16): "lines"
--- (the default), each entry's share as the guide window's progress line
--- (LINE_H high, LINE_GAP under the name and amount, ROW_PAD in from the
--- list's sides, the track in the progress wash at LINE_TRACK, the fill in the
--- row's colour lit toward its end, LINE_LO to LINE_HI, as the experience
--- bar's); or "bars", slim bars (ROW_INSET in from the row's top and foot,
+-- (the default), as the mock-up the player asked for again (2026-12-17: "I
+-- want the bars to look like the bars in the example"): rows edge to edge
+-- across the window (no spacing, LINES_X in from its sides), each LINE_PAD
+-- in on both sides, LINE_TOP of room over the text and LINE_EXTRA rows taller
+-- than Bar height; the entry's share as the guide window's progress line
+-- (LINE_H high, LINE_FOOT over the row's foot, LINE_GAP under the text; the
+-- track in the progress wash at LINE_TRACK, the fill in the row's colour
+-- from LINE_LO of it to LINE_HI of the way to white); the rank a plain
+-- number RANK_GAP before the name, the amount short (AbbreviateNumbers) and
+-- the per second muted after it; or "bars", slim bars (ROW_INSET in from the row's top and foot,
 -- the colour mixed into the ground FILL_LO at the start to FILL_HI at the
 -- end, the track at TRACK, the texts ROW_PAD in on its middle).
 M.ROWS = { { value = "lines", text = "Guide lines" }, { value = "bars", text = "Slim bars" } }
-local LINE_H, LINE_GAP, LINE_TRACK, LINE_LO, LINE_HI, ROW_PAD = 3, 4, 0.18, 0.8, 0.3, 4
+local LINE_H, LINE_GAP, LINE_FOOT, LINE_PAD, LINE_TRACK, LINE_LO, LINE_HI = 3, 5, 7, 9, 0.12, 0.6, 0.25
+local LINE_EXTRA, LINES_X, RANK_GAP, AMOUNT_GAP, YOU_WASH, ROW_PAD = 10, 1, 6, 4, 0.06, 4
 local ROW_INSET, TRACK, FILL_LO, FILL_HI = 1, 0.08, 0.35, 0.7
 
 local T = Enum.DamageMeterType or {}
@@ -248,19 +254,23 @@ local function newRow(parent)
 	r.rank = text(r, "label", "textMuted")
 	r.who = text(r, "label", "text")
 	r.amount = text(r, "number", "text", "RIGHT")
+	r.aps = text(r, "label", "textMuted", "RIGHT")
 	r.hover = white(r, "HIGHLIGHT")
 	r.hover:SetAllPoints(r)
 	r.hover:SetVertexColor(Theme.Wash("hover"))
-	-- Your row (Mark your row): Polestar's selection, as the guide window
-	-- marks the arrow's step: the selected wash, a 2 px accent rule at the
-	-- row's left edge, 3 in from its top and foot.
+	-- Your row (Mark your row), as the mock-up marks it after the guide
+	-- window's step: the accent at YOU_WASH over the row, a 2 px accent rule
+	-- down its left edge.
 	r.you = white(r, "BACKGROUND", -6)
 	r.you:SetAllPoints(r)
-	W.Painter(r.you, function(t) t:SetVertexColor(Theme.Wash("selected")) end)
+	W.Painter(r.you, function(t)
+		local cr, cg, cb = Theme.Color("accent")
+		t:SetVertexColor(cr, cg, cb, YOU_WASH)
+	end)
 	r.youMark = white(r, "OVERLAY", 2)
 	r.youMark:SetWidth(2)
-	r.youMark:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -3)
-	r.youMark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 3)
+	r.youMark:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+	r.youMark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 	W.Painter(r.youMark, function(t) t:SetVertexColor(Theme.Color("accent")) end)
 	return r
 end
@@ -269,39 +279,62 @@ end
 -- above the middle, the line along the foot ROW_PAD in; bars, the slim bar
 -- the row's width, the texts ROW_PAD in on its middle. The icon (Spec icons)
 -- a square at the start, the rest after it.
+local function rowHeight(o) return o.rows == "lines" and o.barHeight + LINE_EXTRA or o.barHeight end
+local function rowStep(o) return o.rows == "lines" and rowHeight(o) or o.barHeight + o.spacing end
 local function layRow(r, h, mode, icon)
 	local key = h .. mode .. tostring(icon)
 	if r.laid == key then return end
 	r.laid = key
+	r.psGap = nil
 	r:SetHeight(h)
-	local x = 0
 	r.base:ClearAllPoints()
-	if icon then
-		r.base:SetSize(h, h)
-		r.base:SetPoint("LEFT", r, "LEFT", 0, 0)
-		x = h + 4
+	r.bar:ClearAllPoints()
+	r.rank:ClearAllPoints()
+	r.amount:ClearAllPoints()
+	r.aps:ClearAllPoints()
+	local x = 0
+	if mode == "lines" then
+		-- Text over the line: its foot LINE_FOOT + LINE_H + LINE_GAP over the row's.
+		local y = LINE_FOOT + LINE_H + LINE_GAP
+		x = LINE_PAD
+		if icon then
+			local size = math.max(8, h - LINE_FOOT - 6) -- the text and the line, 6 under the row's top
+			r.base:SetSize(size, size)
+			r.base:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", LINE_PAD, LINE_FOOT)
+			x = LINE_PAD + size + RANK_GAP
+		end
+		r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, LINE_FOOT)
+		r.bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -LINE_PAD, LINE_FOOT)
+		r.bar:SetHeight(LINE_H)
+		r.rank:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, y)
+		r.aps:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -LINE_PAD, y)
+		r.amount:SetPoint("BOTTOMRIGHT", r.aps, "BOTTOMLEFT", -AMOUNT_GAP, 0)
+	else
+		if icon then
+			r.base:SetSize(h, h)
+			r.base:SetPoint("LEFT", r, "LEFT", 0, 0)
+			x = h + 4
+		end
+		r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", x, -ROW_INSET)
+		r.bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, ROW_INSET)
+		r.rank:SetPoint("LEFT", r, "LEFT", x + ROW_PAD, 0)
+		r.aps:SetPoint("RIGHT", r, "RIGHT", -ROW_PAD, 0)
+		r.amount:SetPoint("RIGHT", r.aps, "LEFT", 0, 0)
 	end
 	r.base:SetShown(icon)
 	r.spec:SetShown(icon)
 	ns.PaintHairlines(r.edges, icon, Theme.Color("border"))
-	r.bar:ClearAllPoints()
-	local y = 0
-	if mode == "bars" then
-		r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", x, -ROW_INSET)
-		r.bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, ROW_INSET)
-	else
-		r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x + ROW_PAD, 0)
-		r.bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -ROW_PAD, 0)
-		r.bar:SetHeight(LINE_H)
-		y = (LINE_H + LINE_GAP) / 2
-	end
-	r.rank:ClearAllPoints()
-	r.rank:SetPoint("LEFT", r, "LEFT", x + ROW_PAD, y)
+end
+
+-- The name after the rank: RANK_GAP after a rank (guide lines), none
+-- without one (a death, a spell, slim bars' "1. ").
+local function placeWho(r, mode)
+	local gap = (mode == "lines" and r.rank:GetText() ~= "") and RANK_GAP or 0
+	if r.psGap == gap then return end
+	r.psGap = gap
 	r.who:ClearAllPoints()
-	r.who:SetPoint("LEFT", r.rank, "RIGHT", 0, 0)
+	r.who:SetPoint("BOTTOMLEFT", r.rank, "BOTTOMRIGHT", gap, 0)
 	r.who:SetPoint("RIGHT", r.amount, "LEFT", -8, 0)
-	r.amount:ClearAllPoints()
-	r.amount:SetPoint("RIGHT", r, "RIGHT", -ROW_PAD, y)
 end
 
 local function paintBar(r, mode, cr, cg, cb)
@@ -340,7 +373,27 @@ end
 -- DamageMeterEntry.lua): the main value (per second for DPS and HPS), the
 -- other in brackets, the share of the session's total. The share is maths:
 -- only on clean values.
-local function setValue(fs, e, numbers)
+-- Short numbers as the mock-up's (29K, 5.1K: AbbreviateNumbers, which takes
+-- a secret), else the game's. Its own breakpoints leave a number under 1,000
+-- as it is (607.0208...), so ours: the game's K, M and B (one decimal under
+-- ten of them) and a whole number under 1,000 (checked in game 2026-12-17).
+local function breakpoint(b, a, s, f) return { breakpoint = b, abbreviation = a, significandDivisor = s, fractionDivisor = f, abbreviationIsGlobal = false } end
+local SHORT_OPTIONS = { breakpointData = {
+	breakpoint(1e10, "B", 1e9, 1), breakpoint(1e9, "B", 1e8, 10), breakpoint(1e7, "M", 1e6, 1), breakpoint(1e6, "M", 1e5, 10),
+	breakpoint(1e4, "K", 1e3, 1), breakpoint(1e3, "K", 1e2, 10), breakpoint(0, "", 1, 1),
+} }
+local function short(v)
+	if AbbreviateNumbers then
+		local ok, t = pcall(AbbreviateNumbers, v, SHORT_OPTIONS)
+		if ok and t then return t end
+	end
+	return (AbbreviateLargeNumbers or tostring)(v)
+end
+-- An entry's amount, by Numbers (Minimal: the amount; Compact: and its per
+-- second; Complete: and its share, out of combat). Guide lines: the amount
+-- short on r.amount, the rest muted on r.aps; slim bars: the game's formats
+-- on r.amount.
+local function setValue(r, e, numbers, mode)
 	local abbr = AbbreviateLargeNumbers or AbbreviateNumbers
 	local main = (e.vpsPrimary and e.aps) or e.value or 0
 	local paren
@@ -353,6 +406,16 @@ local function setValue(fs, e, numbers)
 		local v, t = clean(e.value), clean(e.total)
 		if v and t and t > 0 then pct = math.floor(v / t * 100 + 0.5) end
 	end
+	local fs = r.amount
+	if mode == "lines" then
+		fs:SetFormattedText("%s", short(main))
+		if paren and pct then r.aps:SetFormattedText("%s  %d%%", short(paren), pct)
+		elseif pct then r.aps:SetFormattedText("%d%%", pct)
+		elseif paren then r.aps:SetFormattedText("%s", short(paren))
+		else r.aps:SetText("") end
+		return
+	end
+	r.aps:SetText("")
 	if paren and pct then
 		fs:SetFormattedText(DAMAGE_METER_ENTRY_FORMAT_COMPLETE, abbr(main), abbr(paren), pct)
 	elseif pct then
@@ -368,29 +431,31 @@ end
 local function fillSource(r, e, o)
 	local src = e.src
 	local death = (clean(src.deathRecapID) or 0) ~= 0
-	layRow(r, o.barHeight, o.rows, o.icons and not e.suppressIcon)
+	layRow(r, rowHeight(o), o.rows, o.icons and not e.suppressIcon)
 	if death then
 		r.rank:SetText("")
 		r.who:SetFormattedText("%s", src.name)
 		r.amount:SetText(deathTime(src.deathTimeSeconds))
+		r.aps:SetText("")
 		r.bar:SetMinMaxValues(0, 1)
 		r.bar:SetValue(1)
 	else
-		r.rank:SetFormattedText("%d. ", e.index)
+		r.rank:SetFormattedText(o.rows == "lines" and "%d" or "%d. ", e.index)
 		local mark = classificationMarkup(src.classification)
 		if not mark and o.classColor and D.Enemy and clean(src.sourceDisplayType) == D.Enemy then
 			local f = src.factionGroup
 			if f == "Horde" or f == "Alliance" then mark = CreateAtlasMarkup and CreateAtlasMarkup(f == "Horde" and "HordeSymbol" or "AllianceSymbol") end
 		end
 		if mark then r.who:SetFormattedText("%s %s", mark, src.name) else r.who:SetFormattedText("%s", src.name) end
-		setValue(r.amount, { value = src.totalAmount, aps = src.amountPerSecond, total = e.total,
-			vpsPrimary = e.vpsPrimary, suppressVps = e.suppressVps }, o.numbers)
+		setValue(r, { value = src.totalAmount, aps = src.amountPerSecond, total = e.total,
+			vpsPrimary = e.vpsPrimary, suppressVps = e.suppressVps }, o.numbers, o.rows)
 		r.bar:SetMinMaxValues(0, e.max or 0)
 		r.bar:SetValue(src.totalAmount or 0)
 	end
 	local file = src.classFilename
 	if type(file) == "string" and file ~= "" and GetClassAtlas then r.base:SetAtlas(GetClassAtlas(file)) else r.base:SetTexture(nil) end
 	r.spec:SetTexture(src.specIconID)
+	placeWho(r, o.rows)
 	local you = o.markYou and src.isLocalPlayer and true or false
 	r.you:SetShown(you)
 	r.youMark:SetShown(you)
@@ -399,7 +464,7 @@ end
 
 -- One spell row (a breakdown): the game's spell entry (DamageMeterSpellEntryMixin).
 local function fillSpell(r, sp, max, total, o)
-	layRow(r, o.barHeight, o.rows, o.icons)
+	layRow(r, rowHeight(o), o.rows, o.icons)
 	local d = sp.combatSpellDetails or {}
 	local id = sp.spellID
 	local spell = id and C_Spell.GetSpellName(id) or ""
@@ -416,7 +481,8 @@ local function fillSpell(r, sp, max, total, o)
 	else
 		r.who:SetText(spell)
 	end
-	setValue(r.amount, { value = sp.totalAmount, aps = sp.amountPerSecond, total = total }, N.Complete)
+	setValue(r, { value = sp.totalAmount, aps = sp.amountPerSecond, total = total }, N.Complete, o.rows)
+	placeWho(r, o.rows)
 	r.bar:SetMinMaxValues(0, max or 0)
 	r.bar:SetValue(sp.totalAmount or 0)
 	local file = d.unitClassFilename
@@ -458,6 +524,7 @@ local function listRow(l, i)
 		r.rank:SetTextScale(opt("textScale"))
 		r.who:SetTextScale(opt("textScale"))
 		r.amount:SetTextScale(opt("textScale"))
+		r.aps:SetTextScale(opt("textScale"))
 		if l.onRow then l.onRow(r) end
 	end
 	return r
@@ -466,15 +533,16 @@ end
 -- How many rows fit (the list's height: our own layout numbers).
 local function fits(l, o)
 	local h = l.psHeight or 0
-	return math.max(1, math.floor((h + o.spacing) / (o.barHeight + o.spacing)))
+	local gap = rowStep(o) - rowHeight(o)
+	return math.max(1, math.floor((h + gap) / rowStep(o)))
 end
 
 local function placeRows(l, n, o)
 	for i = 1, n do
 		local r = listRow(l, i)
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -(i - 1) * (o.barHeight + o.spacing))
-		r:SetPoint("RIGHT", l, "RIGHT", -4, 0)
+		r:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -(i - 1) * rowStep(o))
+		r:SetPoint("RIGHT", l, "RIGHT", o.rows == "lines" and 0 or -4, 0)
 		r:Show()
 	end
 	for i = n + 1, #l.rows do l.rows[i]:Hide() end
@@ -497,6 +565,20 @@ end
 -- less the head and pads), so no rect is read.
 local function sizeList(l, h)
 	l.psHeight = math.max(0, h)
+end
+-- A list on its window: guide lines edge to edge (LINES_X in, 1 under the
+-- rule), slim bars LIST_X in and LIST_TOP under it. top0: the rule's depth
+-- on rel; foot: the room left under the list. -> the list's top inset.
+local function anchorList(l, rel, top0, foot, mode)
+	local x, t = LIST_X, LIST_TOP
+	if mode == "lines" then x, t = LINES_X, 1 end
+	if l.psMode ~= mode then
+		l.psMode = mode
+		l:ClearAllPoints()
+		l:SetPoint("TOPLEFT", rel, "TOPLEFT", x, -(top0 + t))
+		l:SetPoint("BOTTOMRIGHT", rel, "BOTTOMRIGHT", -x, foot)
+	end
+	return t
 end
 
 ---------------------------------------------------------------------------
@@ -530,8 +612,7 @@ local function flyout(w)
 	f.note = text(f, "label", "textMuted", "CENTER")
 	f.note:SetWordWrap(true)
 	f.list = newList(f)
-	f.list:SetPoint("TOPLEFT", f, "TOPLEFT", LIST_X, -(HEAD + LIST_TOP))
-	f.list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -LIST_X, LIST_FOOT + 8)
+	anchorList(f.list, f, HEAD, LIST_FOOT + 8, opt("rows"))
 	f.note:SetPoint("TOPLEFT", f.list, "TOPLEFT", 12, -8)
 	f.note:SetPoint("TOPRIGHT", f.list, "TOPRIGHT", -12, -8)
 	f.list.onRow = function(r)
@@ -607,7 +688,7 @@ local function placeFlyout(w, f)
 		f.grip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
 		f.grip.icon:SetTexCoord(1, 0, 0, 1)
 	end
-	sizeList(f.list, fh - HEAD - LIST_TOP - LIST_FOOT - 8)
+	sizeList(f.list, fh - HEAD - anchorList(f.list, f, HEAD, LIST_FOOT + 8, opt("rows")) - LIST_FOOT - 8)
 end
 
 function refreshFlyout(w)
@@ -618,7 +699,7 @@ function refreshFlyout(w)
 	o.class = s.classFilename
 	if f.psSizing == nil then
 		local _, fh = f:GetSize()
-		sizeList(f.list, fh - HEAD - LIST_TOP - LIST_FOOT - 8)
+		sizeList(f.list, fh - HEAD - anchorList(f.list, f, HEAD, LIST_FOOT + 8, o.rows) - LIST_FOOT - 8)
 	end
 	local guid, creature = s.sourceGUID, s.sourceCreatureID
 	local session
@@ -747,8 +828,7 @@ local function window(i)
 	body:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
 	w.body = body
 	w.list = newList(body)
-	w.list:SetPoint("TOPLEFT", body, "TOPLEFT", LIST_X, -LIST_TOP)
-	w.list:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -LIST_X, LIST_FOOT)
+	anchorList(w.list, body, 0, LIST_FOOT, opt("rows"))
 	w.list:SetScript("OnMouseWheel", function(l, delta)
 		l.offset = l.offset - delta
 		refresh(w)
@@ -861,7 +941,7 @@ function refresh(w)
 	local sources = session and session.combatSources or {}
 	local count = #sources
 	local l = w.list
-	sizeList(l, (d.h or 200) - HEAD - LIST_TOP - LIST_FOOT)
+	sizeList(l, (d.h or 200) - HEAD - anchorList(l, w.body, 0, LIST_FOOT, o.rows) - LIST_FOOT)
 	local shown = fits(l, o)
 	l.offset = math.max(0, math.min(l.offset, count - shown))
 	-- The local player kept in view (the game's pinned LocalPlayerEntry):
@@ -934,7 +1014,7 @@ function apply(w)
 	for _, fs in ipairs({ w.timer, w.typeBtn.label, w.session.label }) do fs:SetTextScale(scale) end
 	for _, l in ipairs({ w.list, w.fly and w.fly.list or nil }) do
 		for _, r in ipairs(l.rows) do
-			for _, fs in ipairs({ r.rank, r.who, r.amount }) do fs:SetTextScale(scale) end
+			for _, fs in ipairs({ r.rank, r.who, r.amount, r.aps }) do fs:SetTextScale(scale) end
 		end
 	end
 	refresh(w)

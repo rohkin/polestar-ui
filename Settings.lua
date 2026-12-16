@@ -441,8 +441,8 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			get = function() return ns.modules.damagemeter.Option(k) end,
 			set = function(v) ns.modules.damagemeter.SetOption(k, v) end }
 	end
-	local function meterSlider(label, k, min, max, step, format, search)
-		return { kind = "slider", label = label, min = min, max = max, step = step, format = format, search = search,
+	local function meterSlider(label, k, min, max, step, format, search, help)
+		return { kind = "slider", label = label, min = min, max = max, step = step, format = format, search = search, help = help,
 			get = function() return ns.modules.damagemeter.Option(k) end,
 			set = function(v) ns.modules.damagemeter.SetOption(k, v) end }
 	end
@@ -466,8 +466,9 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			"Minimal: the amount. Compact: and the other amount in brackets (per second, or the total for DPS and HPS). Complete: and its share of the total (out of combat)."),
 		meterChoices("Visibility", "visibility", "VISIBILITY", "damage meter, show, hide, visibility, combat, group",
 			"When the damage meter shows."),
-		meterSlider("Bar height", "barHeight", 12, 40, 1, "%d", "damage meter, bar height, row height"),
-		meterSlider("Bar spacing", "spacing", 0, 12, 1, "%d", "damage meter, spacing, padding, gap"),
+		meterSlider("Bar height", "barHeight", 12, 40, 1, "%d", "damage meter, bar height, row height",
+			"A slim bar's height; with guide lines, the room for the name over the line (the row is 10 taller)."),
+		meterSlider("Bar spacing", "spacing", 0, 12, 1, "%d", "damage meter, spacing, padding, gap", "The gap between slim bars; guide lines sit edge to edge."),
 		{ kind = "slider", label = "Text size", min = 50, max = 150, step = 5, format = "%d%%", search = "damage meter, text size, font",
 			get = function() return math.floor(ns.modules.damagemeter.Option("textScale") * 100 + 0.5) end,
 			set = function(v) ns.modules.damagemeter.SetOption("textScale", v / 100) end },

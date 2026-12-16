@@ -34,7 +34,7 @@ assert(f:IsShown() and f.close:IsShown(), "shift: not sticky")
 stub.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
 assert(f:IsShown(), "sticky: closed by a click elsewhere")
 local r = f.list.rows[1]
-assert(r.who:GetText() == "Fireball" and r.amount:GetText() == "288,000 (4,800) 74%", "the spell row: " .. tostring(r.who:GetText()) .. " " .. tostring(r.amount:GetText()))
+assert(r.who:GetText() == "Fireball" and r.amount:GetText() == "288K" and r.aps:GetText() == "4.8K  74%", "the spell row: " .. tostring(r.who:GetText()) .. " " .. tostring(r.aps:GetText()))
 -- Delete Window: never the first.
 M.HideWindow(one)
 assert(one:IsShown(), "the first window was deleted")
