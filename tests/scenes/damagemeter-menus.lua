@@ -1,66 +1,73 @@
---@ title: Damage meter: the type menu (MenuStyle1), its categories open submenus
---@ roots: DamageMeter, StubMenu
+--@ title: Damage meter: the type menu, a category's types flying out
+--@ roots: PolestarUIDamageMeter1, PolestarMenu
 --@ stubs: stub_damagemeter.lua
--- The meter's menus, by their tags (Menu.ModifyMenu): on the pooled menu frame the style's ground is faded and our ground and hairline attached through the menu's own AttachTexture; each item, after the game's initializers built it (AddInitializer on these menus' descriptions only), gets our submenu chevron, radio, tick and divider over the game's faded pieces, and our hover wash in the game's highlight. Everything is attached through the item's compositor and freed when the menu closes: the next menu without our tag is the game's.
--- Our textures on the menu's frames (ns.MenuLook: a frame of ours on the menu), shown; "white": ground and hairlines.
-local function ours(m, find) local n, hit = 0 for _, c in ipairs({ m:GetChildren() }) do if c:IsShown() then for _, r in ipairs({ c:GetRegions() }) do local tex = tostring(r.GetTexture and r:GetTexture()) if r:IsShown() and tex:find("Polestar") then if not find or tex:find(find) then n, hit = n + 1, hit or r end end end end end return n, hit end
-stub.damage({ { name = "Garrosh", class = "WARRIOR", amount = 412000 }, { name = "Jaina", class = "MAGE", amount = 96000, me = true } })
+-- The head's menus are Polestar's (the game's choices and order): the type menu's categories (Damage, Healing, Actions) each fly out their types, the current one ticked; a pick sets the window's type (Healing Done here).
+local M = PolestarUI.modules.damagemeter
+local W = Polestar.Widgets
+stub.damage({ { name = "Thrall", class = "SHAMAN", amount = 412000 }, { name = "Rohk", class = "MAGE", amount = 64000, me = true } })
+stub.damage({ { name = "Anduin", class = "PRIEST", amount = 99000 } }, Enum.DamageMeterType.HealingDone)
+stub.dmUpdate()
 stub.advance(0.1)
-local w = DamageMeterSessionWindow1
-local TYPE = { { text = "Damage", submenu = true, hover = true }, { text = "Healing", submenu = true }, { text = "Actions", submenu = true } }
-local menu, bg, items = stub.openMenu(w.DamageMeterTypeDropdown, "MENU_DAMAGE_METER_WINDOW_TRACKED_TYPE", TYPE)
-assert(bg:GetAlpha() == 0, "the menu's own ground shows")
-assert(ours(menu, "white") == 5, "our ground and four hairlines: " .. ours(menu, "white"))
-local first = items[1]
-assert(first.arrow:GetAlpha() == 0, "the game's submenu arrow shows")
-local _, chevron = ours(menu, "chevron%-right")
-assert(chevron and select(2, chevron:GetPoint(1)) == first.arrow, "no chevron of ours on a submenu item")
-local hr, hg, hb, ha = Polestar.Theme.Wash("hover")
-assert(first.highlight.color[1] == hr and first.highlight.color[4] == ha, "the highlight is not our hover wash")
--- Another menu on the same pooled frame: the game's, its items too.
-local _, other, oitems = stub.openMenu(w, "MENU_SOMETHING_ELSE", { { text = "Other", radio = true, selected = true } })
-assert(other:GetAlpha() == 0.925 and oitems[1].leftTexture1:GetAlpha() == 1 and oitems[1].leftTexture2:GetAlpha() == 1, "another menu inherited our look")
-assert(ours(menu) == 0, "ours stayed on the pooled menu")
--- The type menu again, then the session menu (opening one closes the other): our code attaches nothing through the game's compositor (the stub reports it: it taints the menu code walking it, s526).
-stub.openMenu(w.DamageMeterTypeDropdown, "MENU_DAMAGE_METER_WINDOW_TRACKED_TYPE", TYPE)
-assert(ours(menu, "chevron%-right") == 3, "the type menu again: not restyled")
-stub.openMenu(w.SessionDropdown, "MENU_DAMAGE_METER_SESSIONS", { { text = "Overall", radio = true } }, true)
-assert(ours(menu, "chevron%-right") == 0 and ours(menu, "white") == 5, "the type menu's pieces stayed on the session menu")
-stub.openMenu(w.DamageMeterTypeDropdown, "MENU_DAMAGE_METER_WINDOW_TRACKED_TYPE", TYPE)
+local w = M.Window(1)
+local function rows(m)
+	local t = {}
+	for _, r in ipairs(m and m.rows or {}) do if r:IsShown() and r.psItem then t[#t + 1] = r end end
+	return t
+end
+local function texts(list) local t = {} for i, r in ipairs(list) do t[i] = tostring(r.psItem.text) end return table.concat(t, " | ") end
+M.MenuType(w)
+assert(texts(rows(PolestarMenu)) == "Damage | Healing | Actions", "the type menu: " .. texts(rows(PolestarMenu)))
+stub.RunScript(rows(PolestarMenu)[2], "OnEnter")
+local fly = W.MenuFlyout and W.MenuFlyout()
+assert(fly and texts(rows(fly)) == "Healing Done | HPS", "Healing's types: " .. (fly and texts(rows(fly)) or "none"))
+rows(fly)[1]:Click()
+stub.advance(0.1)
+assert(w.typeBtn.label:GetText() == "Healing Done" and w.list.rows[1].who:GetText() == "Anduin", "the pick did not set the type")
+M.MenuType(w)
+stub.RunScript(rows(PolestarMenu)[1], "OnEnter")
 --@ panel
---@ title: Damage meter: the session menu (MenuStyle2), radios and a divider
---@ roots: DamageMeter, StubMenu
+--@ title: Damage meter: the session menu, each fight then Current and Overall
+--@ roots: PolestarUIDamageMeter1, PolestarMenu
 --@ stubs: stub_damagemeter.lua
--- The session menu's style is MenuStyle2 (its own ground, even padding): faded alike, ours to its edges. Its radios: our ring, the accent dot on the selected one; its divider a hairline.
--- Our textures on the menu's frames (ns.MenuLook: a frame of ours on the menu), shown; "white": ground and hairlines.
-local function ours(m, find) local n, hit = 0 for _, c in ipairs({ m:GetChildren() }) do if c:IsShown() then for _, r in ipairs({ c:GetRegions() }) do local tex = tostring(r.GetTexture and r:GetTexture()) if r:IsShown() and tex:find("Polestar") then if not find or tex:find(find) then n, hit = n + 1, hit or r end end end end end return n, hit end
-stub.damage({ { name = "Garrosh", class = "WARRIOR", amount = 412000 }, { name = "Jaina", class = "MAGE", amount = 96000, me = true } })
+-- The session menu: each fight the game still keeps (its name, else "Combat n", with its length), a divider, Current Segment and Overall, the window's own ticked; a fight picked: its letter is its number, its timer its length.
+local M = PolestarUI.modules.damagemeter
+stub.damage({ { name = "Thrall", class = "SHAMAN", amount = 412000 } })
+stub.dmSessions = { { sessionID = 3, name = "Hogger", durationSeconds = 47 }, { sessionID = 4, name = "", durationSeconds = 121 } }
 stub.advance(0.1)
-local w = DamageMeterSessionWindow1
-local _, bg, items = stub.openMenu(w.SessionDropdown, "MENU_DAMAGE_METER_SESSIONS", {
-	{ text = "Hogger [00:42]", radio = true }, { divider = true },
-	{ text = "Current Segment", radio = true, selected = true }, { text = "Overall", radio = true },
-}, true)
-assert(bg:GetAlpha() == 0, "the session menu's own ground shows")
-local sel = items[3]
-assert(sel.leftTexture1:GetAlpha() == 0 and sel.leftTexture2:GetAlpha() == 0, "the game's radio shows")
-local _, dot = ours(StubMenu, "circle")
-assert(dot, "no dot of ours on the selected radio")
-local divider = items[2]:GetRegions()
-assert(divider:GetAlpha() == 0, "the game's divider shows")
+local w = M.Window(1)
+local function rows()
+	local t = {}
+	for _, r in ipairs(PolestarMenu.rows or {}) do if r:IsShown() and r.psItem and not r.psItem.separator then t[#t + 1] = r end end
+	return t
+end
+local function texts() local t = {} for i, r in ipairs(rows()) do t[i] = tostring(r.psItem.text) .. (r.psItem.checked and "*" or "") end return table.concat(t, " | ") end
+M.MenuSession(w)
+assert(texts() == "Hogger [0:47] | Combat 4 [2:01] | Current Segment | Overall*", "the session menu: " .. texts())
+rows()[1]:Click()
+stub.advance(0.1)
+assert(w.session.label:GetText() == "3" and w.timer:GetText() == "[0:47] ", "a fight picked: " .. tostring(w.session.label:GetText()) .. " " .. tostring(w.timer:GetText()))
+M.MenuSession(w)
 --@ panel
---@ title: Damage meter: the settings menu, buttons and ticks
---@ roots: DamageMeter, StubMenu
+--@ title: Damage meter: the settings menu
+--@ roots: PolestarUIDamageMeter1, PolestarMenu
 --@ stubs: stub_damagemeter.lua
--- The settings menu (MenuStyle1): its checkboxes a muted box of ours, the accent tick when checked.
--- Our textures on the menu's frames (ns.MenuLook: a frame of ours on the menu), shown; "white": ground and hairlines.
-local function ours(m, find) local n, hit = 0 for _, c in ipairs({ m:GetChildren() }) do if c:IsShown() then for _, r in ipairs({ c:GetRegions() }) do local tex = tostring(r.GetTexture and r:GetTexture()) if r:IsShown() and tex:find("Polestar") then if not find or tex:find(find) then n, hit = n + 1, hit or r end end end end end return n, hit end
-stub.damage({ { name = "Garrosh", class = "WARRIOR", amount = 412000 }, { name = "Jaina", class = "MAGE", amount = 96000, me = true } })
+-- The settings menu: our settings and Move frames (Edit Mode's place in the game's), lock, interaction, Reset Data, Delete Window (never the first) and Create New Window (three at most).
+local M = PolestarUI.modules.damagemeter
+stub.damage({ { name = "Thrall", class = "SHAMAN", amount = 412000 } })
 stub.advance(0.1)
-local w = DamageMeterSessionWindow1
-local _, _, items = stub.openMenu(w.SettingsDropdown, "MENU_DAMAGE_METER_WINDOW_SETTINGS", {
-	{ text = "Open Settings" }, { text = "Lock Window", check = true, selected = true }, { text = "Non-Interactive", check = true },
-	{ text = "Reset All Data" },
-})
-local _, tick = ours(StubMenu, "check")
-assert(tick and items[2].leftTexture2:GetAlpha() == 0, "the checked box: no tick of ours, or the game's shows")
+local w = M.Window(1)
+local function rows()
+	local t = {}
+	for _, r in ipairs(PolestarMenu.rows or {}) do if r:IsShown() and r.psItem and not r.psItem.separator then t[#t + 1] = r end end
+	return t
+end
+local function texts() local t = {} for i, r in ipairs(rows()) do t[i] = tostring(r.psItem.text) .. (r.psItem.disabled and "-" or "") end return table.concat(t, " | ") end
+M.MenuSettings(w)
+assert(texts() == "Settings | Move frames | Lock Window | Make Noninteractive | Reset Data | Delete Window- | Create New Window", "the settings menu: " .. texts())
+rows()[5]:Click()
+assert(stub.dmReset, "Reset Data did not reset")
+M.MenuSettings(w)
+rows()[3]:Click()
+assert(w.data.locked and not w.grip:IsShown(), "Lock Window did not lock")
+M.MenuSettings(w)
+assert(rows()[3].psItem.text == "Unlock Window", "locked: no Unlock Window")

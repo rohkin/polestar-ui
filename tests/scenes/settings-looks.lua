@@ -1,5 +1,5 @@
 --@ title: Settings: the Chat, Damage meter and Unit frames tabs, each with a look of its own
---@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, DamageMeter, PolestarUIPlayerFrame
+--@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 --@ stubs: stub_chat.lua, stub_damagemeter.lua
 -- Chat, the damage meter and the unit frames each have a tab on our page: their options, and "<Element> look", an override of the Frames look for that element alone (band, rim, border, shadow, ground). Off (the default) they follow the Frames look; on, they start from what they wear and change alone, live. Shown: the chat without its band, the meter (no band or rim: its head is the guide window's plain row) without its shadow and edged white, the player's frame without its rim at 30% ground.
 local ns, T, H = PolestarUI, Polestar.Theme, PolestarUI.HUD
@@ -42,7 +42,7 @@ stub.damage({
 	{ name = "Jaina", class = "MAGE", amount = 96000, me = true },
 })
 stub.advance(0.3)
-local dock, box, P = GeneralDockManager, DamageMeterSessionWindow1.MinimizeContainer, PolestarUIPlayerFrame
+local dock, box, P = GeneralDockManager, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 -- Our shown textures on f whose file is `file` (in `layer`).
 local function art(f, file, layer)
 	local n = 0
@@ -129,7 +129,7 @@ assert(band(dock) == 0 and shadow(box) == 0 and playerRim() == 0 and near(alpha(
 stub.assertNoErrors()
 
 --@ panel
---@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, DamageMeter, PolestarUIPlayerFrame
+--@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 --@ stubs: stub_chat.lua, stub_damagemeter.lua
 --@ saved: PolestarUIDB = { modules = {}, hudLook = { frames = { override = true, border = true, borderSize = 2, borderColor = "white", hairline = 1, shadow = false, shadowStrength = 1, ground = 0.5 } } }
 -- An old save with only the Frames override: chat, the meter and the unit frames wear it as before (white 2 px, no shadow, 50% ground; Polestar's band and rim, none on the meter). An element's own override starts from it, then leaves it.
@@ -148,7 +148,7 @@ stub.unitWatch()
 stub.chatSample()
 stub.damage({ { name = "Garrosh", class = "WARRIOR", amount = 412000 }, { name = "Jaina", class = "MAGE", amount = 96000, me = true } })
 stub.advance(0.3)
-local dock, box, P = GeneralDockManager, DamageMeterSessionWindow1.MinimizeContainer, PolestarUIPlayerFrame
+local dock, box, P = GeneralDockManager, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 local function art(f, file)
 	local n = 0
 	for _, r in ipairs({ f:GetRegions() }) do

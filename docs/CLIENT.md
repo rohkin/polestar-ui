@@ -682,21 +682,19 @@ game's (the zone's opens the map, rule 14). None is protected, and the game
 never sets their mouse (`Blizzard_Minimap`); ours stand in (the corner
 icons, the zone name's tooltip).
 
-**Exception (the user's leave, 2026-12-16), the damage meter's texts:**
-from `Modules/DamageMeter.lua` only, `ClearAllPoints`/`SetPoint` on the
-session windows' font strings (`SessionTimer`,
-`DamageMeterTypeDropdown.TypeName`, `SessionDropdown.SessionName`) and the
-entries' `StatusBar.Name` and `.Value`, laying them on our grid (the
-player chose a layout takeover of the meter); given back with the
-template's and the Default style's anchors when switched off. No frame of
-the meter is moved: its buttons, bars and windows keep their places and
-click boxes. Why it is safe: they are regions on frames below the
-`DamageMeter` system frame, which alone carries Edit Mode's override keys;
-an anchor is a widget property, not a Lua value, so the game's code that
-lays them out reads nothing tainted; nothing in the meter is protected. The
-game lays the row texts again in `UpdateStyle`; ours are laid again after it
-(the row's style, icon and suppress flags, read). No other call on the
-meter is relaxed.
+**The damage meter is not restyled:** ours is built (`Modules/DamageMeter.lua`,
+the player's pick, 2026-12-16), fed by `C_DamageMeter`, and the game's
+meter is switched off by its own option (`damageMeterEnabled`, as Details
+does), never hidden or moved. What its data allows addon code (seen in game,
+2026-12-16): out of combat every field is clean except `specIconID`
+(always secret: hand it to `SetTexture`, never compare it to 0); in combat
+names, amounts, per second, GUIDs, `sourceDisplayType`, a session's
+`maxAmount`, `totalAmount` and `durationSeconds` are secret
+(`classFilename`, `isLocalPlayer`, `deathRecapID`, `classification` never
+are); `GetSessionDurationSeconds` and `GetAvailableCombatSessions` stay
+clean; `AbbreviateLargeNumbers` takes a secret and gives one back;
+`GetCombatSessionSourceFromType`/`FromID` refuse a secret GUID from addon
+code (a player's breakdown waits for the fight's end).
 
 **Exception (the user's leave, approved), the cooldown viewers' square sweep:**
 from `Modules/CooldownViewer.lua` only, `Cooldown:SetSwipeTexture(...)` on

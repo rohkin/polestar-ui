@@ -431,6 +431,26 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			get = function() return not PolestarUICharDB.chatNoHistory end,
 			set = function(v) PolestarUICharDB.chatNoHistory = v == false or nil end },
 	} })
+	local function meterChoices(label, k, list, search, help)
+		return { kind = "dropdown", label = label, search = search, help = help,
+			choices = function()
+				local out = {}
+				for _, c in ipairs(ns.modules.damagemeter[list]) do out[#out + 1] = { value = c.value, label = c.text } end
+				return out
+			end,
+			get = function() return ns.modules.damagemeter.Option(k) end,
+			set = function(v) ns.modules.damagemeter.SetOption(k, v) end }
+	end
+	local function meterSlider(label, k, min, max, step, format, search)
+		return { kind = "slider", label = label, min = min, max = max, step = step, format = format, search = search,
+			get = function() return ns.modules.damagemeter.Option(k) end,
+			set = function(v) ns.modules.damagemeter.SetOption(k, v) end }
+	end
+	local function meterToggle(label, k, search, help)
+		return { kind = "toggle", label = label, search = search, help = help,
+			get = function() return ns.modules.damagemeter.Option(k) and true or false end,
+			set = function(v) ns.modules.damagemeter.SetOption(k, v and true or false) end }
+	end
 	register({ tab = OWN_TAB.damagemeter, section = "Damage meter", controls = {
 		{ kind = "dropdown", label = "Rows", search = "damage meter, rows, bars, lines, guide",
 			help = "Guide lines: each entry's name and amount over a thin line in its colour, as the guide window's progress line. Slim bars: the name and amount on a slim bar.",
@@ -441,6 +461,23 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			end,
 			get = function() return ns.modules.damagemeter.Option("rows") end,
 			set = function(v) ns.modules.damagemeter.SetOption("rows", v) end },
+		-- The game's Edit Mode settings for its meter, ours now (seeded from Edit Mode once).
+		meterChoices("Numbers", "numbers", "NUMBERS", "damage meter, numbers, per second, dps, percent, compact, complete",
+			"Minimal: the amount. Compact: and the other amount in brackets (per second, or the total for DPS and HPS). Complete: and its share of the total (out of combat)."),
+		meterChoices("Visibility", "visibility", "VISIBILITY", "damage meter, show, hide, visibility, combat, group",
+			"When the damage meter shows."),
+		meterSlider("Bar height", "barHeight", 12, 40, 1, "%d", "damage meter, bar height, row height"),
+		meterSlider("Bar spacing", "spacing", 0, 12, 1, "%d", "damage meter, spacing, padding, gap"),
+		{ kind = "slider", label = "Text size", min = 50, max = 150, step = 5, format = "%d%%", search = "damage meter, text size, font",
+			get = function() return math.floor(ns.modules.damagemeter.Option("textScale") * 100 + 0.5) end,
+			set = function(v) ns.modules.damagemeter.SetOption("textScale", v / 100) end },
+		{ kind = "slider", label = "Opacity", min = 20, max = 100, step = 5, format = "%d%%", search = "damage meter, opacity, transparency, alpha",
+			help = "The whole meter, its text too.",
+			get = function() return math.floor(ns.modules.damagemeter.Option("alpha") * 100 + 0.5) end,
+			set = function(v) ns.modules.damagemeter.SetOption("alpha", v / 100) end },
+		meterToggle("Spec icons", "icons", "damage meter, spec icon, class icon", "Each entry's spec icon at its start."),
+		meterToggle("Class colour", "classColor", "damage meter, class colour, class color",
+			"Each player's line in their class colour; off, the accent (enemies in the danger colour)."),
 	} })
 	-- Each element's own look, on its tab: off (the default), the Frames look.
 	for _, e in ipairs(ELEMENTS) do

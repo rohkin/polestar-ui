@@ -276,7 +276,7 @@ the tooltip, XP bar and error text (low).
 
 HUD elements sit on the world, so they follow Polestar's Transparent
 guide-window rules (outlined text, faint tracks). The ones that are windows
-in all but name (the chat, the damage meter, the player's frame) wear a shell
+in all but name (the chat, the player's frame) wear a shell
 window's head and shadow in the Frames look (`H.Head`, `H.Shadow`: the header
 band, the rim, the window shadow, each following Polestar's own setting); the
 small pieces (buttons, plates, bars) carry no band.
@@ -299,7 +299,7 @@ hidden):
 | Cooldown Viewer: essential, utility, tracked buffs and bars (`EssentialCooldownViewer`, `UtilityCooldownViewer`, `BuffIconCooldownViewer`, `BuffBarCooldownViewer`) | high | built | [windows/cooldowns.md](windows/cooldowns.md) |
 | Personal Resource Display (`PersonalResourceDisplayFrame`) | medium | built | [windows/resource.md](windows/resource.md) |
 | Nameplates: enemy and friendly (`NamePlateDriverFrame`, each plate's pooled `UnitFrame`; forbidden plates untouched) | high | built | [windows/nameplates.md](windows/nameplates.md) |
-| Damage meter (`DamageMeter`, `DamageMeterSessionWindow1`..`3`) | medium | built | [windows/damagemeter.md](windows/damagemeter.md) |
+| Damage meter (`PolestarUIDamageMeter1`..`3`; the game's `DamageMeter` off) | medium | built | [windows/damagemeter.md](windows/damagemeter.md) |
 | Loot feed (none: new, our own frame on `UIParent`; the game's `LootAlertSystem` toasts stay the game's) | low | built | [windows/lootfeed.md](windows/lootfeed.md) |
 
 Other addons (the Baganator skin, What's Training?'s Spellbook tab, Talents

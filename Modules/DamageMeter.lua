@@ -1,639 +1,1177 @@
--- Damage meter (docs/windows/damagemeter.md): the game's own damage meter
--- (Blizzard_DamageMeter) in the HUD's look, restyled in place, never rebuilt.
--- DamageMeter is an Edit Mode system (docs/CLIENT.md, rule 17): window 1 is
--- anchored to it, so Edit Mode places and sizes it; windows 2 and up are the
--- player's (the game's drag, resize, lock and minimize). Only the game's
--- untainted code can read the session data in combat (rule 3), so every
--- row, number, menu, the breakdown and every setting stay the game's.
--- Nothing of the meter is moved, sized, shown, hidden or hooked; no key is
--- written on it and no ScrollBox, Menu or EventRegistry callback registered
--- on its objects (rule 15; its menus are restyled by tag, Menu.ModifyMenu,
--- as Chat.lua's). Ours: the header art and buttons' art faded under glyphs
--- of ours and Polestar's window head (band, rim), the window ground
--- (whose alpha the game writes: Background Transparency) emptied and our HUD
--- ground in its place at that alpha times the HUD's Background opacity, the
--- texts in Polestar's faces, and on each row a track and a flat fill whose
--- edge hangs on the game's fill (no value read), the accent or the class colour
--- with the meter's own Show Class Color. Textures of ours are made on the
--- stock frames (widget calls) and kept in weak tables.
+-- Damage meter (docs/windows/damagemeter.md): a meter of our own, fed by the
+-- game's combat data (C_DamageMeter), in the guide window's look. The game's
+-- meter (Blizzard_DamageMeter, an Edit Mode system: rule 17) is switched off
+-- by its own option (the damageMeterEnabled CVar, as Details does) while
+-- ours is on, and back on when ours is switched off. The game keeps
+-- counting either way; ours reads its sessions on its events
+-- (DAMAGE_METER_*), sorted as the game sorts them. In combat the names and
+-- amounts are secret (rule 3): handed on (SetFormattedText, a StatusBar's
+-- values, AbbreviateLargeNumbers), never compared or computed; so in combat
+-- the percent of Numbers: Complete is left out, ally and enemy share the
+-- accent, and a player's breakdown waits for the fight's end (the game
+-- takes a secret GUID only from its own code).
+-- Stock parity: up to three windows (the first always there), each with its
+-- meter type (Damage, Healing, Actions), its session (Current, Overall, each
+-- fight), lock, non-interactive, minimize, resize, delete and create; the
+-- local player pinned when scrolled out of view; a click (shift: sticky) on
+-- a row opens its breakdown (spells), a death its recap. Edit Mode's meter
+-- settings are ours (the damage meter tab), seeded once from the game's;
+-- windows are placed in our Move frames and dragged while unlocked.
 
 local ADDON, ns = ...
+local W = Polestar.Widgets
 local Theme = Polestar.Theme
 local H = ns.HUD
 
 local M = { noun = "damage meter" }
 local KEY = "damagemeter"
-local WINDOWS = 3 -- MAX_DAMAGE_METER_SESSION_WINDOWS (local to DamageMeter.lua)
-local GROUND = "damagemeters-background" -- the window ground's atlas, given back when off
-local FLYOUT_GROUND = 0.94 -- the breakdown's ground (the game's is opaque)
--- The rows' look (PolestarUIDB.damagemeter.rows, the damage meter tab's
--- "Rows"; the player's pick of mock-ups, 2026-12-16): "lines" (the default),
--- each entry's share as the guide window's progress line (LINE_H high under
--- the name and amount, LINE_GAP under them, the line and both texts ROW_PAD
--- in from the bar's sides, the track in the progress wash at LINE_TRACK, the
--- fill in the row's colour lit toward its end, LINE_LO to LINE_HI as the
--- experience bar's); or "bars", slim bars (ROW_INSET in from the game's
--- fill's top and bottom, with its Bar Spacing the gap between rows, the
--- colour mixed into the ground, FILL_LO at the start to FILL_HI at the
--- end, the track at TRACK, the texts on the bar ROW_TEXT in).
-local DEFAULTS = { rows = "lines" }
+local NAME = "PolestarUIDamageMeter"
+local CVAR = "damageMeterEnabled"
+local WINDOWS = 3 -- MAX_DAMAGE_METER_SESSION_WINDOWS
+local HEAD, HEAD_PAD, LIST_X, LIST_TOP, LIST_FOOT = 32, 9, 5, 4, 6
+local MIN_W, MIN_H = 180, 80
+local FLYOUT_W, FLYOUT_GROUND = 300, 0.94
+
+-- The rows' look ("Rows", the player's pick of mock-ups, 2026-12-16): "lines"
+-- (the default), each entry's share as the guide window's progress line
+-- (LINE_H high, LINE_GAP under the name and amount, ROW_PAD in from the
+-- list's sides, the track in the progress wash at LINE_TRACK, the fill in the
+-- row's colour lit toward its end, LINE_LO to LINE_HI, as the experience
+-- bar's); or "bars", slim bars (ROW_INSET in from the row's top and foot,
+-- the colour mixed into the ground FILL_LO at the start to FILL_HI at the
+-- end, the track at TRACK, the texts ROW_PAD in on its middle).
 M.ROWS = { { value = "lines", text = "Guide lines" }, { value = "bars", text = "Slim bars" } }
 local LINE_H, LINE_GAP, LINE_TRACK, LINE_LO, LINE_HI, ROW_PAD = 3, 4, 0.18, 0.8, 0.3, 4
-local ROW_INSET, TRACK, ROW_TEXT = 1, 0.08, 4
+local ROW_INSET, TRACK, FILL_LO, FILL_HI = 1, 0.08, 0.35, 0.7
 
-local windows = setmetatable({}, { __mode = "k" }) -- session window -> ours
-local flyouts = setmetatable({}, { __mode = "k" }) -- breakdown (SourceWindow) -> ours
-local rows = setmetatable({}, { __mode = "k" }) -- entry -> ours
-local driver, started, on
+local T = Enum.DamageMeterType or {}
+-- The game's values where its Enum lacks them (a client without the meter).
+local function enum(e, default)
+	local t = {}
+	for k, v in pairs(default) do t[k] = (e and e[k]) or v end
+	return t
+end
+local S = enum(Enum.DamageMeterSessionType, { Overall = 0, Current = 1, Expired = 2 })
+local N = enum(Enum.DamageMeterNumbers, { Minimal = 0, Compact = 1, Complete = 2 })
+local V = enum(Enum.DamageMeterVisibility, { Always = 0, InCombat = 1, Hidden = 2, InGroup = 3 })
+local D = Enum.DamageMeterSourceDisplayType or {}
+
+-- The game's tables (DamageMeterSessionWindow.lua).
+local CATEGORIES = {
+	{ name = DAMAGE_METER_CATEGORY_DAMAGE, types = { T.DamageDone, T.Dps, T.DamageTaken, T.AvoidableDamageTaken, T.EnemyDamageTaken } },
+	{ name = DAMAGE_METER_CATEGORY_HEALING, types = { T.HealingDone, T.Hps } },
+	{ name = DAMAGE_METER_CATEGORY_ACTIONS, types = { T.Interrupts, T.Dispels, T.Deaths } },
+}
+local VPS_PRIMARY = { [T.Dps or -1] = true, [T.Hps or -1] = true }
+local ALWAYS_LOCAL = {}
+for _, k in ipairs({ "DamageDone", "Dps", "HealingDone", "Hps", "Absorbs", "Interrupts", "Dispels", "DamageTaken", "AvoidableDamageTaken" }) do
+	if T[k] then ALWAYS_LOCAL[T[k]] = true end
+end
+local SUPPRESS_ICON = { [T.EnemyDamageTaken or -1] = true }
+local SUPPRESS_VPS = { [T.Interrupts or -1] = true, [T.Dispels or -1] = true }
+local TYPE_NAMES = {
+	[T.DamageDone or -1] = DAMAGE_METER_TYPE_DAMAGE_DONE, [T.Dps or -1] = DAMAGE_METER_TYPE_DPS,
+	[T.HealingDone or -1] = DAMAGE_METER_TYPE_HEALING_DONE, [T.Hps or -1] = DAMAGE_METER_TYPE_HPS,
+	[T.Absorbs or -1] = DAMAGE_METER_TYPE_ABSORBS, [T.Interrupts or -1] = DAMAGE_METER_TYPE_INTERRUPTS,
+	[T.Dispels or -1] = DAMAGE_METER_TYPE_DISPELS, [T.DamageTaken or -1] = DAMAGE_METER_TYPE_DAMAGE_TAKEN,
+	[T.AvoidableDamageTaken or -1] = DAMAGE_METER_TYPE_AVOIDABLE_DAMAGE_TAKEN, [T.Deaths or -1] = DAMAGE_METER_TYPE_DEATHS,
+	[T.EnemyDamageTaken or -1] = DAMAGE_METER_TYPE_ENEMY_DAMAGE_TAKEN,
+}
+local function typeName(t) return TYPE_NAMES[t] or "?" end
+local SHORT = { [S.Overall] = DAMAGE_METER_OVERALL_SESSION_SHORT, [S.Current] = DAMAGE_METER_CURRENT_SESSION_SHORT }
+
+M.NUMBERS = { { value = N.Minimal, text = "Minimal" }, { value = N.Compact, text = "Compact" }, { value = N.Complete, text = "Complete" } }
+M.VISIBILITY = { { value = V.Always, text = "Always" }, { value = V.InCombat, text = "In combat" }, { value = V.InGroup, text = "In a group" }, { value = V.Hidden, text = "Hidden" } }
+
+-- Our settings (PolestarUIDB.damagemeter; the damage meter tab), seeded once
+-- from the game's Edit Mode values (seed()).
+local DEFAULTS = { rows = "lines", barHeight = 24, spacing = 4, textScale = 1, icons = true, classColor = true,
+	numbers = N.Compact, visibility = V.Always, alpha = 1 }
+
+local wins = {} -- index -> our window
+local started, on, dirty, timerTicker
+
+local function db()
+	PolestarUIDB.damagemeter = PolestarUIDB.damagemeter or {}
+	return PolestarUIDB.damagemeter
+end
 
 function M.Option(k)
-	local db = PolestarUIDB.damagemeter
-	local v = db and db[k]
+	local v = PolestarUIDB.damagemeter and PolestarUIDB.damagemeter[k]
 	if v == nil then return DEFAULTS[k] end
 	return v
 end
+local opt = M.Option
 
-local function usable(f)
-	return f and not (f.IsForbidden and f:IsForbidden()) and f or nil
+local function clean(v) if issecretvalue and issecretvalue(v) then return nil end return v end
+
+-- Each window's state (type, session, shown, lock, interaction, minimized,
+-- size): PolestarUIDB.damagemeter.windows[i], account-wide (the game keeps
+-- it per character); sessionID is not kept (it names a recent fight).
+local function data(i)
+	local d = db()
+	d.windows = d.windows or {}
+	local w = d.windows[i]
+	if not w then
+		w = { type = T.DamageDone, sessionType = S.Overall, shown = i == 1 }
+		d.windows[i] = w
+	end
+	return w
 end
 
-local white = ns.HUD.Tex
-
-local function showGround(g, shown)
-	g.fill:SetShown(shown)
-	for _, t in ipairs(g.edges) do t:SetShown(shown) end
-	if not shown then
-		for _, t in ipairs(g.glow) do t:Hide() end
-		for _, t in ipairs(g.shadow) do t:Hide() end
+-- Once: the game's settings and windows as they were (Edit Mode's values on
+-- the stock frame; its saved windows), so the switch keeps the player's meter.
+local function seed()
+	local d = db()
+	if d.seeded then return end
+	d.seeded = true
+	local dm = rawget(_G, "DamageMeter")
+	if dm then
+		local function take(k, v) if d[k] == nil and v ~= nil then d[k] = v end end
+		take("barHeight", rawget(dm, "barHeight"))
+		take("spacing", rawget(dm, "barSpacing"))
+		take("textScale", rawget(dm, "textScale"))
+		take("icons", rawget(dm, "showBarIcons"))
+		take("classColor", rawget(dm, "useClassColor"))
+		take("numbers", rawget(dm, "numberDisplayType"))
+		take("visibility", rawget(dm, "visibility"))
+		take("alpha", rawget(dm, "windowAlpha"))
+		local w, h = dm:GetSize()
+		if w and w > 0 then
+			local one = data(1)
+			one.w, one.h = one.w or w, one.h or h
+		end
+	end
+	-- The game's meter off by the player (Options, Enable Damage Meter): ours hidden alike.
+	if GetCVarBool and not GetCVarBool(CVAR) and d.visibility == nil then d.visibility = V.Hidden end
+	local saved = rawget(_G, "DamageMeterPerCharacterSettings")
+	local list = type(saved) == "table" and saved.windowDataList
+	if type(list) == "table" then
+		for i = 1, WINDOWS do
+			local s = list[i]
+			if type(s) == "table" and type(s.damageMeterType) == "number" then
+				local w = data(i)
+				w.type = s.damageMeterType
+				w.sessionType = type(s.sessionType) == "number" and s.sessionType or S.Overall
+				w.shown = i == 1 or s.shown == true
+				w.locked, w.nonInteractive, w.minimized = s.locked, s.nonInteractive, s.minimized
+			end
+		end
 	end
 end
 
--- A row (a pooled ScrollBox entry, the pinned player row, a breakdown row).
-local function row(e)
-	local l = rows[e]
-	if l then return l end
-	local sb = rawget(e, "StatusBar")
-	local fill = sb and sb:GetStatusBarTexture()
-	if not fill then return end
-	l = { sb = sb, icon = rawget(e, "Icon") }
-	-- Under the game's texts (OVERLAY), over its fill (ARTWORK), which ours
-	-- covers edge to edge: anchored to it, nothing of its size read (rule 3).
-	-- The game's fill faded under ours (its colour comes by SetVertexColor(r,
-	-- g, b), which keeps the alpha: seen in game).
-	l.track = white(sb, "BACKGROUND", -8)
-	l.fill = white(sb, "ARTWORK", 7)
-	l.stockFill = fill -- ours laid on it (layRow): its edge follows the value, nothing read
-	-- Lines: a bar of ours ROW_PAD in from the game's bar's sides (its fill
-	-- cannot be inset in proportion by anchors), fed the entry's own value and
-	-- maximum (syncLine; secret in combat: a StatusBar takes them).
-	l.line = Polestar.CreateFrameUnder("StatusBar", nil, sb)
-	l.line:SetStatusBarTexture(Theme.Media("white"))
-	l.lineTrack = white(l.line, "BACKGROUND", -8)
-	l.lineTrack:SetAllPoints(l.line)
-	if l.icon then l.edges = ns.Hairlines(l.icon, l.icon, function() return white(l.icon, "OVERLAY", 7) end) end
-	rows[e] = l
-	return l
+---------------------------------------------------------------------------
+-- Pieces
+---------------------------------------------------------------------------
+
+local white = H.Tex
+
+-- A text of ours in Polestar's face, plain (the guide window's text), at the
+-- meter's text size. Rows take secrets: values go in by SetFormattedText.
+local function text(parent, role, color, justify)
+	local fs = parent:CreateFontString(nil, "OVERLAY")
+	W.Painter(fs, function(s)
+		local path, size = Theme.FontSpec(role)
+		Theme.SetFace(s, path, size, "")
+	end)
+	W.Color(fs, color or "text")
+	fs:SetJustifyH(justify or "LEFT")
+	fs:SetJustifyV("MIDDLE")
+	fs:SetWordWrap(false)
+	return fs
 end
 
--- The row on our grid (the layout takeover, the player's pick, 2026-12-16):
--- the bar where the game lays it (5 in from the window's sides); lines: the
--- name at its left and the amount at its right, ROW_PAD in, both
--- (LINE_H + LINE_GAP) / 2 above its middle, our line along its foot ROW_PAD
--- in; bars: the slim bar, the texts ROW_TEXT in on its middle. Font strings,
--- our textures and our line's frame only (rule 17 keeps the stock frames
--- where the game puts them). The
--- game lays its texts again in UpdateStyle, which only SetStyle,
--- SetShowBarIcons and SetSuppressIcon call: the row's style, icon and
--- suppress flags (read, never written) say when to lay ours again. The Thin
--- style (name over a thin bar) keeps the game's texts. Off: the Default
--- style's anchors again (DamageMeterEntry.lua).
-local THIN = Enum and Enum.DamageMeterStyle and Enum.DamageMeterStyle.Thin
-
-local function layRow(e, l)
-	local style, icons, sup = rawget(e, "style"), rawget(e, "showBarIcons"), rawget(e, "suppressIcon")
-	local mode = M.Option("rows")
-	local key = tostring(style) .. ":" .. tostring(icons) .. ":" .. tostring(sup) .. ":" .. tostring(on) .. ":" .. mode
-	if l.laid == key then return end
-	l.laid = key
-	if l.edges then H.PaintEdge(l.edges, on and icons == true, H.METER_ICONS) end
-	local sb, fill = l.sb, l.stockFill
-	local track, bar = l.track, l.fill
-	track:ClearAllPoints()
-	bar:ClearAllPoints()
-	local line = l.line
-	line:ClearAllPoints()
-	line:SetPoint("BOTTOMLEFT", sb, "BOTTOMLEFT", ROW_PAD, 0)
-	line:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -ROW_PAD, 0)
-	line:SetHeight(LINE_H)
-	line:SetShown(on and mode == "lines")
-	track:SetShown(on and mode == "bars")
-	bar:SetShown(on and mode == "bars")
-	if mode == "bars" then
-		track:SetPoint("TOPLEFT", sb, "TOPLEFT", 0, -ROW_INSET)
-		track:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", 0, ROW_INSET)
-		bar:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, -ROW_INSET)
-		bar:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, ROW_INSET)
+-- A gold glyph (the guide window's glyphs) with a hover wash round it.
+local function glyph(parent, icon, size, tip, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size + 8, size + 8)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetSize(size, size)
+	b.icon:SetPoint("CENTER")
+	b.hover = white(b, "HIGHLIGHT")
+	b.hover:SetAllPoints(b)
+	b.psIcon = icon
+	if onClick then b:SetScript("OnClick", onClick) end
+	if tip then
+		b:SetScript("OnEnter", function(self) W.Tooltip(self, "ANCHOR_TOP", tip) end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	end
-	local name, value = rawget(sb, "Name"), rawget(sb, "Value")
-	if not (name and value) or style == THIN then return end
-	name:ClearAllPoints()
-	value:ClearAllPoints()
-	if on then
-		local x, y = ROW_PAD, (LINE_H + LINE_GAP) / 2
-		if mode == "bars" then x, y = ROW_TEXT, 0 end
-		name:SetPoint("LEFT", sb, "LEFT", x, y)
-		name:SetPoint("RIGHT", value, "LEFT", -8, 0)
-		value:SetPoint("RIGHT", sb, "RIGHT", -x, y)
-	else
-		name:SetPoint("LEFT", sb, "LEFT", 2, 0)
-		name:SetPoint("RIGHT", value, "LEFT", -25, 0)
-		value:SetPoint("RIGHT", sb, "RIGHT", -3, 0)
-	end
+	return b
 end
 
-local function dressRow(e, l)
-	local sb = l.sb
-	for _, k in ipairs({ "Background", "BackgroundEdge" }) do
-		local t = rawget(sb, k)
-		if t then t:SetAlpha(on and 0 or 1) end -- the game sets it to 1 again (UpdateBackground): faded each frame
-	end
-	H.Face(rawget(sb, "Name"), "label", on, true) -- plain, as the guide window's text on its ground
-	H.Face(rawget(sb, "Value"), "number", on, true)
-	l.fill:SetTexture(Theme.Media("white"))
-	l.stockFill:SetAlpha(on and 0 or 1)
-	-- The icon's hairline (in layRow) only while the row shows its bar icon:
-	-- with Edit Mode's icons off the live client keeps the Icon frame shown
-	-- (empty) over the bar's start.
-	l.laid = nil
-	layRow(e, l)
-	l.color = nil
+local function paintGlyph(b)
+	b.icon:SetTexture(Theme.Media(Theme.Icon(b.psIcon)))
+	b.icon:SetVertexColor(Theme.Accent())
+	b.hover:SetVertexColor(Theme.Wash("hover"))
 end
 
--- The accent, or with the meter's Show Class Color (the row's own flag) a
--- player's class colour. Lines: as the experience bar's guide line, LINE_LO
--- of it at the start to LINE_HI of the way to white at the end. Bars: mixed
--- into the ground colour, so the white names read on a light one (the
--- priest's white, a gold accent), FILL_LO at the start to FILL_HI at the end;
--- mixed, not faded: the window's ground must not show through the fill.
--- `classFilename` is never secret (DamageMeterDocumentation); guarded all
--- the same. A creature has none: the accent.
-local FILL_LO, FILL_HI = 0.35, 0.7
-local function rowColor(e)
-	local file = ns.Clean(rawget(e, "classFilename"))
-	if ns.Clean(rawget(e, "isClassColorDesired")) and type(file) == "string" and file ~= "" then
-		local r, g, b = Theme.ClassColor(file)
-		if r then return r, g, b end
+-- The row's colour: the accent, or with Class colour a player's class colour
+-- (classFilename is never secret); a creature the accent; with Class colour
+-- off an enemy in the danger colour (sourceDisplayType: secret in combat,
+-- then the accent).
+local function rowColor(src, classColor)
+	local file = src.classFilename or src.unitClassFilename
+	if classColor then
+		if type(file) == "string" and file ~= "" and not src.isCreature then
+			local r, g, b = Theme.ClassColor(file)
+			if r then return r, g, b end
+		end
+	elseif D.Enemy and clean(src.sourceDisplayType) == D.Enemy then
+		return Theme.Color("danger")
 	end
 	return Theme.Accent()
 end
 
--- The line's value and maximum: the entry's own (a breakdown row's death
--- recap reads 1 of 1), as the game passes them to its bar (UpdateStatusBar);
--- set each frame with the rest of the row (secret in combat: never compared).
-local function status(e, key, method)
-	local fn = rawget(e, method)
-	if type(fn) == "function" then return fn(e) end
-	return rawget(e, key) or 0
+local function classificationMarkup(c)
+	local atlas
+	if c == "elite" or c == "worldboss" then atlas = "nameplates-icon-elite-gold"
+	elseif c == "rare" then atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star"
+	elseif c == "rareelite" then atlas = "nameplates-icon-elite-silver" end
+	return atlas and CreateAtlasMarkup and CreateAtlasMarkup(atlas) or nil
 end
 
-local function syncLine(e, l)
-	local line = l.line
-	if not line:IsShown() then return end
-	line:SetMinMaxValues(0, status(e, "maxValue", "GetMaxStatusValue"))
-	line:SetValue(status(e, "value", "GetStatusValue"))
+-- A row: a button (click: the breakdown), the icon (the class's atlas under
+-- the spec's icon: the spec's id is always secret, so whether it is 0 cannot
+-- be read; a 0 draws nothing and the class shows), rank, name and amount,
+-- and our bar (its value and maximum handed on as the game's).
+local function newRow(parent)
+	local r = CreateFrame("Button", nil, parent)
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	r.base = r:CreateTexture(nil, "ARTWORK", nil, 1)
+	r.spec = r:CreateTexture(nil, "ARTWORK", nil, 2)
+	r.spec:SetAllPoints(r.base)
+	r.edges = ns.Hairlines(r, r.base, function() return ns.Crisp(white(r, "ARTWORK", 3)) end)
+	r.bar = CreateFrame("StatusBar", nil, r)
+	r.bar:SetStatusBarTexture(Theme.Media("white"))
+	r.track = white(r.bar, "BACKGROUND", -8)
+	r.track:SetAllPoints(r.bar)
+	r.rank = text(r, "label", "textMuted")
+	r.who = text(r, "label", "text")
+	r.amount = text(r, "number", "text", "RIGHT")
+	r.hover = white(r, "HIGHLIGHT")
+	r.hover:SetAllPoints(r)
+	r.hover:SetVertexColor(Theme.Wash("hover"))
+	return r
 end
 
-local function paintRow(e)
-	local l = row(e)
-	if not l then return end
-	if not l.dressed then
-		l.dressed = true
-		dressRow(e, l)
+-- The row on our grid: lines, the texts ROW_PAD in, (LINE_H + LINE_GAP) / 2
+-- above the middle, the line along the foot ROW_PAD in; bars, the slim bar
+-- the row's width, the texts ROW_PAD in on its middle. The icon (Spec icons)
+-- a square at the start, the rest after it.
+local function layRow(r, h, mode, icon)
+	local key = h .. mode .. tostring(icon)
+	if r.laid == key then return end
+	r.laid = key
+	r:SetHeight(h)
+	local x = 0
+	r.base:ClearAllPoints()
+	if icon then
+		r.base:SetSize(h, h)
+		r.base:SetPoint("LEFT", r, "LEFT", 0, 0)
+		x = h + 4
 	end
-	local sb = l.sb
-	for _, k in ipairs({ "Background", "BackgroundEdge" }) do
-		local t = rawget(sb, k)
-		if t then t:SetAlpha(0) end
+	r.base:SetShown(icon)
+	r.spec:SetShown(icon)
+	ns.PaintHairlines(r.edges, icon, Theme.Color("border"))
+	r.bar:ClearAllPoints()
+	local y = 0
+	if mode == "bars" then
+		r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", x, -ROW_INSET)
+		r.bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, ROW_INSET)
+	else
+		r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x + ROW_PAD, 0)
+		r.bar:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -ROW_PAD, 0)
+		r.bar:SetHeight(LINE_H)
+		y = (LINE_H + LINE_GAP) / 2
 	end
-	l.stockFill:SetAlpha(0)
-	layRow(e, l)
-	syncLine(e, l)
-	local r, g, b = rowColor(e)
-	local mode = M.Option("rows")
-	local c = l.color
-	if not (c and c[1] == r and c[2] == g and c[3] == b and c[4] == mode) then
-		l.color = { r, g, b, mode }
-		l.fill:SetVertexColor(1, 1, 1, 1)
-		local wr, wg, wb = Theme.Wash("progress")
-		if mode == "bars" then
-			local br, bg, bb = Theme.Color("bg")
-			local lo, hi = FILL_LO, FILL_HI
-			l.fill:SetGradient("HORIZONTAL", CreateColor(r * lo + br * (1 - lo), g * lo + bg * (1 - lo), b * lo + bb * (1 - lo), 1),
-				CreateColor(r * hi + br * (1 - hi), g * hi + bg * (1 - hi), b * hi + bb * (1 - hi), 1))
-			l.track:SetVertexColor(wr, wg, wb, TRACK)
-		else
-			local k = LINE_HI
-			l.line:GetStatusBarTexture():SetGradient("HORIZONTAL", CreateColor(r * LINE_LO, g * LINE_LO, b * LINE_LO, 1),
-				CreateColor(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k, 1))
-			l.lineTrack:SetVertexColor(wr, wg, wb, LINE_TRACK)
+	r.rank:ClearAllPoints()
+	r.rank:SetPoint("LEFT", r, "LEFT", x + ROW_PAD, y)
+	r.who:ClearAllPoints()
+	r.who:SetPoint("LEFT", r.rank, "RIGHT", 0, 0)
+	r.who:SetPoint("RIGHT", r.amount, "LEFT", -8, 0)
+	r.amount:ClearAllPoints()
+	r.amount:SetPoint("RIGHT", r, "RIGHT", -ROW_PAD, y)
+end
+
+local function paintBar(r, mode, cr, cg, cb)
+	local c = r.psColor
+	if c and c[1] == cr and c[2] == cg and c[3] == cb and c[4] == mode then return end
+	r.psColor = { cr, cg, cb, mode }
+	local fill = r.bar:GetStatusBarTexture()
+	fill:SetVertexColor(1, 1, 1, 1)
+	local wr, wg, wb = Theme.Wash("progress")
+	if mode == "bars" then
+		local br, bg, bb = Theme.Color("bg")
+		local lo, hi = FILL_LO, FILL_HI
+		fill:SetGradient("HORIZONTAL", CreateColor(cr * lo + br * (1 - lo), cg * lo + bg * (1 - lo), cb * lo + bb * (1 - lo), 1),
+			CreateColor(cr * hi + br * (1 - hi), cg * hi + bg * (1 - hi), cb * hi + bb * (1 - hi), 1))
+		r.track:SetVertexColor(wr, wg, wb, TRACK)
+	else
+		local k = LINE_HI
+		fill:SetGradient("HORIZONTAL", CreateColor(cr * LINE_LO, cg * LINE_LO, cb * LINE_LO, 1),
+			CreateColor(cr + (1 - cr) * k, cg + (1 - cg) * k, cb + (1 - cb) * k, 1))
+		r.track:SetVertexColor(wr, wg, wb, LINE_TRACK)
+	end
+end
+
+-- "3m 22s" (the game's death time: SecondsFormatter, one-letter units, two at most).
+local function deathTime(s)
+	s = clean(s)
+	if not s or s == -1 then return "" end
+	s = math.floor(s)
+	local m = math.floor(s / 60)
+	if m >= 60 then return string.format("%dh %dm", math.floor(m / 60), m % 60) end
+	if m > 0 then return string.format("%dm %ds", m, s % 60) end
+	return string.format("%ds", s)
+end
+
+-- The amount as the game writes it (Numbers: Minimal, Compact, Complete;
+-- DamageMeterEntry.lua): the main value (per second for DPS and HPS), the
+-- other in brackets, the share of the session's total. The share is maths:
+-- only on clean values.
+local function setValue(fs, e, numbers)
+	local abbr = AbbreviateLargeNumbers or AbbreviateNumbers
+	local main = (e.vpsPrimary and e.aps) or e.value or 0
+	local paren
+	if numbers ~= N.Minimal then
+		if e.vpsPrimary then paren = e.value
+		elseif not e.suppressVps then paren = e.aps or 0 end
+	end
+	local pct
+	if numbers == N.Complete then
+		local v, t = clean(e.value), clean(e.total)
+		if v and t and t > 0 then pct = math.floor(v / t * 100 + 0.5) end
+	end
+	if paren and pct then
+		fs:SetFormattedText(DAMAGE_METER_ENTRY_FORMAT_COMPLETE, abbr(main), abbr(paren), pct)
+	elseif pct then
+		fs:SetFormattedText(DAMAGE_METER_ENTRY_FORMAT_COMPLETE_NO_PARENTHESIS, abbr(main), pct)
+	elseif paren then
+		fs:SetFormattedText(DAMAGE_METER_ENTRY_FORMAT_COMPACT, abbr(main), abbr(paren))
+	else
+		fs:SetFormattedText(DAMAGE_METER_ENTRY_FORMAT_MINIMAL, abbr(main))
+	end
+end
+
+-- One source row (a window's list): e = { src, index, max, total, ... }.
+local function fillSource(r, e, o)
+	local src = e.src
+	local death = (clean(src.deathRecapID) or 0) ~= 0
+	layRow(r, o.barHeight, o.rows, o.icons and not e.suppressIcon)
+	if death then
+		r.rank:SetText("")
+		r.who:SetFormattedText("%s", src.name)
+		r.amount:SetText(deathTime(src.deathTimeSeconds))
+		r.bar:SetMinMaxValues(0, 1)
+		r.bar:SetValue(1)
+	else
+		r.rank:SetFormattedText("%d. ", e.index)
+		local mark = classificationMarkup(src.classification)
+		if not mark and o.classColor and D.Enemy and clean(src.sourceDisplayType) == D.Enemy then
+			local f = src.factionGroup
+			if f == "Horde" or f == "Alliance" then mark = CreateAtlasMarkup and CreateAtlasMarkup(f == "Horde" and "HordeSymbol" or "AllianceSymbol") end
 		end
+		if mark then r.who:SetFormattedText("%s %s", mark, src.name) else r.who:SetFormattedText("%s", src.name) end
+		setValue(r.amount, { value = src.totalAmount, aps = src.amountPerSecond, total = e.total,
+			vpsPrimary = e.vpsPrimary, suppressVps = e.suppressVps }, o.numbers)
+		r.bar:SetMinMaxValues(0, e.max or 0)
+		r.bar:SetValue(src.totalAmount or 0)
 	end
+	local file = src.classFilename
+	if type(file) == "string" and file ~= "" and GetClassAtlas then r.base:SetAtlas(GetClassAtlas(file)) else r.base:SetTexture(nil) end
+	r.spec:SetTexture(src.specIconID)
+	paintBar(r, o.rows, rowColor({ classFilename = file, isCreature = src.sourceCreatureID ~= nil and file == "", sourceDisplayType = src.sourceDisplayType }, o.classColor))
 end
 
--- Every row frame under a ScrollBox (pooled: hidden ones too, so a row is
--- ready before the game shows it).
-local function paintRows(box)
-	local target = box and rawget(box, "ScrollTarget")
-	if not target then return end
-	for _, e in ipairs({ target:GetChildren() }) do paintRow(e) end
+-- One spell row (a breakdown): the game's spell entry (DamageMeterSpellEntryMixin).
+local function fillSpell(r, sp, max, total, o)
+	layRow(r, o.barHeight, o.rows, o.icons)
+	local d = sp.combatSpellDetails or {}
+	local id = sp.spellID
+	local spell = id and C_Spell.GetSpellName(id) or ""
+	r.rank:SetText("")
+	local unit = d.unitName
+	if sp.creatureName and sp.creatureName ~= "" then
+		r.who:SetFormattedText(DAMAGE_METER_SPELL_ENTRY_CREATURE, spell, sp.creatureName)
+	elseif unit and unit ~= "" then
+		local who = unit
+		if d.unitClassFilename and d.unitClassFilename ~= "" then who = ns.ClassText(d.unitClassFilename, unit) end
+		local mark = classificationMarkup(d.classification)
+		if mark then who = mark .. " " .. who end
+		if spell ~= "" then r.who:SetFormattedText(DAMAGE_METER_SPELL_ENTRY_UNIT, spell, who) else r.who:SetText(who) end
+	else
+		r.who:SetText(spell)
+	end
+	setValue(r.amount, { value = sp.totalAmount, aps = sp.amountPerSecond, total = total }, N.Complete)
+	r.bar:SetMinMaxValues(0, max or 0)
+	r.bar:SetValue(sp.totalAmount or 0)
+	local file = d.unitClassFilename
+	if type(file) == "string" and file ~= "" and GetClassAtlas then r.base:SetAtlas(GetClassAtlas(file))
+	else r.base:SetTexture(id and C_Spell.GetSpellTexture(id) or nil) end
+	r.spec:SetTexture(d.specIconID)
+	r.spellID = id
+	paintBar(r, o.rows, rowColor({ classFilename = o.class, unitClassFilename = file, isCreature = d.isMob and not d.isPet }, o.classColor))
 end
 
--- A session window: its ground on the minimize container (where the game's
--- is, so it hides with it when minimized) and a rule under the header strip
--- in the guide window's divider. No window head (band, rim): the guide
--- window has none (its head is a plain row of gold glyphs). Its shadow is
--- the ground's.
-local function window(w)
-	local l = windows[w]
-	if l then return l end
-	local c = rawget(w, "MinimizeContainer")
-	local bg = c and rawget(c, "Background")
-	local header = rawget(w, "Header")
-	if not (bg and header) then return end
-	l = { c = c, bg = bg, header = header, ground = H.Ground(c) }
-	l.ground.look = H.METER -- the meter's own look (its override, else the Frames look)
-	l.line = ns.Crisp(white(c, "BORDER", 7))
-	l.line:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
-	l.line:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
-	-- Till the head's own frame has a rect: the window's width (window 1 fills the meter), the header bar's 32 (DamageMeterSessionWindow.xml).
-	windows[w] = l
+local function options()
+	return { barHeight = opt("barHeight"), spacing = opt("spacing"), rows = opt("rows"), icons = opt("icons"),
+		classColor = opt("classColor"), numbers = opt("numbers") }
+end
+
+---------------------------------------------------------------------------
+-- Lists (a window's sources, a breakdown's spells)
+---------------------------------------------------------------------------
+
+-- A list of pooled rows over a clipping frame, scrolled by the wheel a row
+-- at a time; a thin thumb at its right edge while it scrolls.
+local function newList(parent)
+	local l = CreateFrame("Frame", nil, parent)
+	l:SetClipsChildren(true)
+	l:EnableMouseWheel(true)
+	l.rows, l.offset = {}, 0
+	l.thumb = white(l, "OVERLAY", 6)
+	l.thumb:SetWidth(2)
 	return l
 end
 
-local function texts(w, l)
-	if l.texts then return l.texts end
-	local session, kind = rawget(w, "SessionDropdown"), rawget(w, "DamageMeterTypeDropdown")
-	-- { font string, role, colour }: the type label as a window title, the
-	-- session letter in the accent (as the guide window's nav labels), the timer secondary.
-	l.texts = {
-		{ rawget(w, "SessionTimer"), "number", "textDim" },
-		{ session and rawget(session, "SessionName"), "label", "accent" }, -- the session letter ("C", "O", a number)
-		{ kind and rawget(kind, "TypeName"), "heading", "text", 1 }, -- +1: with the game's face (one weight) the heading reads only by size
-		{ rawget(l.c, "NotActive"), "label", "textMuted" },
-	}
-	l.faced, l.colors = {}, {}
-	return l.texts
+local function listRow(l, i)
+	local r = l.rows[i]
+	if not r then
+		r = newRow(l)
+		l.rows[i] = r
+		r.rank:SetTextScale(opt("textScale"))
+		r.who:SetTextScale(opt("textScale"))
+		r.amount:SetTextScale(opt("textScale"))
+		if l.onRow then l.onRow(r) end
+	end
+	return r
 end
 
--- The header's texts in Polestar's faces and theme colours (the game writes
--- only their text; their colour is kept and put back when off). Font (face
--- and size) and colour are checked each frame, so either set again by anyone
--- is followed.
-local function faceKey(fs)
-	local path, size = fs:GetFont()
-	return tostring(path) .. ":" .. tostring(size)
+-- How many rows fit (the list's height: our own layout numbers).
+local function fits(l, o)
+	local h = l.psHeight or 0
+	return math.max(1, math.floor((h + o.spacing) / (o.barHeight + o.spacing)))
 end
 
-local function faceTexts(w, l, force)
-	for _, t in ipairs(texts(w, l)) do
-		local fs, role = t[1], t[2]
-		if fs and not on then
-			H.Face(fs, role, false, true)
-			local c = l.colors[fs]
-			if c then fs:SetTextColor(c[1], c[2], c[3], c[4]) end
-			l.colors[fs], l.faced[fs] = nil, nil
-		elseif fs then
-			if force or faceKey(fs) ~= l.faced[fs] then
-				H.Face(fs, role, true, true) -- plain, as the guide window's text
-				if t[4] then
-					local path, size, flags = fs:GetFont()
-					Theme.SetFace(fs, path, size + t[4], flags)
-				end
-				l.faced[fs] = faceKey(fs)
-				l.colors[fs] = l.colors[fs] or { fs:GetTextColor() }
+local function placeRows(l, n, o)
+	for i = 1, n do
+		local r = listRow(l, i)
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -(i - 1) * (o.barHeight + o.spacing))
+		r:SetPoint("RIGHT", l, "RIGHT", -4, 0)
+		r:Show()
+	end
+	for i = n + 1, #l.rows do l.rows[i]:Hide() end
+end
+
+local function paintThumb(l, count, shown)
+	local over = count > shown
+	l.thumb:SetShown(over)
+	if not over then return end
+	local h = l.psHeight or 0
+	local th = math.max(12, h * shown / count)
+	l.thumb:ClearAllPoints()
+	l.thumb:SetHeight(th)
+	l.thumb:SetPoint("TOPRIGHT", l, "TOPRIGHT", 0, -(h - th) * l.offset / (count - shown))
+	local r, g, b = Theme.Wash("progress")
+	l.thumb:SetVertexColor(r, g, b, 0.6)
+end
+
+-- The list's height, from our own numbers (the window's or flyout's height
+-- less the head and pads), so no rect is read.
+local function sizeList(l, h)
+	l.psHeight = math.max(0, h)
+end
+
+---------------------------------------------------------------------------
+-- The breakdown (DamageMeterSourceWindow): a flyout beside its window
+---------------------------------------------------------------------------
+
+local function hideFlyout(w)
+	if w.fly then w.fly:Hide() end
+end
+
+local refreshFlyout
+
+local function flyout(w)
+	if w.fly then return w.fly end
+	local f = CreateFrame("Frame", NAME .. w.index .. "Breakdown", w)
+	f:SetFrameStrata("HIGH")
+	f:EnableMouse(true)
+	f:SetResizable(true)
+	f:SetResizeBounds(MIN_W, MIN_H)
+	f:Hide()
+	f.ground = H.Ground(f)
+	f.ground.look = H.METER
+	f.title = text(f, "heading", "text")
+	f.title:SetPoint("LEFT", f, "TOPLEFT", HEAD_PAD, -HEAD / 2)
+	f.title:SetPoint("RIGHT", f, "TOPRIGHT", -30, -HEAD / 2)
+	f.close = glyph(f, "close", 10, CLOSE, function() f:Hide() end)
+	f.close:SetPoint("RIGHT", f, "TOPRIGHT", -(HEAD_PAD - 4), -HEAD / 2)
+	f.rule = ns.Crisp(white(f, "BORDER", 7))
+	f.rule:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -HEAD)
+	f.rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -HEAD)
+	f.note = text(f, "label", "textMuted", "CENTER")
+	f.note:SetWordWrap(true)
+	f.list = newList(f)
+	f.list:SetPoint("TOPLEFT", f, "TOPLEFT", LIST_X, -(HEAD + LIST_TOP))
+	f.list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -LIST_X, LIST_FOOT + 8)
+	f.note:SetPoint("TOPLEFT", f.list, "TOPLEFT", 12, -8)
+	f.note:SetPoint("TOPRIGHT", f.list, "TOPRIGHT", -12, -8)
+	f.list.onRow = function(r)
+		r:SetScript("OnEnter", function(self)
+			local id = clean(self.spellID)
+			if not id then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetSpellByID(id, false)
+			GameTooltip:Show()
+		end)
+		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	end
+	f.list:SetScript("OnMouseWheel", function(l, delta)
+		l.offset = l.offset - delta
+		refreshFlyout(w)
+	end)
+	f.grip = glyph(f, "resize", 10)
+	f.grip:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" then return end
+		f.psSizing = true
+		f:StartSizing(f.right and "BOTTOMRIGHT" or "BOTTOMLEFT")
+	end)
+	f.grip:SetScript("OnMouseUp", function()
+		if not f.psSizing then return end
+		f.psSizing = nil
+		f:StopMovingOrSizing()
+		if f.SetUserPlaced then f:SetUserPlaced(false) end
+		db().flyW, db().flyH = f:GetSize()
+		refreshFlyout(w)
+	end)
+	f:SetScript("OnHide", function(self)
+		self.source, self.sticky = nil, nil
+		self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+	end)
+	f:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+	-- A click outside closes it unless it is sticky (shift-click; the game's GLOBAL_MOUSE_DOWN).
+	f:SetScript("OnEvent", function(self)
+		if self.sticky then return end
+		for _, focus in ipairs(GetMouseFoci and GetMouseFoci() or {}) do
+			local p = focus
+			while p do
+				if p == self then return end
+				p = p.GetParent and p:GetParent()
 			end
-			local r, g, b = Theme.Color(t[3])
-			local cr, cg, cb = fs:GetTextColor()
-			if cr ~= r or cg ~= g or cb ~= b then fs:SetTextColor(r, g, b) end
 		end
-	end
+		self:Hide()
+	end)
+	w.fly = f
+	H.PaintGround(f.ground, FLYOUT_GROUND)
+	ns.PaintHairlines({ f.rule }, true, Theme.Wash("divider"))
+	paintGlyph(f.close)
+	paintGlyph(f.grip)
+	return f
 end
 
--- The header's buttons (the game's clicks, menus and states): their art
--- faded (the game swaps it with SetAtlas on hover, press and open, which
--- keeps the alpha), ours over it: a glyph in the accent (the guide window's glyphs are gold), a hover wash
--- in a HIGHLIGHT layer (the client shows it on mouse-over: no script); the
--- session button its letter alone, in the accent. `art(b)`: the regions faded.
--- The header's grid (the layout takeover, the player's pick, 2026-12-16; it
--- "looked scraped together": the template hangs the buttons 3 to 5 under the
--- top, the timer 1 in from the edge, the title off a text of secret width):
--- everything on the header's middle line (16 under the top); left, the timer
--- HEAD_PAD in (in line with the rows' names: the bar 5 in, its name
--- ROW_PAD (lines) or ROW_TEXT (bars) more), the type chevron, the title; right, the session chip,
--- settings and minimize glyphs 8 apart, the last ending HEAD_PAD in (in line
--- with the rows' values). The game's buttons stay where the template puts
--- them (rule 17: their click boxes, 18 to 27 wide, hold ours); our glyphs
--- and the session letter are offset by `dx`, `dy` (UI units, up positive)
--- from each button's centre, from the template's anchors (minimize: top
--- right -3, -5, 18 x 19; settings: left of it -2, -2, 27 x 27; session:
--- left of that -2, +3, 18 high): constants, no stock geometry read (rule 3).
--- The type chevron hangs on the timer, as the game's dropdown does (TOPLEFT
--- on its TOPRIGHT, 25 x 25): starting at the timer's end, inside that box,
--- so with no timer text (out of a fight) it starts on the names' column. A
--- glyph's hover wash is a square HOVER_OUT round it, not the button's box.
-local HEAD_PAD, HOVER_OUT = 9, 4
-local BUTTONS = {
-	{ key = "MinimizeButton", icon = "chevron-up", size = 12, dx = -3, dy = -1.5,
-		art = function(b) return { b:GetNormalTexture(), b:GetPushedTexture(), b:GetHighlightTexture() } end },
-	{ key = "SettingsDropdown", icon = "gear", size = 14, dx = 0.5, dy = 0.5, art = function(b) return { rawget(b, "Icon") } end },
-	{ key = "SessionDropdown", nohover = true, dx = 2, dy = -2.5, art = function(b) return { rawget(b, "Background"), rawget(b, "Arrow") } end },
-	{ key = "DamageMeterTypeDropdown", icon = "chevron-down", size = 10, timer = true, art = function(b) return { rawget(b, "Arrow") } end },
-	-- The resize handle (alpha 0 till the game fades it in on mouse-over): our grip in the container's corner, no wash.
-	{ key = "ResizeButton", parent = "MinimizeContainer", icon = "resize", size = 12, corner = true, nohover = true,
-		art = function(b) return { b:GetNormalTexture(), b:GetPushedTexture(), b:GetHighlightTexture() } end },
-}
-local buttons = setmetatable({}, { __mode = "k" }) -- stock button -> ours
-
-local function button(b, spec)
-	local l = buttons[b]
-	if l then return l end
-	l = { spec = spec }
-	local dx, dy = spec.dx or 0, spec.dy or 0
-	if spec.icon then
-		l.glyph = b:CreateTexture(nil, "ARTWORK", nil, 7)
-		l.glyph:SetSize(spec.size, spec.size)
-		local timer = spec.timer and rawget(b:GetParent(), "SessionTimer")
-		if spec.corner then
-			l.glyph:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -11, 10) -- the button hangs 9 right, 8 below the container's corner
-		elseif timer then
-			l.glyph:SetPoint("LEFT", timer, "RIGHT", 0, 0)
-		else
-			l.glyph:SetPoint("CENTER", b, "CENTER", dx, dy)
-		end
+-- Its place: beside the window, on the side away from the screen's edge
+-- (the game's AnchorToSessionWindow), the window's height unless resized.
+local function placeFlyout(w, f)
+	local cx = w:GetCenter()
+	local ux = UIParent:GetCenter()
+	f.right = (cx or 0) < (ux or 0)
+	f:ClearAllPoints()
+	local d = db()
+	local fw, fh = d.flyW or FLYOUT_W, d.flyH or (w.data.h or 200)
+	f:SetSize(fw, fh)
+	f.grip:ClearAllPoints()
+	if f.right then
+		f:SetPoint("TOPLEFT", w, "TOPRIGHT", 4, 0)
+		f.grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+		f.grip.icon:SetTexCoord(0, 1, 0, 1)
+	else
+		f:SetPoint("TOPRIGHT", w, "TOPLEFT", -4, 0)
+		f.grip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+		f.grip.icon:SetTexCoord(1, 0, 0, 1)
 	end
-	if not spec.nohover then
-		l.hover = white(b, "HIGHLIGHT")
-		l.hover:SetPoint("TOPLEFT", l.glyph, "TOPLEFT", -HOVER_OUT, HOVER_OUT)
-		l.hover:SetPoint("BOTTOMRIGHT", l.glyph, "BOTTOMRIGHT", HOVER_OUT, -HOVER_OUT)
-	end
-	buttons[b] = l
-	return l
+	sizeList(f.list, fh - HEAD - LIST_TOP - LIST_FOOT - 8)
 end
 
-local function dressButton(b, l)
-	for _, t in pairs(l.spec.art(b)) do t:SetAlpha(on and 0 or 1) end
-	if l.hover then
-		l.hover:SetVertexColor(Theme.Wash("hover"))
-		l.hover:SetShown(on)
+function refreshFlyout(w)
+	local f = w.fly
+	if not (f and f:IsShown() and f.source) then return end
+	local s = f.source
+	local o = options()
+	o.class = s.classFilename
+	if f.psSizing == nil then
+		local _, fh = f:GetSize()
+		sizeList(f.list, fh - HEAD - LIST_TOP - LIST_FOOT - 8)
 	end
-	l.icon = nil -- the minimize glyph's state, set again by the driver
-	if l.glyph then
-		l.glyph:SetTexture(Theme.Media(Theme.Icon(l.spec.icon)))
-		l.glyph:SetVertexColor(Theme.Accent()) -- gold, as the guide window's glyphs
-		l.glyph:SetShown(on)
+	local guid, creature = s.sourceGUID, s.sourceCreatureID
+	local session
+	-- A secret GUID is taken only from the game's own code: the breakdown of
+	-- a player waits for the fight's end (refreshed then, its row's index
+	-- giving the GUID again).
+	if not ((guid ~= nil and not clean(guid)) or (creature ~= nil and not clean(creature))) then
+		local d = w.data
+		if d.sessionType then session = C_DamageMeter.GetCombatSessionSourceFromType(d.sessionType, d.type, guid, creature)
+		elseif d.sessionID then session = C_DamageMeter.GetCombatSessionSourceFromID(d.sessionID, d.type, guid, creature) end
 	end
+	local spells = session and session.combatSpells or {}
+	f.note:SetShown(not session)
+	f.note:SetText(not session and "The breakdown shows once the fight is over." or "")
+	local l = f.list
+	local shown = fits(l, o)
+	local count = #spells
+	l.offset = math.max(0, math.min(l.offset, count - shown))
+	local n = math.min(shown, count)
+	placeRows(l, n, o)
+	for i = 1, n do fillSpell(l.rows[i], spells[l.offset + i], session.maxAmount, session.totalAmount, o) end
+	paintThumb(l, count, shown)
 end
 
-local function eachButton(w, fn)
-	for _, spec in ipairs(BUTTONS) do
-		local holder = spec.parent and rawget(w, spec.parent) or w
-		local b = holder and usable(rawget(holder, spec.key))
-		if b then fn(b, button(b, spec)) end
+local function showFlyout(w, src, index, sticky)
+	-- A death: the game's death recap (as its meter does).
+	local recap = clean(src.deathRecapID)
+	if recap and recap ~= 0 then
+		if OpenDeathRecapUI then OpenDeathRecapUI(recap) end
+		return
 	end
+	local f = flyout(w)
+	f.source, f.index, f.sticky = src, index, sticky and true or false
+	f.close:SetShown(f.sticky)
+	f.title:SetFormattedText("%s", src.name)
+	local file = src.classFilename
+	if type(file) == "string" and file ~= "" then f.title:SetTextColor(Theme.ClassColor(file)) else f.title:SetTextColor(Theme.Color("text")) end
+	f.list.offset = 0
+	placeFlyout(w, f)
+	f:Show()
+	refreshFlyout(w)
 end
 
--- The header's texts on its grid (font strings, regions: the game never lays
--- them again after its XML); off, the template's anchors again.
-local function layHeader(w, l)
-	local timer = rawget(w, "SessionTimer")
-	local kind, session = rawget(w, "DamageMeterTypeDropdown"), rawget(w, "SessionDropdown")
-	local name, letter = kind and rawget(kind, "TypeName"), session and rawget(session, "SessionName")
-	local chevron = kind and buttons[kind] and buttons[kind].glyph
-	if timer then
-		timer:ClearAllPoints()
-		if on then timer:SetPoint("LEFT", l.header, "LEFT", HEAD_PAD, 0) else timer:SetPoint("TOPLEFT", l.header, "TOPLEFT", 1, -9) end
-	end
-	if name and session and chevron then
-		name:ClearAllPoints()
-		if on then
-			name:SetPoint("LEFT", chevron, "RIGHT", 4, 0)
-			name:SetPoint("RIGHT", session, "LEFT", -2, -2.5) -- 8 short of the session letter (dx 2 off the button's centre, about 1 to its left edge)
-		else
-			name:SetPoint("LEFT", rawget(kind, "Arrow") or kind, "RIGHT", 0, 3)
-			name:SetPoint("RIGHT", session, "LEFT", -5, 0)
-		end
-	end
-	if letter then
-		letter:ClearAllPoints()
-		if on then
-			letter:SetPoint("TOPLEFT", session, "TOPLEFT", 2, -2.5)
-			letter:SetPoint("BOTTOMRIGHT", session, "BOTTOMRIGHT", 2, -2.5)
-		else
-			letter:SetAllPoints(session)
-		end
-	end
+---------------------------------------------------------------------------
+-- Windows (DamageMeterSessionWindow)
+---------------------------------------------------------------------------
+
+local refresh, apply, showWindow, hideWindow, menuType, menuSession, menuSettings
+
+local function canMove(w) return not w.data.locked and not w.data.nonInteractive end
+
+-- Dropped: TOPLEFT off UIParent's BOTTOMLEFT, kept by ns.Place (dragged).
+local function dropped(w)
+	w:StopMovingOrSizing()
+	if w.SetUserPlaced then w:SetUserPlaced(false) end
+	local x, y = w:GetLeft(), w:GetTop()
+	w:ClearAllPoints()
+	w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 end
 
-local function dressWindow(w, l)
-	eachButton(w, dressButton)
-	layHeader(w, l)
-	l.header:SetAlpha(on and 0 or 1)
-	-- The game writes this texture's alpha (Background Transparency): emptied,
-	-- never faded, so its alpha stays live for ours to copy.
-	if on then l.bg:SetTexture(nil) elseif not l.bg:GetAtlas() then l.bg:SetAtlas(GROUND) end
-	faceTexts(w, l, true)
-	showGround(l.ground, on)
-	l.line:SetShown(on)
-	l.alpha = nil
+local function window(i)
+	if wins[i] then return wins[i] end
+	local w = CreateFrame("Frame", NAME .. i, UIParent)
+	w.index, w.data = i, data(i)
+	w:SetFrameStrata("MEDIUM")
+	w:SetFrameLevel(10 + i * 10) -- each newer window over the earlier ones
+	w:SetClampedToScreen(true)
+	w:SetMovable(true)
+	w:SetResizable(true)
+	w:SetResizeBounds(MIN_W, MIN_H)
+	w:SetSize(w.data.w or 300, w.data.h or 200)
+	w:Hide()
+	w.ground = H.Ground(w)
+	w.ground.look = H.METER
+	-- The head: a strip of HEAD, the guide window's rule under it.
+	local head = CreateFrame("Frame", nil, w)
+	head:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+	head:SetPoint("TOPRIGHT", w, "TOPRIGHT", 0, 0)
+	head:SetHeight(HEAD)
+	head:EnableMouse(true)
+	head:RegisterForDrag("LeftButton")
+	head:SetScript("OnDragStart", function() if canMove(w) then w.dragging = true; w:StartMoving() end end)
+	head:SetScript("OnDragStop", function()
+		if not w.dragging then return end
+		w.dragging = nil
+		dropped(w)
+	end)
+	w.head = head
+	w.rule = ns.Crisp(white(w, "BORDER", 7))
+	w.rule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+	w.rule:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
+	-- Left: the timer, the type (chevron and title: its menu); right: the
+	-- session letter (its menu), settings and minimize glyphs, the last
+	-- HEAD_PAD in; all on the head's middle line.
+	w.timer = text(head, "number", "textDim")
+	w.timer:SetPoint("LEFT", head, "LEFT", HEAD_PAD, 0)
+	w.minimize = glyph(head, "chevron-up", 12, nil, function()
+		w.data.minimized = not w.data.minimized
+		apply(w)
+	end)
+	w.minimize:SetPoint("RIGHT", head, "RIGHT", -(HEAD_PAD - 4), 0)
+	w.gear = glyph(head, "gear", 14, DAMAGE_METER_OPEN_SETTINGS, function(self) menuSettings(w, self) end)
+	w.gear:SetPoint("RIGHT", w.minimize, "LEFT", 0, 0)
+	w.session = CreateFrame("Button", nil, head)
+	w.session:SetSize(22, 22)
+	w.session:SetPoint("RIGHT", w.gear, "LEFT", 0, 0)
+	w.session.label = text(w.session, "label", "accent", "CENTER")
+	w.session.label:SetPoint("CENTER")
+	w.session.hover = white(w.session, "HIGHLIGHT")
+	w.session.hover:SetAllPoints(w.session)
+	w.session:SetScript("OnClick", function(self) menuSession(w, self) end)
+	w.typeBtn = CreateFrame("Button", nil, head)
+	w.typeBtn:SetPoint("LEFT", w.timer, "RIGHT", 0, 0)
+	w.typeBtn:SetPoint("RIGHT", w.session, "LEFT", -4, 0)
+	w.typeBtn:SetHeight(22)
+	w.typeBtn.chev = w.typeBtn:CreateTexture(nil, "ARTWORK")
+	w.typeBtn.chev:SetSize(10, 10)
+	w.typeBtn.chev:SetPoint("LEFT", w.typeBtn, "LEFT", 0, 0)
+	w.typeBtn.label = text(w.typeBtn, "heading", "text")
+	w.typeBtn.label:SetPoint("LEFT", w.typeBtn.chev, "RIGHT", 4, 0)
+	w.typeBtn.label:SetPoint("RIGHT", w.typeBtn, "RIGHT", 0, 0)
+	w.typeBtn:SetScript("OnClick", function(self) menuType(w, self) end)
+	-- The body (hidden while minimized): the list, the not-active line, the resize grip.
+	local body = CreateFrame("Frame", nil, w)
+	body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+	body:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
+	w.body = body
+	w.list = newList(body)
+	w.list:SetPoint("TOPLEFT", body, "TOPLEFT", LIST_X, -LIST_TOP)
+	w.list:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -LIST_X, LIST_FOOT)
+	w.list:SetScript("OnMouseWheel", function(l, delta)
+		l.offset = l.offset - delta
+		refresh(w)
+	end)
+	w.list.onRow = function(r)
+		r:SetScript("OnClick", function(self)
+			if self.src then showFlyout(w, self.src, self.srcIndex, IsShiftKeyDown()) end
+		end)
+	end
+	w.notActive = text(body, "label", "textMuted", "CENTER")
+	w.notActive:SetWordWrap(true)
+	w.notActive:SetPoint("TOPLEFT", body, "TOPLEFT", 20, -12)
+	w.notActive:SetPoint("TOPRIGHT", body, "TOPRIGHT", -20, -12)
+	w.grip = glyph(body, "resize", 10)
+	w.grip:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
+	w.grip:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" or not canMove(w) then return end
+		w.psSizing = true
+		w:StartSizing("BOTTOMRIGHT")
+	end)
+	w.grip:SetScript("OnMouseUp", function()
+		if not w.psSizing then return end
+		w.psSizing = nil
+		dropped(w)
+		w.data.w, w.data.h = w:GetSize()
+		apply(w)
+	end)
+	w:SetScript("OnHide", function() hideFlyout(w) end)
+	wins[i] = w
+	-- Its place: our Move frames, dragged by its head while unlocked. The
+	-- first window starts where the game's meter was (Edit Mode's place).
+	local label = i == 1 and "Damage meter" or ("Damage meter " .. i)
+	w.place = ns.Place(NAME .. i, w, { label = label, dragged = true, fixedSize = true,
+		enabled = function() return on and (i == 1 or w.data.shown) and true or false end,
+		anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
+		seed = i == 1 and function()
+			local dm = rawget(_G, "DamageMeter")
+			local x, y = dm and dm:GetLeft(), dm and dm:GetTop()
+			if not (x and y) then return end
+			local k = dm:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			return "TOPLEFT", "BOTTOMLEFT", x * k, y * k
+		end or nil,
+		default = function()
+			local k = i - 1
+			return "TOPLEFT", "BOTTOMLEFT", 40 + k * 40, UIParent:GetHeight() * 0.55 - k * 40
+		end })
+	return w
 end
 
+-- The window's look (its ground, rule, glyphs and texts), on Theme.OnChanged.
 local function paintWindow(w)
-	local l = window(w)
-	if not l then return end
-	if not l.dressed then
-		l.dressed = true
-		dressWindow(w, l)
+	H.PaintGround(w.ground, H.GroundAlpha(H.METER))
+	ns.PaintHairlines({ w.rule }, true, Theme.Wash("divider"))
+	paintGlyph(w.minimize)
+	paintGlyph(w.gear)
+	paintGlyph(w.grip)
+	w.session.hover:SetVertexColor(Theme.Wash("hover"))
+	w.typeBtn.chev:SetTexture(Theme.Media(Theme.Icon("chevron-down")))
+	w.typeBtn.chev:SetVertexColor(Theme.Accent())
+	if w.fly then
+		H.PaintGround(w.fly.ground, FLYOUT_GROUND)
+		ns.PaintHairlines({ w.fly.rule }, true, Theme.Wash("divider"))
+		paintGlyph(w.fly.close)
+		paintGlyph(w.fly.grip)
 	end
-	local a = l.bg:GetAlpha() * H.GroundAlpha(H.METER)
-	if a ~= l.alpha then
-		l.alpha = a
-		H.PaintGround(l.ground, a)
-		ns.PaintHairlines({ l.line }, true, Theme.Wash("divider")) -- the guide window's rule
-	end
-	faceTexts(w, l)
-	-- The minimize button's glyph: collapse while the container shows, expand while minimized.
-	local min = usable(rawget(w, "MinimizeButton"))
-	local mb = min and buttons[min]
-	if mb and mb.glyph then
-		local icon = l.c:IsShown() and "chevron-up" or "chevron-down"
-		if mb.icon ~= icon then
-			mb.icon = icon
-			mb.glyph:SetTexture(Theme.Media(Theme.Icon(icon)))
-		end
-	end
-	paintRows(rawget(l.c, "ScrollBox"))
-	local own = rawget(l.c, "LocalPlayerEntry")
-	if own then paintRow(own) end
-	-- The breakdown flyout (HIGH strata, a child of the container): its
-	-- ground is the game's plain atlas, faded; ours under it.
-	local sw = usable(rawget(l.c, "SourceWindow"))
-	if sw and sw:IsVisible() then
-		local fl = flyouts[sw]
-		local fbg = rawget(sw, "Background")
-		if not fl and fbg then
-			fl = { bg = fbg, ground = H.Ground(sw) }
-			fl.ground.look = H.METER
-			flyouts[sw] = fl
-		end
-		if fl then
-			if not fl.dressed then
-				fl.dressed = true
-				fl.bg:SetAlpha(on and 0 or 1)
-				showGround(fl.ground, on)
-				if on then H.PaintGround(fl.ground, FLYOUT_GROUND) end
-			end
-			paintRows(rawget(sw, "ScrollBox"))
+	for _, l in ipairs({ w.list, w.fly and w.fly.list or nil }) do
+		for _, r in ipairs(l.rows) do
+			r.psColor, r.laid = nil, nil
+			r.hover:SetVertexColor(Theme.Wash("hover"))
 		end
 	end
 end
 
-local function update()
-	local dm = usable(rawget(_G, "DamageMeter"))
-	if not (dm and dm:IsVisible()) then return end
+local function combatSession(w)
+	local d = w.data
+	if d.sessionType then return C_DamageMeter.GetCombatSessionFromType(d.sessionType, d.type) end
+	if d.sessionID then return C_DamageMeter.GetCombatSessionFromID(d.sessionID, d.type) end
+end
+
+-- The session timer (the game's ShouldDisplaySessionTimer): a past fight
+-- its length; Current and Overall the session's running length while in
+-- combat (GetSessionDurationSeconds: clean in combat, seen in game), else none.
+local function inCombat() return UnitAffectingCombat("player") and true or false end
+
+local function durationOf(w)
+	local d = w.data
+	if not d.sessionType or d.sessionType == S.Expired then
+		for _, a in ipairs(C_DamageMeter.GetAvailableCombatSessions()) do
+			if a.sessionID == d.sessionID then return clean(a.durationSeconds) end
+		end
+		return nil
+	end
+	if inCombat() then return clean(C_DamageMeter.GetSessionDurationSeconds(d.sessionType)) end
+end
+
+local function paintTimer(w)
+	local s = durationOf(w)
+	if s and s ~= 0 then w.timer:SetFormattedText("[%s] ", SecondsToClock(s)) else w.timer:SetText("") end
+end
+
+function refresh(w)
+	if not w:IsShown() then return end
+	local d = w.data
+	local o = options()
+	w.typeBtn.label:SetText(typeName(d.type))
+	w.session.label:SetText(d.sessionType and (SHORT[d.sessionType] or "?") or tostring(d.sessionID or "?"))
+	paintTimer(w)
+	if d.minimized then return end
+	local session = combatSession(w)
+	local sources = session and session.combatSources or {}
+	local count = #sources
+	local l = w.list
+	sizeList(l, (d.h or 200) - HEAD - LIST_TOP - LIST_FOOT)
+	local shown = fits(l, o)
+	l.offset = math.max(0, math.min(l.offset, count - shown))
+	-- The local player kept in view (the game's pinned LocalPlayerEntry):
+	-- scrolled out above, in the first slot; below, in the last.
+	local me
+	if ALWAYS_LOCAL[d.type] then
+		for i, s in ipairs(sources) do if s.isLocalPlayer then me = i break end end
+	end
+	local n = math.min(shown, count)
+	placeRows(l, n, o)
+	local ctx = { max = session and session.maxAmount, total = session and session.totalAmount, vpsPrimary = VPS_PRIMARY[d.type],
+		suppressIcon = SUPPRESS_ICON[d.type], suppressVps = SUPPRESS_VPS[d.type] }
+	for slot = 1, n do
+		local i = l.offset + slot
+		if me and me <= l.offset and slot == 1 then i = me
+		elseif me and me > l.offset + n and slot == n then i = me end
+		local r = l.rows[slot]
+		ctx.src, ctx.index = sources[i], i
+		r.src, r.srcIndex = sources[i], i
+		fillSource(r, ctx, o)
+		r:EnableMouse(not d.nonInteractive)
+	end
+	paintThumb(l, count, shown)
+	w.notActive:SetText(d.type == T.AvoidableDamageTaken and count == 0 and DAMAGE_METER_AVOIDABLE_DAMAGE_NOT_ACTIVE or "")
+	-- The breakdown follows its source (its index gives the GUID again once clean).
+	local f = w.fly
+	if f and f:IsShown() and f.source and f.index then
+		local s = sources[f.index]
+		if s and clean(s.sourceGUID) ~= nil and f.source.sourceGUID ~= nil and not clean(f.source.sourceGUID) then f.source = s end
+		refreshFlyout(w)
+	end
+end
+
+-- Shown: ours on, the meter available, its Visibility.
+local function visible()
+	if not on then return false end
+	if C_DamageMeter.IsDamageMeterAvailable and not C_DamageMeter.IsDamageMeterAvailable() then return false end
+	local v = opt("visibility")
+	if v == V.Hidden then return false end
+	if v == V.InCombat then return inCombat() end
+	if v == V.InGroup then return IsInGroup() and true or false end
+	return true
+end
+
+-- A window as its state says: shown, minimized, interactive, alpha, text size.
+function apply(w)
+	local d = w.data
+	local show = visible() and (w.index == 1 or d.shown) and true or false
+	w:SetShown(show)
+	if not show then return end
+	-- Placed once shown (ns.Place places only an enabled piece; ours was off when made).
+	if not w.placed then
+		w.placed = true
+		w.place()
+	end
+	w:SetAlpha(opt("alpha"))
+	w.body:SetShown(not d.minimized)
+	if d.minimized then hideFlyout(w) end
+	w:SetSize(d.w or 300, d.minimized and HEAD or (d.h or 200))
+	w.minimize.psIcon = d.minimized and "chevron-down" or "chevron-up"
+	paintGlyph(w.minimize)
+	local mouse = not d.nonInteractive
+	w.head:EnableMouse(mouse)
+	w.typeBtn:EnableMouse(mouse)
+	w.session:EnableMouse(mouse)
+	w.grip:EnableMouse(mouse)
+	w.grip:SetShown(canMove(w))
+	w.list:EnableMouseWheel(mouse)
+	local scale = opt("textScale")
+	for _, fs in ipairs({ w.timer, w.typeBtn.label, w.session.label }) do fs:SetTextScale(scale) end
+	for _, l in ipairs({ w.list, w.fly and w.fly.list or nil }) do
+		for _, r in ipairs(l.rows) do
+			for _, fs in ipairs({ r.rank, r.who, r.amount }) do fs:SetTextScale(scale) end
+		end
+	end
+	refresh(w)
+end
+
+local function applyAll()
 	for i = 1, WINDOWS do
-		local w = usable(rawget(_G, "DamageMeterSessionWindow" .. i))
-		if w and w:IsVisible() then paintWindow(w) end
+		if i == 1 or data(i).shown or wins[i] then apply(window(i)) end
 	end
 end
 
--- A rows look from the settings ("lines", "bars"; nil: the default): every row laid and painted again.
-function M.SetOption(k, v)
-	PolestarUIDB.damagemeter = PolestarUIDB.damagemeter or {}
-	PolestarUIDB.damagemeter[k] = v
-	M.Apply()
+-- Refreshes wait for the frame's end: a fight fires the meter's events in
+-- bursts (one per type and session), each window read once.
+local function flush()
+	dirty = nil
+	for _, w in pairs(wins) do
+		if w.dirty then
+			w.dirty = nil
+			refresh(w)
+		end
+	end
 end
+
+local function mark(w)
+	w.dirty = true
+	if dirty then return end
+	dirty = true
+	C_Timer.After(0, flush)
+end
+
+-- The timer ticks each second while a shown window's timer runs (in combat,
+-- Current or Overall): a clock, no state to wait on (the game's ticks every frame).
+local function tickTimer()
+	local need = false
+	if inCombat() then
+		for _, w in pairs(wins) do
+			if w:IsShown() and w.data.sessionType and w.data.sessionType ~= S.Expired then need = true end
+		end
+	end
+	if need and not timerTicker then
+		timerTicker = C_Timer.NewTicker(1, function()
+			for _, w in pairs(wins) do if w:IsShown() then paintTimer(w) end end
+		end)
+	elseif not need and timerTicker then
+		timerTicker:Cancel()
+		timerTicker = nil
+	end
+end
+
+---------------------------------------------------------------------------
+-- Menus (the game's, in Polestar's menu)
+---------------------------------------------------------------------------
+
+local function setType(w, t)
+	w.data.type = t
+	hideFlyout(w)
+	w.list.offset = 0
+	refresh(w)
+end
+
+function menuType(w, anchor)
+	local items = {}
+	for _, c in ipairs(CATEGORIES) do
+		items[#items + 1] = { text = c.name, flyout = function()
+			local out = {}
+			for _, t in ipairs(c.types) do
+				out[#out + 1] = { text = typeName(t), checked = w.data.type == t, onClick = function() setType(w, t) end }
+			end
+			return out
+		end }
+	end
+	W.ShowMenu(anchor, items, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", short = true })
+end
+
+local function setSession(w, st, id)
+	w.data.sessionType, w.data.sessionID = st, id
+	hideFlyout(w)
+	w.list.offset = 0
+	refresh(w)
+	tickTimer()
+end
+
+function menuSession(w, anchor)
+	local d, items = w.data, {}
+	for _, a in ipairs(C_DamageMeter.GetAvailableCombatSessions()) do
+		local name = clean(a.name)
+		if not name or name == "" then name = DAMAGE_METER_COMBAT_NUMBER:format(a.sessionID) end
+		local dur = clean(a.durationSeconds)
+		if dur then name = ("%s [%s]"):format(name, SecondsToClock(dur)) end
+		local id = a.sessionID
+		items[#items + 1] = { text = name, checked = not d.sessionType and d.sessionID == id, onClick = function() setSession(w, nil, id) end }
+	end
+	if #items > 0 then items[#items + 1] = { separator = true } end
+	items[#items + 1] = { text = DAMAGE_METER_CURRENT_SESSION, checked = d.sessionType == S.Current, onClick = function() setSession(w, S.Current) end }
+	items[#items + 1] = { text = DAMAGE_METER_OVERALL_SESSION, checked = d.sessionType == S.Overall, onClick = function() setSession(w, S.Overall) end }
+	W.ShowMenu(anchor, items, { current = true })
+end
+
+local function shownCount()
+	local n = 0
+	for i = 1, WINDOWS do if i == 1 or data(i).shown then n = n + 1 end end
+	return n
+end
+
+function showWindow()
+	for i = 2, WINDOWS do
+		local d = data(i)
+		if not d.shown then
+			d.shown = true
+			local w = window(i)
+			paintWindow(w)
+			w.list.offset = 0
+			apply(w)
+			tickTimer()
+			return w
+		end
+	end
+end
+
+function hideWindow(w)
+	if w.index == 1 then return end
+	w.data.shown = false
+	apply(w)
+end
+
+function menuSettings(w, anchor)
+	local d = w.data
+	local items = {
+		{ text = DAMAGE_METER_OPEN_SETTINGS, onClick = function() ns.ShowSettings(KEY) end },
+		{ text = "Move frames", onClick = function() ns.MoveMode() end },
+		{ separator = true },
+		{ text = d.locked and DAMAGE_METER_UNLOCK_WINDOW or DAMAGE_METER_LOCK_WINDOW, onClick = function()
+			d.locked = not d.locked or nil
+			apply(w)
+		end },
+		{ text = d.nonInteractive and DAMAGE_METER_MAKE_INTERACTABLE or DAMAGE_METER_MAKE_UNINTERACTABLE, onClick = function()
+			d.nonInteractive = not d.nonInteractive or nil
+			apply(w)
+		end },
+		{ text = DAMAGE_METER_RESET_ALL_SESSIONS, onClick = function() C_DamageMeter.ResetAllCombatSessions() end },
+		{ text = DAMAGE_METER_HIDE_WINDOW, disabled = w.index == 1, onClick = function() hideWindow(w) end },
+		{ separator = true },
+		{ text = DAMAGE_METER_SHOW_NEW_WINDOW, disabled = shownCount() >= WINDOWS, onClick = function() showWindow() end },
+	}
+	W.ShowMenu(anchor, items, { short = true })
+end
+
+-- For scenes and the live bridge.
+M.ShowWindow, M.HideWindow = showWindow, hideWindow
+function M.Window(i) return wins[i] end
+function M.MenuType(w, a) menuType(w, a or w.typeBtn) end
+function M.MenuSession(w, a) menuSession(w, a or w.session) end
+function M.MenuSettings(w, a) menuSettings(w, a or w.gear) end
+
+---------------------------------------------------------------------------
+-- The game's meter, switched off while ours is on (its own option)
+---------------------------------------------------------------------------
+
+local setting -- our own SetCVar runs: not the player's
+
+local function gameMeter(want)
+	ns.AfterCombat(function()
+		local d = db()
+		local now = GetCVarBool(CVAR)
+		setting = true
+		if want then
+			if d.gameMeter and not now then SetCVar(CVAR, "1") end
+			d.gameMeter = nil
+		elseif now then
+			d.gameMeter = true -- it was on: on again when ours goes
+			SetCVar(CVAR, "0")
+		end
+		setting = nil
+	end, "damagemeter-cvar")
+end
+
+-- The player ticks the game's Enable Damage Meter while ours is on: ours is
+-- that meter; shown (if Visibility hid it), and the game's off again.
+local function cvarChanged(name, value)
+	if setting or name ~= CVAR or not on then return end
+	if value == "1" then
+		if opt("visibility") == V.Hidden then db().visibility = V.Always end
+		ns.Say("draws the damage meter; its settings: /pui, Damage meter.")
+		gameMeter(false)
+		applyAll()
+	end
+end
+
+---------------------------------------------------------------------------
+-- Module
+---------------------------------------------------------------------------
+
+local function onEvent(_, event, ...)
+	if event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" then
+		local t, id = ...
+		for _, w in pairs(wins) do
+			local d = w.data
+			if w:IsShown() and d.type == t and (d.sessionID == id or (id == 0 and d.sessionType ~= nil)) then mark(w) end
+		end
+	elseif event == "DAMAGE_METER_CURRENT_SESSION_UPDATED" then
+		for _, w in pairs(wins) do if w:IsShown() and w.data.sessionType == S.Current then w.list.offset = 0; mark(w) end end
+	elseif event == "DAMAGE_METER_RESET" then
+		for _, w in pairs(wins) do w.list.offset = 0; hideFlyout(w); mark(w) end
+	elseif event == "CVAR_UPDATE" then
+		cvarChanged(...)
+	else -- combat, level, group: shown and timer
+		for _, w in pairs(wins) do apply(w) end
+		tickTimer()
+	end
+end
+
+local driver
+local EVENTS = { "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED", "DAMAGE_METER_RESET",
+	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_CHANGED", "GROUP_ROSTER_UPDATE", "CVAR_UPDATE" }
 
 function M.Apply()
 	if not started then return end
 	on = ns.Enabled(KEY)
-	-- Everything dressed so far, again (on, or given back); new frames are
-	-- dressed by the driver as it meets them.
-	for w, l in pairs(windows) do l.dressed = true; dressWindow(w, l) end
-	for e, l in pairs(rows) do l.dressed = true; dressRow(e, l) end
-	for _, fl in pairs(flyouts) do
-		fl.dressed = true
-		fl.bg:SetAlpha(on and 0 or 1)
-		showGround(fl.ground, on)
-		if on then H.PaintGround(fl.ground, FLYOUT_GROUND) end
+	for _, e in ipairs(EVENTS) do
+		if on then driver:RegisterEvent(e) else driver:UnregisterEvent(e) end
 	end
-	driver:SetShown(on)
-	if on then update() end
+	gameMeter(not on)
+	applyAll()
+	tickTimer()
 end
 
--- The meter's menus (Blizzard_Menu, by their tags, as Chat.lua's): the
--- menu look of ns.MenuLook (Core.lua, rule 15). The value: how far above
--- the menu's foot ours ends (MenuStyle1 pads its items 8 at the top, 15 at
--- the foot; the session menu's MenuStyle2 is even).
-local MENUS = { MENU_DAMAGE_METER_WINDOW_TRACKED_TYPE = 7, MENU_DAMAGE_METER_WINDOW_SETTINGS = 7, MENU_DAMAGE_METER_SESSIONS = 0 }
-
-local function menuLook(menu, foot)
-	if ns.Enabled(KEY) then ns.MenuLook(menu, foot) end
-end
-
--- A menu item, after the game's initializers built it (AddInitializer: the
--- menu system's own per-item hook, on these menus' descriptions only). The
--- game's pieces are the item's compositor attachments, made fresh for this
--- item (MenuVariants.CreateRadio/CreateCheckbox: leftTexture1, and
--- leftTexture2 when selected; CreateSubmenuArrow: arrow; CreateHighlight:
--- highlight), its keys in the compositor's table for this use only (read
--- by index: rawget finds none in game); faded, they are set back to their
--- defaults when the menu closes. Ours are pieces of the menu's look
--- (ns.MenuPiece, under the items), hidden with the menu.
-local function itemLook(item, desc, menu)
-	if not ns.Enabled(KEY) then return end
-	local function piece(icon, size, token, a)
-		local t = ns.MenuPiece(menu)
-		if not t then return end
-		t:SetTexture(Theme.Media(icon))
-		t:SetSize(size, size)
-		t:SetDrawLayer("ARTWORK", 7)
-		local r, g, b = Theme.Color(token)
-		t:SetVertexColor(r, g, b, a or 1)
-		return t
-	end
-	if item:GetObjectType() ~= "Button" then
-		-- A divider (MenuVariants.CreateDivider, its one texture): a hairline instead.
-		for _, t in ipairs({ item:GetRegions() }) do
-			if t:GetObjectType() == "Texture" and t:IsShown() then
-				local line = ns.MenuPiece(menu)
-				if not line then return end
-				t:SetAlpha(0)
-				line:SetTexture(Theme.Media("white"))
-				line:SetSize(0, 0)
-				line:SetPoint("LEFT", t, "LEFT", 0, 0)
-				line:SetPoint("RIGHT", t, "RIGHT", 0, 0)
-				line:SetHeight(Theme.Pixel(item))
-				line:SetVertexColor(Theme.Color("border"))
-				return
-			end
-		end
-		return
-	end
-	local radio, check = desc:IsRadio(), desc:IsCheckbox()
-	local slot = (radio or check) and item.leftTexture1
-	if slot then
-		local on2 = item.leftTexture2
-		slot:SetAlpha(0)
-		if on2 then on2:SetAlpha(0) end
-		-- A ring or a box in the border token; selected, the accent dot or tick.
-		local back = piece(radio and "skin-ring" or "white", radio and 12 or 11, "textMuted", radio and 1 or 0.35)
-		back:SetPoint("CENTER", slot, "CENTER", 0, 0)
-		if on2 then
-			local mark = piece(radio and "circle" or "check", radio and 6 or 12, "accent")
-			mark:SetPoint("CENTER", back, "CENTER", 0, 0)
+-- A setting from the damage meter tab (nil: the default); applied live.
+function M.SetOption(k, v)
+	db()[k] = v
+	for _, w in pairs(wins) do
+		for _, l in ipairs({ w.list, w.fly and w.fly.list or nil }) do
+			for _, r in ipairs(l.rows) do r.laid, r.psColor = nil, nil end
 		end
 	end
-	local arrow = desc:CanOpenSubmenu() and item.arrow
-	if arrow then
-		arrow:SetAlpha(0)
-		piece(Theme.Icon("chevron-right"), 10, "icon"):SetPoint("CENTER", arrow, "CENTER", 0, 0)
-	end
-	-- The hover: the game shows it and writes its alpha (1, or 0.4 when
-	-- disabled), so it is recoloured in place, its colour carrying ours.
-	local hl = item.highlight
-	if hl then
-		local r, g, b, a = Theme.Wash("hover")
-		hl:SetColorTexture(r, g, b, a)
-		hl:SetBlendMode("BLEND")
-	end
-end
-
--- Every item of a menu description, submenus too.
-local function addItemLook(desc)
-	for _, d in desc:EnumerateElementDescriptions() do
-		d:AddInitializer(itemLook)
-		addItemLook(d)
-	end
+	M.Apply()
 end
 
 function M.Enable()
+	if not C_DamageMeter then return end -- a client without the meter
 	started = true
-	if Menu and Menu.ModifyMenu then
-		for tag, foot in pairs(MENUS) do
-			Menu.ModifyMenu(tag, function(_, root)
-				root:AddMenuAcquiredCallback(function(menu) menuLook(menu, foot) end)
-				if root.EnumerateElementDescriptions then addItemLook(root) end
-			end)
-		end
+	seed()
+	driver = CreateFrame("Frame")
+	driver:SetScript("OnEvent", onEvent)
+	for i = 1, WINDOWS do
+		if i == 1 or data(i).shown then window(i) end
 	end
-	-- Each frame while the meter shows (under it, rule 17: so only then):
-	-- windows 2+ and rows are made as the player opens them and as sources
-	-- appear, and the game sets the rows' art and the ground's alpha again on
-	-- its own changes (its ScrollBox, tickers and mouse-over: no event, and no
-	-- callback of ours may sit on its objects, rule 15).
-	driver = Polestar.CreateFrameUnder("Frame", nil, usable(rawget(_G, "DamageMeter")) or UIParent)
-	driver:SetScript("OnUpdate", update)
-	Theme.OnChanged(function() if ns.Enabled(KEY) then M.Apply() end end, true)
+	Theme.OnChanged(function()
+		for _, w in pairs(wins) do
+			paintWindow(w)
+			if w:IsShown() then refresh(w) end
+		end
+	end, true)
+	for _, w in pairs(wins) do paintWindow(w) end
 	M.Apply()
 end
 

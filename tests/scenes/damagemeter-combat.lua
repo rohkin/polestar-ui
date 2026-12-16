@@ -1,27 +1,32 @@
 --@ title: Damage meter: in combat, every value secret
---@ roots: DamageMeter
+--@ roots: PolestarUIDamageMeter1, PolestarUIDamageMeter1Breakdown
 --@ stubs: stub_damagemeter.lua
--- In combat the session data is secret to addon code (names, amounts, spec icons): the game's own code fills the rows, ours reads none of it, only the row's classFilename (never secret) for Show Class Color. New rows acquired mid-fight are dressed; nothing errors.
-local T = Polestar.Theme
+-- In combat the game's data is secret (names, amounts, per second, the session's maximum and total, GUIDs): ours hands them on (SetFormattedText, AbbreviateLargeNumbers, a StatusBar's values) and computes nothing, so Numbers: Complete leaves its share out; the timer runs (GetSessionDurationSeconds stays clean, a tick a second); a player's breakdown waits for the fight's end (a secret GUID only the game's code may hand back) and fills once it is over. No error.
+local M = PolestarUI.modules.damagemeter
+M.SetOption("numbers", Enum.DamageMeterNumbers.Complete)
 stub.inCombat = true
-stub.dmSetting("classColor", true)
+stub.fire("PLAYER_REGEN_DISABLED")
+stub.dmDuration = 75
 stub.damage({
-	{ name = "Garrosh", class = "WARRIOR", amount = 412000 },
-	{ name = "Anduin", class = "PRIEST", amount = 318000 },
+	{ name = "Thrall", class = "SHAMAN", amount = 412000, aps = 6866, spells = { { id = 6603, amount = 300000 }, { id = 2136, amount = 112000 } } },
+	{ name = "Jaina", class = "MAGE", amount = 388000, aps = 6466, me = true, spells = { { id = 133, amount = 288000 }, { id = 116, amount = 100000 } } },
 })
+stub.dmUpdate()
+stub.advance(1.2)
+local w = M.Window(1)
+local r = w.list.rows[1]
+assert(r.who:GetText() == "Thrall" and r.amount:GetText() == "412,000 (6,866)", "the secret values do not show: " .. tostring(r.amount:GetText()))
+assert(w.timer:GetText() == "[1:15] ", "the timer: " .. tostring(w.timer:GetText()))
+stub.dmDuration = 76
+stub.advance(1)
+assert(w.timer:GetText() == "[1:16] ", "the timer does not tick: " .. tostring(w.timer:GetText()))
+-- A row's click: the breakdown, waiting for the fight's end.
+w.list.rows[2]:GetScript("OnClick")(w.list.rows[2], "LeftButton")
+local f = w.fly
+assert(f and f:IsShown() and f.note:IsShown() and not f.list.rows[1], "the breakdown does not wait for the fight's end")
+stub.inCombat = false
+stub.fire("PLAYER_REGEN_ENABLED")
+stub.dmUpdate()
 stub.advance(0.1)
-local rows = { DamageMeterSessionWindow1.MinimizeContainer.ScrollBox.ScrollTarget:GetChildren() }
-assert(issecretvalue(rows[1].value) and issecretvalue(rows[1].sourceName), "the stub's data is not secret")
--- New sources mid-fight: new pooled rows, dressed.
-stub.damage({
-	{ name = "Garrosh", class = "WARRIOR", amount = 512000 },
-	{ name = "Anduin", class = "PRIEST", amount = 338000 },
-	{ name = "Water Elemental", amount = 254000 },
-	{ name = "Alleria", class = "HUNTER", amount = 201000 },
-	{ name = "Jaina", class = "MAGE", amount = 96000, me = true },
-})
-stub.advance(0.1)
-rows = { DamageMeterSessionWindow1.MinimizeContainer.ScrollBox.ScrollTarget:GetChildren() }
-local sb = rows[5].StatusBar
-assert(sb.Background:GetAlpha() == 0 and sb.Name:GetFont() == (T.FontSpec("label")), "a row acquired mid-fight is not dressed")
-assert(#stub.errors == 0, "an error in combat: " .. tostring(stub.errors[1]))
+assert(not f.note:IsShown() and f.list.rows[1] and f.list.rows[1].who:GetText() == "Fireball", "the breakdown does not fill after the fight")
+assert(w.timer:GetText() == "", "the timer stays after the fight")
