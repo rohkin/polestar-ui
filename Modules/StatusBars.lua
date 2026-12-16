@@ -327,6 +327,13 @@ local function short(n)
 	return (s:gsub("%.0([kM])$", "%1"))
 end
 
+-- A colour as the hex of a |cff..|r string.
+local function hexOf(r, g, b)
+	return ("%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+
+local guideText -- Polestar's guide-level mark's label (below)
+
 -- The guide line's text (clean values only: secret or none keeps the last).
 local function lineText(l)
 	local level = ns.Clean(UnitLevel("player"))
@@ -334,12 +341,15 @@ local function lineText(l)
 	if not (level and cur and max and max > 0) then return end
 	local rest = ns.Clean(GetXPExhaustion and GetXPExhaustion()) or 0
 	local c = l.color
-	local hex = ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+	local hex = hexOf(c[1], c[2], c[3])
 	l.level:SetFormattedText("Level %d", level)
 	local info = ("|cff%s%d%%|r  \194\183  %s to %d"):format(hex, math.floor(cur / max * 100), short(max - cur), level + 1)
 	-- The rested share, rounded; none under 1% (a few hundred XP read "rested +0%").
 	local share = math.floor(rest / max * 100 + 0.5)
 	if share >= 1 then info = info .. ("  \194\183  rested +%d%%"):format(share) end
+	-- Polestar's guide level (its mark's label, faded on the line).
+	local guide = guideText and guideText()
+	if guide then info = info .. "  \194\183  " .. guide end
 	l.info:SetFormattedText("%s", info)
 end
 
@@ -611,9 +621,92 @@ local function watchQuest()
 	hookQuest()
 end
 
+-- Polestar's guide-level mark (QoL/XPMark.lua, option qol.xpTargetMark): a
+-- frame of Polestar's on the game's XP StatusBar (SetAllPoints, set again
+-- only when the bar changes), its tick 2 past the frame's top and bottom
+-- and its label ("Guide: 50 (8 levels)") left of the tick. Sized for the
+-- game's 13-high bar, it stood as a tall bar over our 4-high line. While
+-- ours is on: the frame laid on the line (the fill's width, LINE_H high, so
+-- the tick stands 2 past it, at the share Polestar places it by width), its
+-- label faded and its text in our row under the line, in the label's own
+-- colour (Polestar's tick colour setting); its "show label" setting
+-- followed. Off: SetAllPoints on the fill again, the label back. Polestar's
+-- refresh is local, but asks Mark.Label through the table first: a post-hook
+-- there finds the frame the next frame, until it exists; then post-hooks on
+-- Polestar's own frame and label (SetAllPoints, SetText, SetShown, OnShow,
+-- OnHide), nothing of the game's touched. Without XPMark: nothing.
+local mark = {}
+
+-- Our row under the line again (the mark's text changed, it showed or hid).
+local function rowText()
+	if not (started and ns.Enabled(KEY)) then return end
+	for _, l in pairs(looks) do
+		if l.line and l.color then lineText(l) end
+	end
+end
+
+local function markFrame()
+	local m = Polestar.QoL and Polestar.QoL.XPMark
+	local f = m and rawget(m, "frame")
+	if f and rawget(f, "Tick") and rawget(f, "Label") then return f end
+end
+
+local function placeMark()
+	local f = mark.hooked and markFrame()
+	if not f then return end
+	local fill = rawget(f, "fill")
+	local on = started and ns.Enabled(KEY) and fill and true or false
+	mark.busy = true
+	if on then
+		f:ClearAllPoints()
+		f:SetPoint("LEFT", fill, "LEFT", 0, 0)
+		f:SetPoint("RIGHT", fill, "RIGHT", 0, 0)
+		f:SetHeight(LINE_H)
+	elseif mark.moved and fill then
+		f:ClearAllPoints()
+		f:SetAllPoints(fill)
+	end
+	mark.busy = false
+	mark.moved = on
+	f.Label:SetAlpha(on and 0 or 1)
+end
+
+-- The mark's label for our row ("|cff...Guide: 50|r"), or nil.
+function guideText()
+	local f = mark.hooked and markFrame()
+	if not (f and f:IsShown() and f.Label:IsShown()) then return end
+	local t = f.Label:GetText()
+	if not t or t == "" then return end
+	return ("|cff%s%s|r"):format(hexOf(f.Label:GetTextColor()), t)
+end
+
+local function hookMark()
+	local f = markFrame()
+	if not f or mark.hooked then return end
+	mark.hooked = true
+	hooksecurefunc(f, "SetAllPoints", function() if not mark.busy then placeMark() end end)
+	hooksecurefunc(f.Label, "SetText", rowText)
+	hooksecurefunc(f.Label, "SetShown", rowText)
+	f:HookScript("OnShow", rowText)
+	f:HookScript("OnHide", rowText)
+	placeMark()
+	rowText()
+end
+
+local function watchMark()
+	local m = Polestar.QoL and Polestar.QoL.XPMark
+	if mark.watching or not (m and m.Label) then return end
+	mark.watching = true
+	hooksecurefunc(m, "Label", function()
+		if not mark.hooked then C_Timer.After(0, hookMark) end
+	end)
+	hookMark()
+end
+
 function M.Apply()
 	if not started then return end
 	paintQuest()
+	placeMark()
 	local on = ns.Enabled(KEY)
 	each(function(c, kind, bar)
 		local l = look(c, kind, bar)
@@ -646,6 +739,7 @@ function M.Enable()
 	EventRegistry:RegisterCallback("EditMode.Exit", repaint, M)
 	Theme.OnChanged(repaint, true)
 	watchQuest()
+	watchMark()
 	M.Apply()
 end
 

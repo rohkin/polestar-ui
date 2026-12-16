@@ -128,6 +128,27 @@ tooltips and the gain and level-up effects all stay the game's.
   frame looks for it, until found). Polestar's band inset (2) is undone by
   constant offsets (a `shortcut:` in the code). Its tooltip on the bar stays
   Polestar's.
+- **Polestar's guide-level mark** (`QoL/XPMark.lua`, option
+  `qol.xpTargetMark`, on by default; feature-detected: `Polestar.QoL.XPMark`
+  and its `frame`): a frame of Polestar's on the game's XP StatusBar
+  (`SetAllPoints`, set again only when the bar changes), its accent tick 2
+  past the frame's top and bottom at the guide's share, and "Guide: 50 (8
+  levels)" left of it. Sized for the game's 13-high bar, it stood as a tall
+  bar over our 4-high line (the player asked "what is the big bar", then
+  picked "fit it to the line", 2026-12-16). While ours is on: the frame laid
+  on the line (`LEFT`/`RIGHT` on the StatusBar, `LINE_H` high), so the tick
+  stands 2 past the line, Polestar placing it by width as before; its label
+  at alpha 0 and its text at the end of our row ("62% · 12.4k to 42 · Guide:
+  50 (8 levels)") in the label's own colour (Polestar's tick colour setting),
+  shown only while the frame and label show (its "show label" setting
+  followed). Off: `SetAllPoints` on the StatusBar again, the label at 1.
+  Hooks, on Polestar's own objects only: `hooksecurefunc(XPMark, "Label")`
+  (its refresh is local but asks `Mark.Label` through the table first; the
+  frame is made in the same refresh, so the next frame looks for it, until
+  found), then `SetAllPoints` (re-laid on the line, guarded against our own
+  call), `Label` `SetText`/`SetShown` and the frame's `OnShow`/`OnHide` (our
+  row again). Scene `statusbars-xpmark` (`tests/lua/stub_xpmark.lua`: Polestar's
+  QoL is not loaded in the tests).
 - **The fade-in after login:** a container starts at alpha 0 and the game
   fades it in (`FadeInAnimation`: alpha 0 to 1 in 0.5 s on the container,
   from `StatusTrackingBarContainerMixin:FadeIn`, from `SetShownBar`, from the
