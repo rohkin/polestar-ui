@@ -27,7 +27,7 @@ Polestar.Widgets.OnOptionsRegistered(function(spec)
 	-- The pair sits side by side (first two rows, a column boundary) with one shared note after it.
 	if c[1] and c[1].label == "Bank" then assert(c[1] and c[2] and not c[1].wide and not c[2].wide and c[3] == note and c[3].wide, "pair not first and adjacent") end
 end)
-assert(note and note.label == "Bags and Bank are off while Bagnon is loaded: its own bags and bank take their place." and note.disabled(), "no shared note after the pair")
+assert(note and note.label == "Off while Bagnon is loaded" and note.help == "Bags and Bank are off while Bagnon is loaded: its own bags and bank take their place." and note.disabled(), "no shared note after the pair")
 assert(bank and bank.get() == false and bank.disabled and bank.disabled(), "the Bank toggle is not off and greyed")
 assert(toggle and toggle.get() == false and toggle.disabled and toggle.disabled(), "the Bags toggle is not off and greyed")
 assert(toggle.help:find("Bagnon"), "no reason: " .. toggle.help)

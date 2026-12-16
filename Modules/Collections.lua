@@ -23,6 +23,8 @@ local BY_KEY = {}
 for _, p in ipairs(PAGES) do BY_KEY[p.key] = p end
 
 local f, page, nav, detail, toyPage, looks
+-- The summary strip's pinned slot (W.ShellPreviewSlot): the strip and 12 above and under it.
+local STRIP_ROOM = ns.STRIP_H + 24
 local view = "items" -- the Appearances view: items or sets
 local M = {}
 local query = { mounts = "", pets = "", toys = "", items = "", sets = "" }
@@ -336,6 +338,12 @@ local function buildDetail()
 		t:SetWordWrap(true)
 		t:SetMaxLines(3)
 	end
+	-- Its facts as Polestar's guides pane lists a guide's (Steps, Quests…): a muted label, the value after it.
+	d.Facts = CreateFrame("Frame", nil, top)
+	d.Facts:SetPoint("TOPLEFT", d.Lore, "BOTTOMLEFT", 0, -12)
+	d.Facts:SetPoint("RIGHT", top, "RIGHT", -SIDE, 0)
+	d.Facts:SetHeight(1)
+	d.Facts.rows = {}
 	for _, m in ipairs({ d.Model, d.Pet }) do
 		m:HookScript("OnSizeChanged", function(self) if shown and self:IsVisible() then showCurrent() end end)
 		m:HookScript("OnShow", showCurrent)
@@ -380,6 +388,50 @@ local function paintDetail(name, new, source, lore, dress)
 	if new then W.SetChip(detail.New, "New", "accent") end
 	detail.Source:SetText(source or "")
 	detail.Lore:SetText(lore or "")
+	-- The facts are the page's own (mounts, pets), painted after: none until then.
+	for _, r in ipairs(detail.Facts.rows) do r:Hide() end
+end
+
+-- The detail's facts: { { label, value, colorToken? }, ... }, one row each (none: nil or {}).
+local FACT_LABEL, FACT_ROW = 96, 20
+local function paintFacts(list)
+	local box = detail.Facts
+	list = list or {}
+	for i, it in ipairs(list) do
+		local r = box.rows[i]
+		if not r then
+			r = CreateFrame("Frame", nil, box)
+			r:SetHeight(FACT_ROW)
+			r.Label = W.Text(r, "small", "textMuted")
+			r.Label:SetPoint("LEFT", r, "LEFT", 0, 0)
+			r.Label:SetWidth(FACT_LABEL - 8)
+			r.Label:SetJustifyH("LEFT")
+			r.Label:SetWordWrap(false)
+			r.Value = W.Text(r, "body", "text")
+			r.Value:SetPoint("LEFT", r, "LEFT", FACT_LABEL, 0)
+			r.Value:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+			r.Value:SetJustifyH("LEFT")
+			r.Value:SetWordWrap(false)
+			box.rows[i] = r
+		end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -(i - 1) * FACT_ROW)
+		r:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+		r.Label:SetText(it[1])
+		r.Value:SetText(it[2])
+		W.Color(r.Value, it[3] or "text")
+		r:Show()
+	end
+	for i = #list + 1, #box.rows do box.rows[i]:Hide() end
+	box:SetHeight(math.max(1, #list * FACT_ROW))
+end
+
+-- A mount's type, from its mountTypeID (MountJournal's list of them: the flying and the swimming ones).
+local FLYING = { [247] = true, [248] = true, [402] = true, [424] = true }
+local SWIMMING = { [231] = true, [232] = true, [254] = true, [407] = true }
+local function mountKind(t)
+	if FLYING[t] then return "Flying" elseif SWIMMING[t] then return "Aquatic" end
+	return "Ground"
 end
 
 -- -> the footer, title and subtitle.
@@ -402,8 +454,21 @@ local function paintMounts()
 	local fanfare = selected and C_MountJournal.NeedsFanfare(selected)
 	detail.Empty:SetText(C_MountJournal.GetNumMounts() < 1 and "You have no mounts yet." or "No mount selected.")
 	if name then
-		local _, lore, source = C_MountJournal.GetMountInfoExtraByID(selected)
+		local _, lore, source, _, mountType = C_MountJournal.GetMountInfoExtraByID(selected)
 		paintDetail(name, fanfare, strip(source), lore)
+		local _, _, _, _, _, sourceType, favorite, factionOnly, faction, _, collected = C_MountJournal.GetMountInfoByID(selected)
+		local facts = { { "Type", mountKind(mountType) } }
+		if sourceType and _G["BATTLE_PET_SOURCE_" .. sourceType] then facts[#facts + 1] = { "From", _G["BATTLE_PET_SOURCE_" .. sourceType] } end
+		facts[#facts + 1] = { "Faction", factionOnly and (faction == 0 and (FACTION_HORDE or "Horde") or (FACTION_ALLIANCE or "Alliance")) or "Both" }
+		if collected then
+			local ok, why = C_MountJournal.GetMountUsabilityByID(selected, true)
+			facts[#facts + 1] = active and { "Now", "Summoned", "success" } or ok and { "Here", "Usable", "success" }
+				or { "Here", why or "Not usable", "danger" }
+			facts[#facts + 1] = { "Favourite", favorite and "Yes" or "No" }
+		else
+			facts[#facts + 1] = { "Collected", "No", "textMuted" }
+		end
+		paintFacts(facts)
 		-- shortcut: the client may answer empty strings before the mount's data
 		-- is loaded and no event says when it is; read again a few times.
 		if (source or "") == "" and (lore or "") == "" and (tries[selected] or 0) < 4 then
@@ -415,15 +480,21 @@ local function paintMounts()
 		paintDetail(nil)
 	end
 	-- Owned, as the stock count: collected and not hidden on this character.
-	local owned = 0
+	-- The summary strip: those, the ones usable here and the favourites, read off every mount (no filter).
+	local owned, usableHere, favs = 0, 0, 0
 	for _, id in ipairs(C_MountJournal.GetMountIDs()) do
-		local _, _, _, _, _, _, _, _, _, hide, collected = C_MountJournal.GetMountInfoByID(id)
-		if collected and hide ~= true then owned = owned + 1 end
+		local _, _, _, _, isUsable, _, favorite, _, _, hide, collected = C_MountJournal.GetMountInfoByID(id)
+		if collected and hide ~= true then
+			owned = owned + 1
+			if isUsable then usableHere = usableHere + 1 end
+			if favorite then favs = favs + 1 end
+		end
 	end
 	local sub = owned == 1 and "1 mount collected" or ("%d mounts collected"):format(owned)
-	if query.mounts ~= "" or not C_MountJournal.IsUsingDefaultFilters() then
-		sub = sub .. (n == 1 and " · 1 shown" or (" · %d shown"):format(n))
-	end
+	local filtered = query.mounts ~= "" or not C_MountJournal.IsUsingDefaultFilters()
+	if filtered then sub = sub .. (n == 1 and " · 1 shown" or (" · %d shown"):format(n)) end
+	local stats = { { tostring(owned), owned == 1 and "mount collected" or "mounts collected" },
+		{ tostring(usableHere), "usable here", "success" }, { tostring(favs), favs == 1 and "favourite" or "favourites" } }
 	local label = fanfare and (UNWRAP or "Unwrap") or active and (BINDING_NAME_DISMOUNT or "Dismount") or (MOUNT or "Mount")
 	local why
 	if name and not fanfare and not usable then
@@ -432,7 +503,7 @@ local function paintMounts()
 	return { { label = label, onClick = function() if selected then useMount(selected) end end, opts = { primary = true },
 		on = name ~= nil and (fanfare or usable), why = why or "No mount selected.",
 		tip = fanfare and (MOUNT_UNWRAP_TOOLTIP or "Unwrap your new mount.") or (MOUNT_SUMMON_TOOLTIP or "Summon or dismiss this mount.") } },
-		MOUNTS or "Mounts", sub
+		MOUNTS or "Mounts", sub, stats, filtered and (n == 1 and "1 shown" or ("%d shown"):format(n)) or ""
 end
 
 ---------------------------------------------------------------------------
@@ -577,11 +648,15 @@ local function paintPets()
 	-- The card, as PetJournal_UpdatePetCard: by GUID, or by species for one not collected.
 	local id = type(petSel) == "string" and petSel or nil
 	local name, custom, source, lore, fanfare, _
+	local species, tradable, unique, favorite
 	if id then
-		_, custom, _, _, _, _, _, name, _, _, _, source, lore = C_PetJournal.GetPetInfoByPetID(id)
+		local fav
+		species, custom, _, _, _, _, fav, name, _, _, _, source, lore, _, _, tradable, unique = C_PetJournal.GetPetInfoByPetID(id)
+		favorite = fav
 		fanfare = C_PetJournal.PetNeedsFanfare(id)
 	elseif petSel then
-		name, _, _, _, source, lore = C_PetJournal.GetPetInfoBySpeciesID(petSel)
+		species = petSel
+		name, _, _, _, source, lore, _, _, tradable, unique = C_PetJournal.GetPetInfoBySpeciesID(petSel)
 	end
 	detail.Empty:SetText(owned < 1 and n < 1 and "You have no pets yet." or "No pet selected.")
 	if name then
@@ -589,11 +664,37 @@ local function paintPets()
 		if custom then text = name .. "\n" .. text end
 		paintDetail(custom or name, fanfare, text, (lore or "") ~= "" and ('"%s"'):format(lore) or "")
 		if shown ~= petSel then showPet(petSel) end
+		-- Its facts: how many of the species are owned (of the most allowed), trade and favourite. No family:
+		-- Forever has no pet battles and gives every pet the same one (Critter), each "able to battle".
+		local facts = {}
+		local have, limit
+		if species and C_PetJournal.GetNumCollectedInfo then have, limit = C_PetJournal.GetNumCollectedInfo(species) end
+		if have then facts[#facts + 1] = { "Owned", limit and limit > 0 and ("%d of %d"):format(have, limit) or tostring(have), have > 0 and "text" or "textMuted" } end
+		facts[#facts + 1] = { "Tradable", tradable and "Yes" or "No" }
+		if unique then facts[#facts + 1] = { "Unique", "Yes" } end
+		if id then facts[#facts + 1] = { "Favourite", favorite and "Yes" or "No" } end
+		paintFacts(facts)
 	else
 		paintDetail(nil)
 	end
 	local sub = owned == 1 and "1 pet collected" or ("%d pets collected"):format(owned or 0)
-	if query.pets ~= "" or not petsDefault() then sub = sub .. (n == 1 and " · 1 shown" or (" · %d shown"):format(n)) end
+	local filtered = query.pets ~= "" or not petsDefault()
+	if filtered then sub = sub .. (n == 1 and " · 1 shown" or (" · %d shown"):format(n)) end
+	-- The summary strip: species and favourites read off the list, so only while it holds every pet owned
+	-- (a filter that keeps them all, as the collected-only one, still counts; "–" else).
+	local species, favs, seen, listed = 0, 0, {}, 0
+	for _, e in ipairs(list) do
+		if e.owned then
+			listed = listed + 1
+			if e.species and not seen[e.species] then seen[e.species] = true; species = species + 1 end
+			if e.favorite then favs = favs + 1 end
+		end
+	end
+	local whole = listed >= (owned or 0)
+	local petStats = { { tostring(owned or 0), owned == 1 and "pet collected" or "pets collected" },
+		{ whole and tostring(species) or "–", "species" },
+		{ whole and tostring(favs) or "–", favs == 1 and whole and "favourite" or "favourites" } }
+	local petShown = filtered and (n == 1 and "1 shown" or ("%d shown"):format(n)) or ""
 	local summoned = id and C_PetJournal.IsCurrentlySummoned(id)
 	local why = "You don't have this pet."
 	if id then why = select(3, C_PetJournal.GetPetSummonInfo(id)) or "You can't summon this pet now." elseif not petSel then why = "No pet selected." end
@@ -601,7 +702,7 @@ local function paintPets()
 		onClick = function() if type(petSel) == "string" then usePet(petSel) end end, opts = { primary = true },
 		on = id ~= nil and (fanfare or C_PetJournal.PetIsSummonable(id)) and true or false, why = why,
 		tip = fanfare and (BATTLE_PETS_UNWRAP_TOOLTIP or "Unwrap your new pet.") or (BATTLE_PETS_SUMMON_TOOLTIP or "Summon or dismiss this pet.") } },
-		PET_JOURNAL or "Pet Journal", sub
+		PET_JOURNAL or "Pet Journal", sub, petStats, petShown
 end
 
 ---------------------------------------------------------------------------
@@ -781,7 +882,21 @@ local function paintToys()
 	toyPage.Empty:SetShown(count == 0)
 	toyPage:SetHeight(6 * (TOY_H + 8))
 	local learnt, total = C_ToyBox.GetNumLearnedDisplayedToys(), C_ToyBox.GetNumTotalDisplayedToys()
-	return pager(toyAt, max, turn), TOY_BOX or "Toy Box", ("%d of %d toys collected · Page %d of %d"):format(learnt, total, toyAt, max)
+	-- The summary strip: learnt, all and the favourites, of the toys the filter shows; favourites are learnt
+	-- toys, which a filter keeping the collected ones keeps: "–" only while a search narrows the list.
+	local filtered = query.toys ~= "" or not C_ToyBoxInfo.IsUsingDefaultFilters()
+	local favs = 0
+	if query.toys == "" then
+		for i = 1, C_ToyBox.GetNumFilteredToys() do
+			local id = C_ToyBox.GetToyFromIndex(i)
+			if id and id ~= -1 and C_ToyBox.GetIsFavorite(id) then favs = favs + 1 end
+		end
+	end
+	local stats = { { tostring(learnt), learnt == 1 and "toy learnt" or "toys learnt", "success" },
+		{ tostring(total), (total == 1 and "toy" or "toys") .. (filtered and " shown" or " in all") },
+		{ query.toys == "" and tostring(favs) or "–", favs == 1 and query.toys == "" and "favourite" or "favourites" } }
+	return pager(toyAt, max, turn), TOY_BOX or "Toy Box", ("%d of %d toys collected · Page %d of %d"):format(learnt, total, toyAt, max),
+		stats, ("Page %d of %d"):format(toyAt, max)
 end
 
 ---------------------------------------------------------------------------
@@ -1765,7 +1880,8 @@ local function leave()
 end
 
 local function build()
-	f = ns.Shell(NAME, { width = 780, height = 540, sidebar = 0, rail = true, searchPlaceholder = "Search", onSearch = function(text)
+	-- As tall again as the summary strip (STRIP_ROOM), so the pages keep their room.
+	f = ns.Shell(NAME, { width = 780, height = 540 + STRIP_ROOM, sidebar = 0, rail = true, searchPlaceholder = "Search", onSearch = function(text)
 		text = text or ""
 		local k = page and qkey()
 		if not k or query[k] == text then return end
@@ -1784,6 +1900,14 @@ local function build()
 	ns.TopNav(f, {}, nil, function() end) -- the filter (the search in its dropdown) onto the tab row
 	f.psKeepTabRow = true
 	f.psStatus = W.Text(f.TabRow, "default", "textMuted")
+	-- The summary strip (ns.StatStrip, as Polestar's Characters page) in the shell's pinned slot between the
+	-- tab row and the scroll (W.ShellPreviewSlot, Polestar 0.5.0): every page under it moves down with it.
+	if W.ShellPreviewSlot then
+		local slot = W.ShellPreviewSlot(f)
+		slot.Rule:Hide()
+		f.psStrip = ns.StatStrip(slot)
+		f.psStrip:SetPoint("TOPLEFT", slot, "TOPLEFT", f.psPad, -12)
+	end
 	nav = W.Scroll(f.Main)
 	f.psNav = nav
 	nav:SetPoint("TOPLEFT", f.Scroll, "TOPLEFT", 0, 0)
@@ -1850,7 +1974,14 @@ function refresh()
 	local lit = filters and not isDefault()
 	W.SetIconState(f.psFilter, lit or query[k] ~= "")
 	f.psFilter.psTip = not filters and "Search" or lit and "Search and filter (on)" or "Search and filter"
-	local foot, title, sub = PAINT[k]()
+	local foot, title, sub, stats, shown = PAINT[k]()
+	-- Mounts, pets and toys: the strip in the pinned slot, the tab row's fact only what the filter shows.
+	local strip = rawget(f, "psStrip")
+	f.psPreviewH = strip and stats and STRIP_ROOM or 0
+	if strip then
+		strip:SetShown(stats ~= nil)
+		if stats then strip.Paint(stats, f.BodyWidth); sub = shown end
+	end
 	-- The Appearances views on the tab row; the page's fact after them, else on its left (as Guild's).
 	local views
 	-- No valid sets (Forever, live): no Items | Sets switch at all, as stock hides its Sets tab (UpdateTabButtons).

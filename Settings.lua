@@ -302,8 +302,9 @@ Polestar.OnLogin(function()
 		if by then names[#names + 1] = key end
 	end
 	-- Blocked toggles go first, side by side from the left column, under one wide note (Polestar's options API has no text row: a dimmed row with a disabled button says why). One shared reason: one note; else a note after each.
+	-- The row's label is short (the grouped layout cuts a label at two lines beside its button); the reason is its tooltip.
 	local function note(key, text)
-		return { kind = "button", wide = true, label = text, button = "Blocked", onClick = function() end,
+		return { kind = "button", wide = true, label = "Off while " .. ns.modules[key].blockedBy .. " is loaded", help = text, button = "Blocked", onClick = function() end,
 			disabled = function() return true end, search = "/pui " .. key }
 	end
 	local head, same = {}, true

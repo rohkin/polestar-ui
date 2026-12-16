@@ -682,6 +682,7 @@ function M.Toggle()
 end
 
 function M.ToggleQuests()
+	if M.host then return M.host.Show() end -- its map has no quest page of ours
 	if f and f:IsShown() and f.psPage == "quests" then
 		f:Hide()
 	else

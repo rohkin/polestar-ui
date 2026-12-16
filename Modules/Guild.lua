@@ -12,6 +12,8 @@ local ROW_H, HEAD_H, GAP = 26, 28, 8
 local DETAIL_W = 300
 -- The roster's search and filter, the news filter, sit on the tab row.
 local TOP = 8
+-- The roster under its summary strip (ns.StatStrip: online, members, at max level).
+local RTOP = TOP + ns.STRIP_H + ns.STRIP_GAP + 4
 
 local f, page, query = nil, "roster", ""
 local M = {}
@@ -309,7 +311,7 @@ end
 local function paintVisible()
 	local p = f.psRoster.Rows
 	if not p:IsShown() then return end
-	local top = f.Scroll:GetVerticalScroll() - TOP - HEAD_H
+	local top = f.Scroll:GetVerticalScroll() - RTOP - HEAD_H
 	local first = math.max(1, math.floor(top / ROW_H) + 1)
 	local n = math.ceil((f.psViewH or 600) / ROW_H) + 1
 	local cols = columns()
@@ -374,9 +376,9 @@ local function paintRoster()
 	f.psEmpty:SetText(query ~= "" and "No one matches." or "No one in your guild is online.")
 	f.psEmpty:SetShown(#list == 0)
 	f.psEmpty:ClearAllPoints()
-	f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -(TOP + HEAD_H + 16))
+	f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -(RTOP + HEAD_H + 16))
 	paintVisible()
-	return TOP + HEAD_H + #list * ROW_H + 24
+	return RTOP + HEAD_H + #list * ROW_H + 24
 end
 
 ---------------------------------------------------------------------------
@@ -946,7 +948,8 @@ end
 local function build()
 	-- The compact grid, no sidebar: the stock window's tabs are a slim icon
 	-- rail (ns.GameRail); the roster's search and filter sit on the tab row.
-	f = ns.Shell(NAME, { width = 690 + 2 + W.SHELL.rail, height = 520, sidebar = 0, rail = true })
+	-- As tall again as the summary strip over the roster, so the roster keeps its rows.
+	f = ns.Shell(NAME, { width = 690 + 2 + W.SHELL.rail, height = 520 + ns.STRIP_H + ns.STRIP_GAP + 4, sidebar = 0, rail = true })
 	ns.Dock(f)
 	ns.WindowMenu(f, "guild", optionsItems)
 	ns.Compact(f)
@@ -968,9 +971,11 @@ local function build()
 	f.psOnline = W.Text(f.TabRow, "default", "textMuted")
 	f.psOnline:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad, 0)
 	local R = CreateFrame("Frame", nil, f.Body)
-	R:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -TOP)
+	R:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -RTOP)
 	R:SetPoint("RIGHT", f.Body, "RIGHT", -f.psPad, 0)
 	R:SetHeight(1)
+	R.Strip = ns.StatStrip(R)
+	R.Strip:SetPoint("BOTTOMLEFT", R, "TOPLEFT", 0, ns.STRIP_GAP + 4)
 	R.Rows = W.RowPanel(R)
 	R.Rows:SetPoint("TOPLEFT", R, "TOPLEFT", 0, -HEAD_H)
 	R.Rows:SetPoint("RIGHT", R, "RIGHT", 0, 0)
@@ -1053,6 +1058,12 @@ local function refresh()
 	local h
 	if page == "roster" then
 		title(("%d online"):format(on))
+		-- The online count moves into the strip: the tab row keeps only search and filter here.
+		f.psOnline:Hide()
+		local top, at = 0, GetMaxPlayerLevel and GetMaxPlayerLevel() or 60
+		for _, m in ipairs(all) do if (m.level or 0) >= at then top = top + 1 end end
+		f.psRoster.Strip.Paint({ { tostring(on), "online", "success" }, { tostring(#all), #all == 1 and "member" or "members" },
+			{ tostring(top), ("at level %d"):format(at) } }, f.BodyWidth)
 		h = paintRoster()
 	elseif page == "none" then
 		W.ShellTitle(f, "Guild", "Not in a guild")

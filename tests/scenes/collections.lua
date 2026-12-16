@@ -1,7 +1,7 @@
 --@ title: Collections: Mounts
 --@ roots: PolestarUICollections
 --@ stubs: stub_collections.lua
--- The collections key opens ours on Mounts and closes it, never the stock journal; the mount journal and toy box keys open their pages and close on a second press; the micro overlay opens ours and hands a shift-click to the micro button (docs/CLIENT.md, rules 8 and 10). Mounts: favorites first, a collected unusable mount in danger, uncollected ones receding, the first selected.
+-- The collections key opens ours on Mounts and closes it, never the stock journal; the mount journal and toy box keys open their pages and close on a second press; the micro overlay opens ours and hands a shift-click to the micro button (docs/CLIENT.md, rules 8 and 10). Mounts: favorites first, a collected unusable mount in danger, uncollected ones receding, the first selected; its detail lists its facts (type, where from, faction, usable here or why not, favourite).
 local f
 stub.pressKey("SHIFT-J")
 f = PolestarUICollections
@@ -39,9 +39,20 @@ for _, r in ipairs({ f.psNav.Child:GetChildren() }) do if r.psMount and r:IsShow
 assert(#rows == 10, "rows: " .. #rows)
 assert(rows[1].psMount.name == "Brown Horse" and rows[1].Star:IsShown() and rows[1].Sel:IsShown(), "favorite first and selected")
 assert(f.footerButtons.right[1].Label:GetText() == "Mount" and f.footerButtons.right[1]:IsEnabled(), "mount button")
-assert(f.psStatus:GetText() == "7 mounts collected" and f.psStatus:GetParent() == f.TabRow, "status: " .. f.psStatus:GetText())
+local function tile(i) local t = f.psStrip.tiles[i]; return t.Num:GetText(), t.Cap:GetText() end
+-- The summary strip in the shell's pinned slot (as Polestar's Characters page): collected, usable here, favourites; the tab row's fact only what a filter shows.
+assert(f.psStrip:IsShown() and select(1, tile(1)) == "7" and select(2, tile(1)) == "mounts collected" and select(2, tile(2)) == "usable here"
+	and select(2, tile(3)):find("^favourite"), "summary strip")
+assert(f.psStatus:GetText() == "" and f.psStatus:GetParent() == f.TabRow and f.psPreviewH == PolestarUI.STRIP_H + 24, "status: " .. f.psStatus:GetText())
 assert(f.Title:GetText() == "Collections" and f.Subtitle:GetText() == "Mounts", "band")
 assert(f.psDetail.Source:GetText():find("Vendor: Katie Hunter", 1, true), "source colour codes not stripped")
+-- The detail's facts, as Polestar's guides pane lists a guide's: type, where from, faction, usable here, favourite.
+local function facts()
+	local t = {}
+	for _, r in ipairs(f.psDetail.Facts.rows) do if r:IsShown() then t[#t + 1] = r.Label:GetText() .. "=" .. r.Value:GetText() end end
+	return table.concat(t, ", ")
+end
+assert(facts() == "Type=Ground, From=Vendor, Faction=Both, Here=Usable, Favourite=Yes", "mount facts: " .. facts())
 -- Pick the turtle, summon it, then dismount.
 local turtle
 for _, r in ipairs(rows) do if r.psMount.name == "Riding Turtle" then turtle = r end end

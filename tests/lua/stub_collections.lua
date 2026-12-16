@@ -39,6 +39,7 @@ BATTLE_PET_FAVORITE, BATTLE_PET_UNFAVORITE = "Set Favorite", "Remove Favorite"
 PET_JOURNAL_FILTER_USABLE_ONLY, EXPANSION_FILTER_TEXT = "Usable Only", "Expansions"
 EXPANSION_NAME0, EXPANSION_NAME1 = "Classic", "The Burning Crusade"
 for i, s in ipairs({ "Drop", "Quest", "Vendor", "Profession", "Pet Battle", "Achievement", "World Event", "Promotion" }) do _G["BATTLE_PET_SOURCE_" .. i] = s end
+for i, s in ipairs({ "Humanoid", "Dragonkin", "Flying", "Undead", "Critter", "Magic", "Elemental", "Beast", "Aquatic", "Mechanical" }) do _G["BATTLE_PET_NAME_" .. i] = s end
 LE_MOUNT_JOURNAL_FILTER_COLLECTED, LE_MOUNT_JOURNAL_FILTER_NOT_COLLECTED, LE_MOUNT_JOURNAL_FILTER_UNUSABLE = 1, 2, 3
 Enum.MountType = { Ground = 0, Flying = 1, Aquatic = 2, Dragonriding = 3, RideAlong = 4 }
 Enum.MountTypeMeta = { NumValues = 5 }
@@ -327,6 +328,12 @@ function C_PetJournal.GetPetInfoBySpeciesID(s)
 	if p then return p.name, 134000 + s - 9000, 1, 0, "|cFFFFD200Drop: |rSomewhere", "Not yours yet.", false, false, true, false, nil, 2000 + s end
 end
 function C_PetJournal.GetPetModelSceneInfoBySpeciesID() return 7, 8 end
+-- How many of a species are owned, of the 3 allowed.
+function C_PetJournal.GetNumCollectedInfo(s)
+	local n = 0
+	for _, p in ipairs(pets) do if p.species == s and p.owned then n = n + 1 end end
+	return n, 3
+end
 function C_PetJournal.PetNeedsFanfare(id) local p = petByGUID(id); return p and p.fanfare or false end
 function C_PetJournal.ClearFanfare(id) petByGUID(id).fanfare = nil end
 function C_PetJournal.ClearRecentFanfares() stub.petFanfaresCleared = true end

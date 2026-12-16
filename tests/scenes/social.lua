@@ -24,6 +24,11 @@ stub.inCombat = false
 assert(f.psSubtitle == "Testchar · 5 of 8 friends online", "subtitle: " .. tostring(f.psSubtitle))
 assert(f.psLine:GetText() == "Testchar#1000", "subject line: " .. tostring(f.psLine:GetText()))
 assert(f.Subtitle:GetText():find("^Testchar"), "player name leads the subtitle")
+-- Over the list a summary strip (ns.StatStrip, as Polestar's Characters page): online, friends, requests waiting.
+local tiles = f.psStrip.tiles
+assert(f.psStrip:IsShown() and tiles[1].Num:GetText() == "5" and tiles[1].Cap:GetText() == "online" and tiles[2].Num:GetText() == "8"
+	and tiles[2].Cap:GetText() == "friends" and tiles[3].Cap:GetText():find("waiting$"), "summary strip")
+assert(select(5, f.psPanel:GetPoint(1)) == -(8 + PolestarUI.STRIP_H + PolestarUI.STRIP_GAP + 4), "the list not under the strip")
 -- One list, as the stock one orders it: the Favorites and Friends
 -- groups headed online/total, online Battle.net then WoW friends before offline ones;
 -- online Battle.net rows carry their client's icon, favorites a star after the name.

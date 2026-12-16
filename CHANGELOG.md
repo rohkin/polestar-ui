@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows: the "Menu scale" slider in each window's header is now a small size button beside the "..." menu, as on Polestar's guides window; its panel has the Menu scale and a Text size. Tabs fit at any text size (they drop their icons last).
+- With Polestar hidden, our windows' dialogs, the size panel and Polestar's settings tooltip still show.
+- Guild, Collections, Professions, Legacy and Group Finder: the side rail lights the page you're on and dims the others, as Polestar's rail does.
+- Guild's roster, Friends and Collections (mounts, pets, toys) open with summary tiles: online, members and at the top level; online, friends and requests waiting; collected, usable here, species, learnt and favourites.
+- Collections: the mount and pet card lists facts: a mount's type, source, faction, whether you can use it here (or why not) and favourite; a pet's owned count, tradable, unique and favourite.
+- Settings: the note on blocked Bags and Bank is short, its reason in the tooltip.
 - Item stack counts in the bags, bank, vendor and other item grids are outlined, so they read over bright icons.
 - A setup page opens once on a new install: one switch per window and HUD part (Polestar's or the game's) and docking. Open it again any time with /pui setup or "Setup" at the top of the settings' Windows tab.
 - With OpenMap installed, the map keys and quest log button open OpenMap's map, now in Polestar's look; OpenMap still moves and resizes it. With OpenMap, the map's buttons take Polestar's look: close and full screen, the quest log toggles, filter, pin, floor list, breadcrumbs and their menus.

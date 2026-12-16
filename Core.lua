@@ -270,6 +270,44 @@ function ns.TooltipHint(text)
 	GameTooltip:AddLine(text, r, g, b, true)
 end
 
+-- Polestar's pop-ups our windows use (its dialog, its settings tooltip, the size button's panel and the
+-- catcher under it) hang off its layer (PolestarUIParent), which hides with Polestar (/polestar hide): our
+-- windows, on UIParent, stay. While Polestar is hidden they move onto UIParent, so our windows' dialogs and
+-- size panels still show; back onto the layer when Polestar shows again. Each is made late: lifted as it is
+-- made (post-hooks on W.Modal and W.Tip, the size button's click) and on POLESTAR_HIDDEN.
+local function popups()
+	local list = { _G.PolestarModal, _G.PolestarTip }
+	for i = 1, 50 do
+		local pop = _G["PolestarSizes" .. i]
+		if not pop then break end
+		list[#list + 1] = pop
+		list[#list + 1] = rawget(pop, "Catcher")
+	end
+	return list
+end
+function ns.LiftPopups()
+	local layer = _G.PolestarUIParent
+	if not (layer and Polestar.Hidden) then return end
+	local to = Polestar.Hidden() and UIParent or layer
+	for _, f in ipairs(popups()) do
+		local from = f:GetParent()
+		if from ~= to and (from == layer or from == UIParent) then
+			local strata, level = f:GetFrameStrata(), f:GetFrameLevel()
+			f:SetParent(to)
+			f:SetFrameStrata(strata)
+			f:SetFrameLevel(level)
+		end
+	end
+end
+ns.AfterLogin(function()
+	local W = Polestar.Widgets
+	for _, fn in ipairs({ "Modal", "Tip" }) do
+		if type(W[fn]) == "function" then hooksecurefunc(W, fn, function() if Polestar.Hidden() then ns.LiftPopups() end end) end
+	end
+	if Polestar.On then Polestar.On("POLESTAR_HIDDEN", function() ns.LiftPopups() end) end
+	ns.LiftPopups()
+end)
+
 -- W.Shell for our windows: sized by the Menu scale (ui.menuScale), which
 -- Polestar 0.4.3 draws at W.SETTINGS_SCALE_BASE for its settings window (and
 -- migrated saved values by it); ours draw at the same base, so a saved scale
@@ -280,7 +318,22 @@ function ns.Shell(name, opts)
 	opts.scalePath, opts.scaleBase = "ui.menuScale", W.SETTINGS_SCALE_BASE
 	opts.scaleLabel = "Menu scale"
 	opts.scaleTip = "Polestar: UI's windows and Polestar's settings window; applies when you let go. Right-click to reset."
-	return W.Shell(name, opts)
+	-- The scale as Polestar's guides window has it (0.5.0): a small window button beside the menu, its slider in a
+	-- panel under it; before, the header slider.
+	opts.scaleButton = W.HeaderScaleButton ~= nil
+	-- Its panel's second slider, as the guides window's: the text size, the one Polestar's settings window
+	-- keeps (ui.menuTextSize, against the general Text size), as the windows share its Menu scale.
+	local Theme = Polestar.Theme
+	if opts.scaleButton and Theme.TextScope then
+		opts.textPath, opts.textLabel = "ui.menuTextSize", "Text size"
+		opts.scaleTip = "Polestar: UI's windows and Polestar's settings window: their scale and their text size. Right-click resets the scale."
+	end
+	local f = W.Shell(name, opts)
+	f.psScaleButton = opts.scaleButton
+	if opts.textPath then Theme.TextScope(f, opts.textPath) end
+	-- Its panel is made on the first click, on Polestar's layer: lifted off it while Polestar is hidden.
+	if opts.scaleButton and rawget(f, "HeaderTools") then f.HeaderTools:HookScript("OnClick", function() ns.LiftPopups() end) end
+	return f
 end
 
 -- A shell made with `sidebar = 0` has no sidebar: the main column hangs off the
@@ -311,7 +364,8 @@ local function compactPlace(f)
 	f.Band:SetTexCoord(Polestar.Theme.BandCoords(mainW, f.psHead))
 	f.psHazeOpts.width = mainW * 0.9
 	f.psHaze:SetSize(mainW * 0.9, f.psHead)
-	f.psViewH = f:GetHeight() - f.psHead - (f.TabRow:IsShown() and f.psTabsH or 0) - (f.Footer:IsShown() and f.psFootH or 0)
+	-- Less the shell's pinned slot over the scroll (W.ShellPreviewSlot: Collections' summary strip).
+	f.psViewH = f:GetHeight() - f.psHead - (f.TabRow:IsShown() and f.psTabsH or 0) - (f.Footer:IsShown() and f.psFootH or 0) - (rawget(f, "psPreviewH") or 0)
 	local x = pad - 12
 	for _, t in ipairs(f.tabButtons) do
 		if t:IsShown() then
@@ -347,13 +401,13 @@ end
 
 -- The header's tools on the compact band's middle: the close button (when the
 -- skin draws it there; the game's looks put it on the frame's corner), the
--- "..." menu and the scale left of it; the title on the band's top line, clear of them.
+-- "..." menu and the scale (button, or before Polestar 0.5.0 the slider) left of it; the title on the band's top line, clear of them.
 local function compactHeader(f)
 	local head, H, pad = f.Header, f.psHead, f.psPad
 	f.Close:ClearAllPoints()
 	f.Close:SetPoint("RIGHT", head, "TOPRIGHT", -12, -H / 2)
 	local right = f.Close:IsShown() and f.Close or nil
-	for _, it in ipairs({ { rawget(f, "psMenu"), 4 }, { rawget(f, "HeaderTools"), 14 } }) do
+	for _, it in ipairs({ { rawget(f, "psMenu"), 4 }, { rawget(f, "HeaderTools"), rawget(f, "psScaleButton") and 4 or 14 } }) do
 		local b = it[1]
 		if b and b:IsShown() then
 			b:ClearAllPoints()
@@ -586,8 +640,33 @@ end
 -- texture, cropped), count, dot, locked, tip }: a locked tab recedes and its
 -- click does nothing; `tip` (its tooltip under the label) says why. `active`
 -- nil marks none (a search across every page).
+-- The tabs are measured from their labels: a text setting changed with the window open (the size button's
+-- Text size, Polestar's text size or font) lays them out again a frame later, after the labels repaint.
+-- The tab row's room for the tabs, from the first tab's left: up to the filter and the search (ns.TopNav).
+local function tabRoom(f)
+	local mainW = f:GetWidth() - 2 - (f.psRail or 0) - (f.Sidebar:IsShown() and f.psSidebar or 0)
+	local filter, search = rawget(f, "psFilter"), not rawget(f, "psSearchInFilter") and f.Search:IsShown()
+	return mainW - f.psPad - (filter and filter:IsShown() and 36 or 0) - (search and 126 or 0) - (f.psPad - 12)
+end
+
+local topNavs, watchingText = setmetatable({}, { __mode = "k" }), false
+local TEXT_PATHS = { ["ui.menuTextSize"] = true, ["ui.textSize"] = true, ["ui.font"] = true, ui = true, [""] = true }
+local function watchText()
+	watchingText = true
+	Polestar.On("SETTING_CHANGED", function(path)
+		if not TEXT_PATHS[path] then return end
+		C_Timer.After(0, function()
+			for f, args in pairs(topNavs) do
+				if f:IsShown() then ns.TopNav(f, args[1], args[2], args[3]) end
+			end
+		end)
+	end)
+end
+
 function ns.TopNav(f, items, active, onSelect)
 	local W, Theme = Polestar.Widgets, Polestar.Theme
+	topNavs[f] = { items, active, onSelect }
+	if not watchingText then watchText() end
 	if not f.psTopNav then
 		f.psTopNav = true
 		if f.Sidebar:IsShown() then ns.Plain(f, f.psRail) end
@@ -609,8 +688,13 @@ function ns.TopNav(f, items, active, onSelect)
 			f.Search:SetPoint("RIGHT", f.TabRow, "RIGHT", -pad, 0)
 		end
 	end
-	local locked = {}
-	for _, it in ipairs(items) do locked[it.key] = it.locked end
+	local locked, icons = {}, 0
+	for _, it in ipairs(items) do
+		locked[it.key] = it.locked
+		if it.icon or it.locked then icons = icons + 1 end
+	end
+	-- The row's room (Polestar's tabs give up padding, down to 16 each, to fit it), less what our icons add.
+	if f.psCompact then f.psTabRoom = function() return tabRoom(f) - 22 * icons end end
 	W.ShellTabs(f, items, active, function(k) if not locked[k] then onSelect(k) end end)
 	for i, it in ipairs(items) do
 		local t = f.tabButtons[i]
@@ -668,6 +752,19 @@ function ns.TopNav(f, items, active, onSelect)
 	end
 	if f.psCompact then
 		compactPlace(f)
+		-- Tabs still past the row's room at the least padding (a larger text size, many pages: Character at
+		-- 150 %) drop their icons, the labels kept whole.
+		if f.psTabsRight - 4 > tabRoom(f) + f.psPad - 12 then
+			for _, t in ipairs(f.tabButtons) do
+				if t:IsShown() and t.psNavIcon and t.psNavIcon:IsShown() then
+					t.psNavIcon:Hide()
+					t:SetWidth(t:GetWidth() - 22)
+					local p, rel, rp, x, y = t.Label:GetPoint(1)
+					t.Label:SetPoint(p, rel, rp, x - 11, y)
+				end
+			end
+			compactPlace(f)
+		end
 	else
 		local x = W.SHELL.pad - 12
 		for _, t in ipairs(f.tabButtons) do
@@ -678,6 +775,50 @@ function ns.TopNav(f, items, active, onSelect)
 			end
 		end
 	end
+end
+
+-- A summary strip of count tiles, as Polestar's Characters page draws its own (Alts/View.lua: not exported):
+-- each tile on the panel fill, its number in Display, a muted caption of two lines at most under it.
+-- strip.Paint(values, width): values = { { number, caption, colorToken? }, ... }, one tile each, side by side
+-- across `width`. ns.STRIP_H tall; lay what follows ns.STRIP_H + ns.STRIP_GAP under its top.
+ns.STRIP_H, ns.STRIP_GAP = 58, 8
+function ns.StatStrip(parent)
+	local W = Polestar.Widgets
+	local strip = CreateFrame("Frame", nil, parent)
+	strip:SetHeight(ns.STRIP_H)
+	strip.tiles = {}
+	function strip.Paint(values, width)
+		strip:SetWidth(width)
+		local n = #values
+		local tw = (width - ns.STRIP_GAP * (n - 1)) / n
+		for i, v in ipairs(values) do
+			local t = strip.tiles[i]
+			if not t then
+				t = CreateFrame("Frame", nil, strip)
+				t:SetHeight(ns.STRIP_H)
+				W.Fill(t, "panel")
+				t.Num = W.Text(t, "display", "text")
+				t.Num:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -7)
+				t.Cap = W.Text(t, "small", "textMuted")
+				t.Cap:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -30)
+				t.Cap:SetWordWrap(true)
+				t.Cap:SetMaxLines(2)
+				t.Cap:SetJustifyH("LEFT")
+				t.Cap:SetJustifyV("TOP")
+				strip.tiles[i] = t
+			end
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", strip, "TOPLEFT", math.floor((i - 1) * (tw + ns.STRIP_GAP) + 0.5), 0)
+			t:SetWidth(math.floor(tw))
+			W.Color(t.Num, v[3] or "text")
+			t.Num:SetText(v[1])
+			t.Cap:SetWidth(math.floor(tw) - 20)
+			t.Cap:SetText(v[2])
+			t:Show()
+		end
+		for i = n + 1, #strip.tiles do strip.tiles[i]:Hide() end
+	end
+	return strip
 end
 
 -- A section rail (W.ShellRail) wearing the game's icons, not glyphs (the Two
@@ -692,12 +833,26 @@ function ns.GameRail(win, items, active, onSelect, opts)
 	local W = Polestar.Widgets
 	W.ShellRail(win, items, nil, active, onSelect)
 	for i, d in ipairs(items) do
-		local t = win.railButtons[i].Icon
+		local b = win.railButtons[i]
+		local t = b.Icon
 		W.Uncolor(t)
-		t:SetVertexColor(1, 1, 1, 1)
 		t:SetTexture(d.icon)
 		t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		t:SetSize(24, 24)
+		-- As Polestar's rail lights its page's glyph (accent) over idle ones (icon colour): the game's icons
+		-- take no tint, so the idle ones are grey and dimmed, the page's (and a hovered one) in full colour.
+		b.psRailOn = d.key == active
+		if not b.psRailLit then
+			b.psRailLit = function(self, hot)
+				local lit = self.psRailOn or hot
+				self.Icon:SetDesaturated(not lit)
+				local v = lit and 1 or 0.6
+				self.Icon:SetVertexColor(v, v, v, 1)
+			end
+			b:HookScript("OnEnter", function(self) self:psRailLit(true) end)
+			b:HookScript("OnLeave", function(self) self:psRailLit(false) end)
+		end
+		b:psRailLit(false)
 	end
 	if opts and opts.slim then
 		local grow = SLIM - win.psRail
@@ -2194,7 +2349,7 @@ local function stateOf(key)
 end
 
 -- The window's menu ("..."), Polestar's own (W.ShowMenu, as on the guide
--- window), left of the close button; the Menu scale slider moves left of it.
+-- window), left of the close button; the Menu scale (button or slider) moves left of it.
 -- `options`: the window's own items (or a function(button) returning them),
 -- first, a divider, then "Use game window".
 -- "Use game window" closes ours and opens the game's window in its place. Our
@@ -2289,9 +2444,9 @@ function ns.WindowMenu(f, key, options)
 			b:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -W.SHELL.pad, -12)
 		end
 		t:ClearAllPoints()
-		t:SetPoint("RIGHT", b, "LEFT", -14, 0)
+		t:SetPoint("RIGHT", b, "LEFT", rawget(f, "psScaleButton") and -4 or -14, 0)
 	end
-	hooksecurefunc(t, "Place", place) -- the shell places the slider again on a theme change
+	hooksecurefunc(t, "Place", place) -- the shell places the scale again on a theme change
 	place()
 	f.psMenu = b
 end

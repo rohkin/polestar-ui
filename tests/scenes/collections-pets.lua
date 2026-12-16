@@ -1,7 +1,7 @@
 --@ title: Collections: Pets
 --@ roots: PolestarUICollections
 --@ stubs: stub_collections.lua
--- The Classic pet journal: favorites first, the summoned pet's well in the accent, a new pet marked, the other faction's pet red, a revoked one and uncollected ones receding; the card shows the selected pet (custom name over its species and source). Summon / Dismiss / Unwrap on the footer; right-click the stock menu, drag to the bars, shift-click links. Search and the Collected / Not Collected filter; the last page is kept.
+-- The Classic pet journal: favorites first, the summoned pet's well in the accent, a new pet marked, the other faction's pet red, a revoked one and uncollected ones receding; the card shows the selected pet (custom name over its species and source) and its facts (owned of the most, tradable, unique, favourite; no family: Forever has no pet battles). Summon / Dismiss / Unwrap on the footer; right-click the stock menu, drag to the bars, shift-click links. Search and the Collected / Not Collected filter; the last page is kept.
 PolestarUI.Show("collections", "pets")
 local f = PolestarUICollections
 local function rows()
@@ -11,12 +11,21 @@ local function rows()
 end
 local function row(name) for _, r in ipairs(rows()) do if r.psPet.name == name then return r end end end
 local foot = f.footerButtons.right[1]
-assert(f.Subtitle:GetText() == "Pet Journal" and f.psStatus:GetText() == "6 pets collected", "status: " .. f.psStatus:GetText())
+local function tile(i) local t = f.psStrip.tiles[i]; return t.Num:GetText(), t.Cap:GetText() end
+assert(f.Subtitle:GetText() == "Pet Journal" and f.psStatus:GetText() == "" and tile(1) == "6" and select(2, tile(2)) == "species", "status: " .. f.psStatus:GetText())
 local t = rows()
 assert(#t == 8 and t[1].psPet.name == "Mechanical Squirrel" and t[1].Star:IsShown() and t[1].Sel:IsShown(), "favorite first and selected")
 assert(t[8].psPet.owned == false and t[8].Well.Icon.desaturated, "uncollected not receding")
 assert(row("Lil' K.T.").Well.Icon.vertexColor ~= nil and row("Ancona Chicken").Well.Icon.desaturated, "never-summonable or revoked pet")
 assert(row("Hyacinth Macaw").New:IsShown(), "new pet not marked")
+-- The card's facts: family, owned of the most allowed, tradable, favourite.
+local function facts()
+	local out = {}
+	for _, r in ipairs(f.psDetail.Facts.rows) do if r:IsShown() then out[#out + 1] = r.Label:GetText() .. "=" .. r.Value:GetText() end end
+	return table.concat(out, ", ")
+end
+-- No family: Forever has no pet battles (the client gives every pet the same one).
+assert(facts() == "Owned=1 of 3, Tradable=Yes, Favourite=Yes", "pet facts: " .. facts())
 -- The summoned cat: its custom name on the card, its species beneath; Dismiss.
 stub.RunScript(row("Mister Whiskers"), "OnClick", "LeftButton")
 assert(f.psDetail.Name:GetText() == "Mister Whiskers" and f.psDetail.Source:GetText():find("^Black Tabby Cat\nVendor: Donni Anthania"), "card: " .. tostring(f.psDetail.Source:GetText()))
@@ -70,12 +79,14 @@ assert(not stub.pets[3].fanfare and foot.Label:GetText() == "Summon", "unwrapped
 f.psFilter:Click()
 f.Search:SetText("cat")
 stub.RunScript(f.Search, "OnTextChanged")
-assert(stub.petSearch == "cat" and #rows() == 1 and f.psStatus:GetText() == "6 pets collected · 1 shown", "search: " .. f.psStatus:GetText())
+assert(stub.petSearch == "cat" and #rows() == 1 and f.psStatus:GetText() == "1 shown" and tile(1) == "6" and tile(2) == "–" and tile(3) == "–", "search: " .. f.psStatus:GetText())
 f.Search:SetText("")
 stub.RunScript(f.Search, "OnTextChanged")
 assert(PolestarMenu.rows[2].psItem.text == "Collected" and PolestarMenu.rows[3].psItem.text == "Not Collected", "filter menu")
 PolestarMenu.rows[3]:Click()
 assert(#rows() == 6 and f.psFilter.psTip == "Search and filter (on)", "not collected off")
+-- Collected only still lists every pet owned: species and favourites still count.
+assert(f.psStatus:GetText() == "6 shown" and tile(2) ~= "–" and tile(3) ~= "–", "collected only hid the counts: " .. tostring(tile(2)))
 local last
 for _, r in ipairs(PolestarMenu.rows) do if r:IsShown() then last = r end end
 last:Click()

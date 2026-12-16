@@ -5,7 +5,8 @@
 -- button's overlay opens ours and hands a shift-click to the micro button from secure code
 -- (docs/CLIENT.md, rule 8). The roster: online members in the stock order, column headers that
 -- sort (a second click reverses), Show offline (the stock CVar) from the Filter menu, a secret
--- roster read keeps the last, and right-click opens the game's guild member menu.
+-- roster read keeps the last, and right-click opens the game's guild member menu. Over the
+-- roster a summary strip (ns.StatStrip): online, members, at the top level.
 stub.neutral = true
 stub.pressKey("J")
 assert(not PolestarUIGuild or not PolestarUIGuild:IsShown(), "opened for a Neutral character")
@@ -28,7 +29,12 @@ local f = PolestarUIGuild
 assert(f:IsShown() and not CommunitiesFrame.shown, "micro")
 assert(stub.asked.roster, "roster not asked for")
 assert(f.Title:GetText() == "The Night Watch" and f.Subtitle:GetText() == "Officer · 9 members", "band: " .. tostring(f.Subtitle:GetText()))
-assert(f.psOnline:GetText() == "6 online" and f.TabRow:IsShown(), "online count on the tab row")
+-- The roster's summary strip, as Polestar's Characters page: online, members, at the top level; the tab row keeps search and filter.
+local tiles = f.psRoster.Strip.tiles
+assert(tiles[1].Num:GetText() == "6" and tiles[1].Cap:GetText() == "online" and tiles[2].Num:GetText() == "9" and tiles[2].Cap:GetText() == "members"
+	and tiles[3].Num:GetText() == "0" and tiles[3].Cap:GetText() == "at level 60", "summary strip")
+assert(not f.psOnline:IsShown() and f.TabRow:IsShown(), "the online count stayed on the tab row")
+assert(f.psRoster.Strip:GetWidth() == f.BodyWidth and math.abs(3 * tiles[1]:GetWidth() + 2 * PolestarUI.STRIP_GAP - f.BodyWidth) <= 3, "strip not across the roster's width")
 
 local function names()
 	local t = {}

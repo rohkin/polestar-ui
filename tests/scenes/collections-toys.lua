@@ -12,7 +12,8 @@ end
 local t = tiles()
 assert(#t == 18, "tiles: " .. #t)
 assert(t[1].psID == 1004 and t[1].Star:IsShown(), "favorite first")
-assert(f.psStatus:GetText() == "16 of 24 toys collected · Page 1 of 2", "subtitle: " .. f.psStatus:GetText())
+local function tile(i) local t = f.psStrip.tiles[i]; return t.Num:GetText(), t.Cap:GetText() end
+assert(f.psStatus:GetText() == "Page 1 of 2" and tile(1) == "16" and tile(2) == "24" and select(2, tile(2)) == "toys in all", "subtitle: " .. f.psStatus:GetText())
 assert(not f.footerButtons.right[2]:IsEnabled() and f.footerButtons.right[1]:IsEnabled(), "Previous greyed on page 1")
 -- An uncollected toy: desaturated, its name receding; a click uses nothing.
 local un

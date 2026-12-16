@@ -570,6 +570,9 @@ local function paintName(t, class, dim)
 	if c and not dim then t:SetTextColor(Theme.Legible(c.r, c.g, c.b)) else W.Color(t, dim and "textMuted" or "text") end
 end
 
+-- The room the Friends page's strip takes over its list.
+local STRIP = ns.STRIP_H + ns.STRIP_GAP + 4
+
 local function paintRows(list)
 	local p, y = f.psPanel, 0
 	-- The second column starts past the middle, as the Characters page's facts.
@@ -1084,7 +1087,8 @@ local function presenceItems()
 end
 
 local function build()
-	f = ns.Shell(NAME, { width = 580, height = 560, searchPlaceholder = "Search",
+	-- As tall again as the Friends page's summary strip, so its list keeps its rows.
+	f = ns.Shell(NAME, { width = 580, height = 560 + STRIP, searchPlaceholder = "Search",
 		onSearch = function(text)
 			query = (text or ""):lower()
 			if f:IsShown() then M.Show() end
@@ -1126,8 +1130,11 @@ local function build()
 	-- while a search runs or a filter is on.
 	ns.SearchInFilter(f, function() ns.FilterMenu(f, filterItems(), { minWidth = 200 }) end)
 	f.psPanel = CreateFrame("Frame", nil, f.Body)
-	f.psPanel:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -8) -- as the Characters page: no strip above the list
+	f.psPanel:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -8)
 	f.psPanel:SetPoint("RIGHT", f.Body, "RIGHT", -f.psPad, 0)
+	-- The Friends page's summary strip (ns.StatStrip, as Polestar's Characters page): online, friends, requests.
+	f.psStrip = ns.StatStrip(f.Body)
+	f.psStrip:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -8)
 	f.psEmpty = W.Text(f.Body, "default", "textDim")
 	f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -24)
 	f.psEmpty:SetPoint("RIGHT", f.Body, "RIGHT", -f.psPad, 0)
@@ -1255,8 +1262,19 @@ local function refresh()
 		local ready = page ~= "allies" or C_RecentAllies.IsRecentAllyDataReady()
 		f.psEmpty:SetText(not ready and "Recent allies load in the game's Social window: type /friends and open its Recent Allies tab."
 			or (query ~= "" or n > 0) and page ~= "raid" and "No one matches." or p[3])
-		h = paintRows(list)
+		-- Friends: the summary strip over the list, which moves down under it.
+		local top = page == "friends" and STRIP or 0
+		f.psStrip:SetShown(page == "friends")
+		if page == "friends" then
+			local nOn, nReq = online(lists.friends), #lists.requests
+			f.psStrip.Paint({ { tostring(nOn), "online", "success" }, { tostring(nFriends), nFriends == 1 and "friend" or "friends" },
+				{ tostring(nReq), nReq == 1 and "request waiting" or "requests waiting", nReq > 0 and "warning" or nil } }, f.BodyWidth)
+		end
+		f.psPanel:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -(8 + top))
+		f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -(24 + top))
+		h = paintRows(list) + top
 	end
+	if page == "raid" and not raidInfo then f.psStrip:Hide() end
 	W.ShellBody(f, h)
 end
 
