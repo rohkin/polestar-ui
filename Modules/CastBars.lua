@@ -92,7 +92,7 @@ local function dress(bar, l, on)
 	l.box:SetShown(on)
 	l.fill:SetTexture(H.FillTexture())
 	-- Until a cast colours it (Edit Mode's sample bar): the default fill.
-	local r, g, b = H.FillColor("player")
+	local r, g, b = H.ProgressColor("player")
 	l.fill:SetVertexColor(r, g, b, 1)
 end
 
@@ -101,12 +101,12 @@ local function castInfo(unit, channel)
 	return UnitCastingInfo(unit)
 end
 
--- The fill's colour: H.FillColor (the header band's blue, the class colour with
+-- The fill's colour: H.ProgressColor (the guide window's progress line, the accent; the class colour with
 -- Polestar's "Class colour"); a cast that cannot be interrupted in
 -- textMuted (the game's grey shield bar). The client may hand that over
 -- secret: then the texture picks the colour itself (SetVertexColorFromBoolean).
 local function castColor(spec, l, channel)
-	local r, g, b = H.FillColor(spec.unit)
+	local r, g, b = H.ProgressColor(spec.unit)
 	local locked
 	if spec.shield then
 		if channel then locked = select(7, UnitChannelInfo(spec.unit)) else locked = select(8, UnitCastingInfo(spec.unit)) end

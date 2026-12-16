@@ -39,8 +39,8 @@ icon on the target's and focus's bars.
 | `Flash`, the finish effects, the interrupt's outer glow | the game's, untouched: the game animates their alpha | | they are under our frame: covered by the fill, seen faintly through the track |
 | The empowered stages | the game's | while `reverseChanneling`, our track and fill hide, so the stage art shows through our frame; our hairline, icon and name stay over it (outlined, so readable) | no time on an empowered cast |
 
-**Colours** (the player's theme): the fill in the header band's blue (`sky`, as the unit frames' health, `H.FillColor`; the caster's class colour
-when Polestar's "Class colour" is on), a channel too; a cast that cannot be interrupted
+**Colours** (the player's theme): the fill as the guide window's progress line: the theme's accent (`H.ProgressColor`; the guide's own Progress colour setting is not followed: the HUD copies the guide's rules, not its settings), the caster's class colour
+when Polestar's "Class colour" is on (navy `sky`, the unit frames' health, read as barely moving on the dark track), a channel too; a cast that cannot be interrupted
 in `textMuted` (the game's grey shield bar; target and focus only, as the
 game marks none on the player's own); an interrupted or failed cast in
 `danger`. Whether a cast can be interrupted is secret for another unit: the

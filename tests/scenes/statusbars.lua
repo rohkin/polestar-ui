@@ -176,8 +176,8 @@ do
 	assert(not starsOf(Second.bars[REP]), "stars on the reputation bar")
 end
 local r, g, b = fillOf(xp):GetVertexColor()
-local vr, vg, vb = PolestarUI.HUD.FillColor("player")
-assert(near(r, vr) and near(g, vg) and near(b, vb), "the experience fill is not Polestar's blue (the HUD's default fill)")
+local vr, vg, vb = PolestarUI.HUD.ProgressColor("player")
+assert(near(r, vr) and near(g, vg) and near(b, vb), "the experience fill is not the accent (the guide window's progress line)")
 local path, size, flags = xp.OverlayFrame.Text:GetFont()
 assert(path == (T.FontSpec("number")) and size == 12 and flags == "OUTLINE", "the text is not in Polestar's number face at the game's size")
 assert(xp.OverlayFrame.Text:IsShown(), "xpBarText on: the text is hidden")

@@ -31,11 +31,11 @@ stub.cast("focus", { name = "Mind Flay", time = 3, elapsed = 2, channel = true }
 stub.advance(0.1)
 local P, TB, FB = PlayerCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar
 local p, t, f = ours(P), ours(TB), ours(FB)
-local ar, ag, ab = T.Color("sky")
+local ar, ag, ab = T.Color("accent")
 -- Ours: 20 high from the bar's top, as wide as the bar; the stock bar itself untouched.
 assert(p.box:GetHeight() == 20 and p.box:GetPoint(1) == "TOPLEFT" and select(2, p.box:GetPoint(1)) == P, "our frame is not hung on the bar's top")
 assert(P:IsShown() and P:GetWidth() == 208 and P:GetHeight() == 11 and P:GetAlpha() == 1, "the bar itself was touched")
-assert(p.fill:IsShown() and is(p.fill, ar, ag, ab) and p.fill:GetHeight() == 20 and p.fill.points[2].rel == P:GetStatusBarTexture(), "the player's fill is not ours in the header band blue (sky) at our height")
+assert(p.fill:IsShown() and is(p.fill, ar, ag, ab) and p.fill:GetHeight() == 20 and p.fill.points[2].rel == P:GetStatusBarTexture(), "the player's fill is not ours in the accent (the guide window's progress line) at our height")
 for _, k in ipairs({ "Border", "Background", "TextBorder", "Spark", "Text", "Icon" }) do
 	assert(P[k]:GetAlpha() == 0, "the game's " .. k .. " is not faded")
 end
@@ -54,7 +54,7 @@ stub.failCast("player", true)
 stub.advance(0.1)
 assert(P.casting and is(p.fill, ar, ag, ab) and p.name:GetText() == "Fireball", "another spell's failure ended the cast in danger")
 -- An interrupt: danger, the game's word for it, no time; the spark (set to 1 by the game's animation) faded again.
-assert(is(f.fill, ar, ag, ab) and f.time:GetText() == "2.0", "a channel is not in the header band blue (sky) with its time left")
+assert(is(f.fill, ar, ag, ab) and f.time:GetText() == "2.0", "a channel is not in the accent with its time left")
 stub.interruptCast("focus")
 stub.advance(0.1)
 local dr, dg, db = T.Color("danger")

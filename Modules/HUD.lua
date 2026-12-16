@@ -827,6 +827,18 @@ function H.FillColor(unit, classed)
 	return Theme.Color("sky")
 end
 
+-- A progress fill (a cast, experience): the guide window's progress line,
+-- the theme's accent (GF.PaintProgressFill without the guide's own colour
+-- setting: the HUD copies its rules, not its settings), or the unit's class
+-- colour while Polestar's "Class colour" is on. Health keeps H.FillColor.
+function H.ProgressColor(unit)
+	if Theme.FollowsClassAccent() then
+		local r, g, b = H.ClassColor(unit)
+		if r then return r, g, b end
+	end
+	return Theme.Color("accent")
+end
+
 -- The colour of a unit's health, from the player's theme (docs/windows/
 -- unitframes.md, "Colours"): grey when it is gone, offline or tapped by
 -- another; an enemy in danger, a neutral creature in warning; anyone else in

@@ -39,7 +39,7 @@ tooltips and the gain and level-up effects all stay the game's.
   ours follow).
 - **Experience bar as the game's, in Polestar's look:** a see-through black
   track (`shade` at 40%, `XP_TRACK`: the world shows through a little, as on
-  the game's bar) and a solid fill in Polestar's blue wearing the header
+  the game's bar) and a solid fill in the accent (the guide window's progress line) wearing the header
   band's stars (the band-stars art, the skin's `bandStars`, in the `star`
   token at 60%, `STAR_OVER`; hidden with Polestar's band off, as
   `Theme.Band` paints them; repainted with every theme change). The stars
@@ -66,9 +66,9 @@ tooltips and the gain and level-up effects all stay the game's.
   object would be followed and faded.
 - **Text:** `OverlayFrame.Text` in Polestar's `number` face, outlined, at the
   game's size (`H.Face`); when it shows stays the game's.
-- **Colours:** experience: Polestar's blue, the HUD's default fill as on
-  the unit frames (`H.FillColor`: the header band's `sky`, or the class
-  colour with Polestar's "Class colour"), the same while rested (the game
+- **Colours:** experience: the guide window's progress line (`H.ProgressColor`:
+  the theme's accent, or the class colour with Polestar's "Class colour";
+  the header band's navy `sky` it wore before vanished over a dark or busy sky), the same while rested (the game
   turns its fill blue then; ours leaves that to the rested preview). Reputation: the watched faction's standing
   (`C_Reputation.GetWatchedFactionData().reaction`, as
   `ReputationStatusBarMixin:Update` reads it): 1-3 (hated, hostile,
@@ -77,8 +77,8 @@ tooltips and the gain and level-up effects all stay the game's.
   colour at 30% (`TINT_ALPHA`) over the dark track, as the game draws its
   green bar on a green ground; the experience track keeps its stars. Renown, paragon and friendship
   go by that same field for now (the game draws renown and a major faction's
-  paragon blue and a friendship green). The other kinds: the HUD's default
-  fill (`H.FillColor`).
+  paragon blue and a friendship green). The other kinds: the progress
+  fill (`H.ProgressColor`).
 - **Repaint:** events only: `PLAYER_ENTERING_WORLD`, `PLAYER_XP_UPDATE`,
   `PLAYER_LEVEL_UP`, `UPDATE_EXHAUSTION`, `PLAYER_UPDATE_RESTING`,
   `UPDATE_FACTION`, `MAJOR_FACTION_RENOWN_LEVEL_CHANGED`, `EDIT_MODE_LAYOUTS_UPDATED`, `EditMode.Exit`,

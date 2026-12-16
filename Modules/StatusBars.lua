@@ -115,9 +115,9 @@ local function repColor()
 end
 
 -- A bar kind's fill colour (StatusTrackingBarInfo.BarsEnum), each the game's
--- meaning in the player's theme. Experience: Polestar's blue, the HUD's
--- default fill as on the unit frames (H.FillColor: the header band's sky, or
--- the class colour with Polestar's "Class colour"), the same whether rested
+-- meaning in the player's theme. Experience: the guide window's progress
+-- line (H.ProgressColor: the accent, or the class colour with Polestar's
+-- "Class colour"), the same whether rested
 -- or not (the rested preview says that). Reputation: repColor. Honor (the game's orange-red fill) in
 -- the warm `place`; artifact, azerite and house favour (the game's one
 -- artifact-power gold, ArtifactBar.lua, AzeriteBar.lua, HouseFavorBar.lua) in
@@ -126,7 +126,7 @@ local function fillColor(kind)
 	if kind == REP then return repColor() end
 	if kind == HONOR then return token("place", 0.9, 0.4, 0.1) end
 	if kind == ARTIFACT or kind == AZERITE or kind == HOUSE then return token("quest", 0.9, 0.8, 0.5) end
-	return H.FillColor("player")
+	return H.ProgressColor("player")
 end
 
 -- The game's frame and dividers on a container: faded (a = 0) or given back.
@@ -332,7 +332,7 @@ function paint(c, kind, bar, l)
 		l.clip:SetShown(Theme.ShowsBand())
 	end
 	r, g, b = fillColor(kind)
-	if r then l.color = { r, g, b } elseif not l.color then l.color = { H.FillColor("player") } end
+	if r then l.color = { r, g, b } elseif not l.color then l.color = { H.ProgressColor("player") } end
 	l.fill:SetVertexColor(l.color[1], l.color[2], l.color[3], 1)
 	l.tint:SetShown(kind == REP)
 	l.tint:SetVertexColor(l.color[1], l.color[2], l.color[3], TINT_ALPHA)
