@@ -85,7 +85,7 @@ M.VISIBILITY = { { value = V.Always, text = "Always" }, { value = V.InCombat, te
 
 -- Our settings (PolestarUIDB.damagemeter; the damage meter tab), seeded once
 -- from the game's Edit Mode values (seed()).
-local DEFAULTS = { rows = "lines", barHeight = 24, spacing = 4, textScale = 1, icons = true, classColor = true,
+local DEFAULTS = { rows = "lines", barHeight = 24, spacing = 4, textScale = 1, icons = true, classColor = true, markYou = true,
 	numbers = N.Compact, visibility = V.Always, alpha = 1 }
 
 local wins = {} -- index -> our window
@@ -251,6 +251,17 @@ local function newRow(parent)
 	r.hover = white(r, "HIGHLIGHT")
 	r.hover:SetAllPoints(r)
 	r.hover:SetVertexColor(Theme.Wash("hover"))
+	-- Your row (Mark your row): Polestar's selection, as the guide window
+	-- marks the arrow's step: the selected wash, a 2 px accent rule at the
+	-- row's left edge, 3 in from its top and foot.
+	r.you = white(r, "BACKGROUND", -6)
+	r.you:SetAllPoints(r)
+	W.Painter(r.you, function(t) t:SetVertexColor(Theme.Wash("selected")) end)
+	r.youMark = white(r, "OVERLAY", 2)
+	r.youMark:SetWidth(2)
+	r.youMark:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -3)
+	r.youMark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 3)
+	W.Painter(r.youMark, function(t) t:SetVertexColor(Theme.Color("accent")) end)
 	return r
 end
 
@@ -380,6 +391,9 @@ local function fillSource(r, e, o)
 	local file = src.classFilename
 	if type(file) == "string" and file ~= "" and GetClassAtlas then r.base:SetAtlas(GetClassAtlas(file)) else r.base:SetTexture(nil) end
 	r.spec:SetTexture(src.specIconID)
+	local you = o.markYou and src.isLocalPlayer and true or false
+	r.you:SetShown(you)
+	r.youMark:SetShown(you)
 	paintBar(r, o.rows, rowColor({ classFilename = file, isCreature = src.sourceCreatureID ~= nil and file == "", sourceDisplayType = src.sourceDisplayType }, o.classColor))
 end
 
@@ -410,12 +424,14 @@ local function fillSpell(r, sp, max, total, o)
 	else r.base:SetTexture(id and C_Spell.GetSpellTexture(id) or nil) end
 	r.spec:SetTexture(d.specIconID)
 	r.spellID = id
+	r.you:Hide()
+	r.youMark:Hide()
 	paintBar(r, o.rows, rowColor({ classFilename = o.class, unitClassFilename = file, isCreature = d.isMob and not d.isPet }, o.classColor))
 end
 
 local function options()
 	return { barHeight = opt("barHeight"), spacing = opt("spacing"), rows = opt("rows"), icons = opt("icons"),
-		classColor = opt("classColor"), numbers = opt("numbers") }
+		classColor = opt("classColor"), numbers = opt("numbers"), markYou = opt("markYou") }
 end
 
 ---------------------------------------------------------------------------

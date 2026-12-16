@@ -478,6 +478,8 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		meterToggle("Spec icons", "icons", "damage meter, spec icon, class icon", "Each entry's spec icon at its start."),
 		meterToggle("Class colour", "classColor", "damage meter, class colour, class color",
 			"Each player's line in their class colour; off, the accent (enemies in the danger colour)."),
+		meterToggle("Mark your row", "markYou", "damage meter, your row, highlight, self",
+			"Your own entry marked as the guide window marks its current step: a faint wash and an accent rule at its left edge."),
 	} })
 	-- Each element's own look, on its tab: off (the default), the Frames look.
 	for _, e in ipairs(ELEMENTS) do

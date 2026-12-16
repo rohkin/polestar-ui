@@ -64,7 +64,10 @@ its end), all 4 in from the row's ends (`ROW_PAD`). "bars": a slim bar per
 row (track 8%, fill gradient 35% to 70%) with the texts on it. Bar height,
 spacing and text size from the settings; the class icon (spec icon out of
 combat) on a hairlined well with "Spec icons". Colour: class colour, else the
-accent.
+accent. Your own row (`isLocalPlayer`, clean in combat) is marked as the
+guide window marks the arrow's step, with "Mark your row" (on by default):
+the `selected` wash over the row, a 2 px `accent` rule at its left edge, 3 in
+from its top and foot (GuideFrame's `r.Mark`).
 
 **Breakdown** (`PolestarUIDamageMeteriBreakdown`): click a row: a flyout
 beside the window (on the side away from the screen edge), FLYOUT_W 300, the
