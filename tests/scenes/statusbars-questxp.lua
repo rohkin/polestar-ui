@@ -1,7 +1,7 @@
 --@ title: Experience and reputation bars: Polestar's completed quest XP
 --@ roots: MainStatusTrackingBarContainer
 --@ stubs: stub_statusbars.lua, stub_questxp.lua
--- Polestar 0.4.2's "Completed quest XP" on the experience bar, restyled to ours: its sage band (masked by the game's fill atlas, inset) emptied (its alpha comes back to 1, as in game; the stub does that) and ours drawn on the same span at the bar's full inner height, flat, in success at 40%, a 1px success line along its bottom and at its end; its copy of the game's pip faded; "+1 level" in Polestar's label face, outlined, in success. Its frame comes after ours enabled (Polestar's first refresh with quest XP): found the next frame. Every redraw keeps it. Switched off, live: all of it Polestar's again. No texture of ours wears a game atlas.
+-- Polestar 0.4.2's "Completed quest XP" on the experience bar, restyled to ours: its sage band (masked by the game's fill atlas, inset) emptied (its alpha comes back to 1, as in game; the stub does that) and ours drawn on the same span as a run on the experience bar's guide line (4 high across its middle), flat, in success at 60%, no lines of its own; its copy of the game's pip faded; "+1 level" in Polestar's label face, outlined, in success. Its frame comes after ours enabled (Polestar's first refresh with quest XP): found the next frame. Every redraw keeps it. Switched off, live: all of it Polestar's again. No texture of ours wears a game atlas.
 local T = Polestar.Theme
 local Main = MainStatusTrackingBarContainer
 local xp = Main.bars[4]
@@ -19,23 +19,15 @@ end
 local function restyled()
 	local r, g, b, a = band:GetVertexColor()
 	local sr, sg, sb = T.Color("success")
-	return f.Tint:GetTexture() == nil and band:IsShown() and near(r, sr) and near(g, sg) and near(b, sb) and near(a, 0.4)
+	return f.Tint:GetTexture() == nil and band:IsShown() and near(r, sr) and near(g, sg) and near(b, sb) and near(a, 0.6)
 		and f.Rested:GetAlpha() == 0 and select(3, f.LevelLabel:GetFont()) == "OUTLINE"
 end
--- At the bar's full height less our outline's inner pixel (Polestar's band: inset 2, from y = 1.5).
-local px = T.Pixel(f)
-assert(band and near(band.points[1].y, 2.5 - px) and near(band.points[2].y, -1.5 + px), "no band of ours on Polestar's, inside the outline")
+-- A run on the guide line: across Polestar's band's middle, the line's 4 high, no lines of its own.
+assert(band and band.points[1].point == "LEFT" and band.points[2].point == "RIGHT" and band.height == 4, "the quest XP is not a run on the line")
 assert(restyled(), "Polestar's quest XP is not restyled")
-do
-	local lines = {}
-	for _, r in ipairs({ f:GetRegions() }) do
-		local p = r.points and r.points[1]
-		if p and p.rel == band then lines[p.point] = r end
-	end
-	for _, k in ipairs({ "BOTTOMLEFT", "TOPRIGHT" }) do
-		local a = lines[k] and select(4, lines[k]:GetVertexColor())
-		assert(lines[k] and lines[k]:IsShown() and a == 1, "no full-colour line on the quest XP band's " .. k)
-	end
+for _, r in ipairs({ f:GetRegions() }) do
+	local p = r.points and r.points[1]
+	assert(not (p and p.rel == band and r:IsShown()), "a line of its own on the quest XP run")
 end
 do
 	local r, g, b = f.LevelLabel:GetTextColor()

@@ -1,7 +1,7 @@
 --@ title: Experience and reputation bars: honor, artifact, azerite, house favour; Edit Mode with each
 --@ roots: MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
 --@ stubs: stub_statusbars.lua
--- Every bar kind a container holds is dressed through one path, each in the game's meaning: honor (the game's orange-red) in the warm place, artifact, azerite and house favour (the game's one artifact-power gold) in quest gold. Each, shown, has the game's art faded again after the manager's events reset it. The artifact bar's pip (its Tick) is faded and marked by an accent hairline of ours; its mouse stays the game's. In Edit Mode at Size 60% every kind follows the container, a tick on each divider. Shown: honor in the main container, the artifact in the second.
+-- Every bar kind a container holds is dressed through one path, each in the game's meaning: honor (the game's orange-red) in the warm place, artifact, azerite and house favour (the game's one artifact-power gold) in quest gold. Each, shown, has the game's art faded again after the manager's events reset it. The artifact bar's pip (its Tick) is faded and marked by an accent hairline of ours; its mouse stays the game's. In Edit Mode at Size 60% every kind follows the container, a tick on each divider (the experience bar, the guide line, none). Shown: honor in the main container, the artifact in the second.
 -- Every region (and frame) of f and its descendants: ours are spread over a few frames.
 local function regionsOf(f, out)
 	out = out or {}
@@ -70,7 +70,8 @@ for kind = 1, 6 do
 		local p = r.points[1]
 		if p and p.rel and Main.HorizontalDividersPool.activeObjects[p.rel] and r:IsShown() then n = n + 1 end
 	end
-	assert(n == 19, "Edit Mode: kind " .. kind .. " has not a tick on every divider")
+	-- The experience bar is the guide line: no ticks.
+	assert(n == (kind == 4 and 0 or 19), "Edit Mode: kind " .. kind .. " has not a tick on every divider (the experience line none)")
 end
 stub.exitEditMode()
 stub.statusBarSize(Main, 100)

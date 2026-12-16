@@ -235,3 +235,12 @@ do
 	end
 	function M.SetPoint(self, ...) setPoint(self, ...) stub.fitEdit(self) end
 end
+
+-- SetVertexColor with no colour: the client errors ("Usage: self:SetVertexColor(color [, a])");
+-- the stub took it, and a paint that hid hairlines with ns.PaintHairlines(e, false) and no
+-- colour stopped half done in game (the experience line, 2026-12-16).
+local setVertexColor = M.SetVertexColor
+function M.SetVertexColor(self, r, ...)
+	if r == nil then error("Usage: self:SetVertexColor(color [, a])", 2) end
+	return setVertexColor(self, r, ...)
+end

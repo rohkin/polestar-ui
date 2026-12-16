@@ -37,29 +37,12 @@ tooltips and the gain and level-up effects all stay the game's.
   `TICK_MIN` 0.3: the house border's 0.1 vanished on the dark track) hung on
   each live divider (Edit Mode's Size moves them;
   ours follow).
-- **Experience bar as the game's, in Polestar's look:** a see-through black
-  track (`shade` at 40%, `XP_TRACK`: the world shows through a little, as on
-  the game's bar) and a solid fill in the accent (the guide window's progress line) wearing the header
-  band's stars (the band-stars art, the skin's `bandStars`, in the `star`
-  token at 60%, `STAR_OVER`; hidden with Polestar's band off, as
-  `Theme.Band` paints them; repainted with every theme change). The stars
-  show over the fill only: they sit on a frame as wide as the whole bar,
-  inside a frame clipped to the fill (its corners hung on the game's fill,
-  as our fill), so the fill reveals them as it grows and nothing slides or
-  stretches. Cropped 1:1 as `ns.Compact` crops a window's band:
-  `Theme.BandCoords(w, h, 23)` (rows 23 to 23 + h, the middle of a compact
-  header), from the bar's own size (set by Edit Mode), read out of combat
-  and never while secret, again on our frame's `OnSizeChanged` (a resize in
-  Edit Mode) and each repaint. Wider than the band's 1,024 (the default
-  1,189): `BandCoords` clamps at its edge, so the stars stretch about 16%
-  across, as a wide window's band does.
+- **Experience bar as the guide line** (the player's pick of three mock-ups, 2026-12-16: guide line, constellation, guide card; the boxed bar in navy, then gold, did not please): the guide window's progress line on the world. No box, outline, shadow, divider ticks or stars. A 4-unit line (`LINE_H`) across the bar's middle (the bar keeps Edit Mode's place and Size): the track in the progress wash at 18% (`LINE_TRACK`: the world shows through), the fill hung on the game's fill's left and right ends (so it follows the value, eased by the game, nothing read), white texture, a horizontal gradient from the fill colour at 80% to 30% of the way to white (`FILL_LO`, `FILL_HI`: lit toward its end). Rested: a run of the fill's colour at 35% (`LINE_REST`) from the fill's end to the game's prediction's end, the line's height, no lines of its own. Under the line, one row of outlined `small` text (`H.Text`): "Level 41" at the left; "62% · 12.4k to 42 · rested +20%" at the right (the percent in the fill's colour; the rested share only from 1%: a few hundred XP read "rested +0%" in game), from `UnitLevel`, `UnitXP`, `UnitXPMax`, `GetXPExhaustion` through `ns.Clean` (secret keeps the last), on the module's events. The game's own text (`OverlayFrame.Text`) is faded while ours is on (ours always shows); the bar's hover and tooltip stay the game's. Polestar's quest XP band: a run on the line (below). Reputation and the other kinds keep the boxed look.
 - **Inside the outline:** the outline's first pixel lies inside the bar
   (`ns.PaintHairlines`; a thicker border grows outward). The fill, its stars
   and the rested preview are on a frame clipped to the bar less that pixel
   on every side, so the outline shows whole at 0% and at 100%; the ticks and
-  marks sit on a frame over them. Polestar's quest XP band (ours on its
-  frame) is set one pixel in at the top and bottom; its right end is
-  already 2 in.
+  marks sit on a frame over them. (The boxed kinds only; the experience line has no outline.)
 - **Faded (SetAlpha):** the StatusBar's fill, `Background`, `Underlay`,
   `Overlay`; `BarFrameTexture`; each divider's `BarDividerTexture`. The fill
   is asked again on each repaint (`GetStatusBarTexture`): a new texture
@@ -133,9 +116,9 @@ tooltips and the gain and level-up effects all stay the game's.
   the game's fill atlas, inset 2), a copy of the game's pip on the rest tick,
   and "+1 level" above. Drawn for the game's bar, it showed over ours in the
   game's look (the "grey-green band" and "+1 level" in game). While ours is
-  on: its band emptied (SetTexture(nil): a SetAlpha(0) did not hold in game, the probe read alpha 1 again; Polestar sets its texture only once) and ours drawn on the same span at the bar's full inner
-  height, flat, in `success` at 40% (`QUEST_ALPHA`, with 1px lines along its bottom and at its end: the green Polestar's
-  sage stands for, apart from our blue fill and violet rested preview); its pip copy
+  on: its band emptied (SetTexture(nil): a SetAlpha(0) did not hold in game, the probe read alpha 1 again; Polestar sets its texture only once) and ours drawn on the same span as a run on the experience bar's guide line
+  (`LINE_H` across Polestar's band's middle), flat, in `success` at 60% (`QUEST_LINE`, no lines of its own: the green Polestar's
+  sage stands for, apart from the accent fill and its fainter rest); its pip copy
   faded; its label in Polestar's `label` face, outlined, in `success`. Off:
   all of it Polestar's again (its texture and the label's colour as read when first found).
   Hooks, on Polestar's own objects only: `hooksecurefunc(frame.Tint,

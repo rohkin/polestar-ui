@@ -1,7 +1,7 @@
 --@ title: Experience and reputation bars: Edit Mode, Size 50%, the text on hover
 --@ roots: MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
 --@ stubs: stub_statusbars.lua
--- Edit Mode's place and Size stay the game's: at 50% the game lays the container, its bars and its dividers again; ours follows by its anchors alone (half as wide, a tick on each divider where it now is). The game's xpBarText option off: the text shows only while the bar is hovered (the game's OnEnter), in Polestar's face. Nothing of ours moved, sized, showed, faded or wrote a key on a stock frame (the stub's guards).
+-- Edit Mode's place and Size stay the game's: at 50% the game lays the container, its bars and its dividers again; ours follows by its anchors alone (half as wide; the experience bar's guide line has no ticks). The game's xpBarText option off: the game's text, shown only while hovered, stays faded under the line's own text. Nothing of ours moved, sized, showed, faded or wrote a key on a stock frame (the stub's guards).
 -- Every region (and frame) of f and its descendants: ours are spread over a few frames.
 local function regionsOf(f, out)
 	out = out or {}
@@ -35,8 +35,9 @@ for _, r in ipairs(regionsOf(box)) do
 	local p = r.points[1]
 	if p and p.rel and Main.HorizontalDividersPool.activeObjects[p.rel] and r:IsShown() then n = n + 1 end
 end
-assert(n == 19, "the ticks do not follow the dividers")
+assert(n == 0, "ticks on the experience bar's guide line")
 for d in Main.HorizontalDividersPool:EnumerateActive() do assert(d.BarDividerTexture:GetAlpha() == 0, "a divider laid again shows") end
-assert(not xp.OverlayFrame.Text:IsShown(), "xpBarText off: the text shows at rest")
+-- The game's text stays faded under the line's own text (shown at rest and hovered); its hover is still the game's.
+assert(not xp.OverlayFrame.Text:IsShown(), "xpBarText off: the game's text shows at rest")
 stub.hoverStatusBar(xp, true)
-assert(xp.OverlayFrame.Text:IsShown() and select(3, xp.OverlayFrame.Text:GetFont()) == "OUTLINE", "hovered: the text is not shown in our face")
+assert(xp.OverlayFrame.Text:IsShown() and xp.OverlayFrame.Text:GetAlpha() == 0, "hovered: the game's text shows over the line")
