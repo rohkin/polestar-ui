@@ -15,7 +15,7 @@ local WINDOWS, HUD, ICONS, LAYOUT = "Windows", "HUD", "Icons", "Layout"
 local ELEMENTS = {
 	{ "unitframes", "Unit frames", "unit frames", "The header band's stars over the player's health bar (with Sparkle on).", "The accent line along the top of the player's frame, with its light." },
 	{ "chat", "Chat", "chat windows", "The starlit band behind the chat tabs.", "The accent line along the top of the chat's tab header, with its light." },
-	{ "damagemeter", "Damage meter", "damage meter's windows", "The starlit band behind each window's header.", "The accent line along the top of each window, with its light." },
+	{ "damagemeter", "Damage meter", "damage meter's windows" }, -- no band or rim: its head is the guide window's plain row
 }
 local OWN_TAB = {}
 for _, e in ipairs(ELEMENTS) do OWN_TAB[e[1]] = e[2] end
@@ -186,7 +186,7 @@ local function lookControls(group, what, el)
 	end
 	local borderOff = function() local o = own(); return o and o.border == false end
 	local get, set
-	if el then
+	if el and el[4] then
 		get, set = field("band", function(v) return v ~= false end)
 		add({ kind = "toggle", label = "Starlit band", search = "band, header band, stars, sky", help = el[4], get = get, set = set })
 		get, set = field("rim", function(v) return v ~= false end)
@@ -430,6 +430,17 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			help = ns.CHAT_HISTORY_HELP,
 			get = function() return not PolestarUICharDB.chatNoHistory end,
 			set = function(v) PolestarUICharDB.chatNoHistory = v == false or nil end },
+	} })
+	register({ tab = OWN_TAB.damagemeter, section = "Damage meter", controls = {
+		{ kind = "dropdown", label = "Rows", search = "damage meter, rows, bars, lines, guide",
+			help = "Guide lines: each entry's name and amount over a thin line in its colour, as the guide window's progress line. Slim bars: the name and amount on a slim bar.",
+			choices = function()
+				local out = {}
+				for _, c in ipairs(ns.modules.damagemeter.ROWS) do out[#out + 1] = { value = c.value, label = c.text } end
+				return out
+			end,
+			get = function() return ns.modules.damagemeter.Option("rows") end,
+			set = function(v) ns.modules.damagemeter.SetOption("rows", v) end },
 	} })
 	-- Each element's own look, on its tab: off (the default), the Frames look.
 	for _, e in ipairs(ELEMENTS) do

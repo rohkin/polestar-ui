@@ -777,13 +777,13 @@ ns.AfterLogin(function()
 	db.hudOwnGround = nil
 end)
 
--- A stock font string in Polestar's face for `role`, outlined, at the game's
--- size (docs/CLIENT.md, rule 15: a widget call, no key written; what it was
+-- A stock font string in Polestar's face for `role`, outlined (`plain`: not,
+-- as the guide window's text on its ground), at the game's size (docs/CLIENT.md, rule 15: a widget call, no key written; what it was
 -- is kept here), or with `on` false the game's again. Safe to call again and
 -- again: when the game has set the font since (SetFontObject), that one is
 -- kept as the game's and ours set over it. The text is never read.
 local faces = setmetatable({}, { __mode = "k" }) -- font string -> { the game's path, size, flags; path, flags = ours as set }
-function H.Face(fs, role, on)
+function H.Face(fs, role, on, plain)
 	if not fs then return end
 	local cur, size, flags = fs:GetFont()
 	if not cur then return end
@@ -799,7 +799,7 @@ function H.Face(fs, role, on)
 		s = { cur, size, flags }
 		faces[fs] = s
 	end
-	Theme.SetFace(fs, (Theme.FontSpec(role)), s[2], "OUTLINE")
+	Theme.SetFace(fs, (Theme.FontSpec(role)), s[2], plain and "" or "OUTLINE")
 	local path, _, set = fs:GetFont()
 	s.path, s.flags = path, set or ""
 end

@@ -1,7 +1,7 @@
---@ title: Damage meter: the window head (band, rim) over its header
+--@ title: Damage meter: the guide window's head
 --@ roots: DamageMeter
 --@ stubs: stub_damagemeter.lua
--- The meter as a Polestar window: over its header strip the header band (sky, stars, haze) and the accent rim with its light, on the container (gone with it when minimized), round it the ground's window shadow. Each follows Polestar's own setting live (Header band, Rim), and the game's Background Transparency as the ground does. Switched off, nothing of ours is left.
+-- The meter's head as the guide window's (the player's pick, 2026-12-16: "this doesn't look like the guide window"): no header band or rim (whatever Polestar's own settings), the guide's divider as the rule under the header strip, the glyphs in the accent (the guide's are gold), the session letter a gold label with no pill, every text plain (no outline). Round it the ground's window shadow. Switched off, nothing of ours is left.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end
 stub.damage({
@@ -21,32 +21,39 @@ local function art(file, layer)
 	end
 	return out
 end
-local function is(sky, stars, glow, lines) return #art("band") == sky and #art("band-stars") == stars and #art("glow") == glow and #art("white", "OVERLAY") == lines end
-assert(is(1, 1, 2, 4) and #art("shadow") == 16, "the meter has no band, rim or shadow")
--- Over the header strip, cropped 1:1 (never stretched), at the game's Background Transparency.
-local sky = art("band")[1]
-assert(sky.points[1].rel == w.Header and near(sky.texCoord[2], DamageMeter:GetWidth() / T.BAND_W) and near(sky.texCoord[4], 32 / T.BAND_H), "the band not on the header, or stretched")
-assert(near(select(4, sky:GetVertexColor()), stub.dm.bgAlpha), "the band not at the meter's Background Transparency")
-stub.dmSetting("bgAlpha", 0.9)
-stub.advance(0.1)
-assert(near(select(4, sky:GetVertexColor()), 0.9), "the band does not follow the meter's Background Transparency")
--- Polestar's Header band off, live: the band and its haze go, the rim stays; the rim off, live.
-Polestar.Set("ui.band", false)
+-- No band, no rim, whatever Polestar's settings say (the guide window has none); the ground's window shadow round it.
+local function head() return #art("band") + #art("band-stars") + #art("white", "OVERLAY") end
+assert(head() == 0 and #art("shadow") == 16, "the meter wears a band or rim, or has no shadow")
+Polestar.Set("ui.band", true)
+Polestar.Set("ui.rim", true)
 stub.advance(0.3)
-assert(is(0, 0, 1, 4), "the band shows with Polestar's header band off (or the rim went with it)")
+assert(head() == 0, "Polestar's band or rim reached the meter")
 Polestar.Set("ui.band", nil)
-Polestar.Set("ui.rim", false)
-stub.advance(0.3)
-assert(is(1, 1, 1, 0), "the rim shows with Polestar's rim off")
 Polestar.Set("ui.rim", nil)
-stub.advance(0.3)
-assert(is(1, 1, 2, 4), "not back")
--- In combat (the session data secret): still painted, nothing read.
-stub.inCombat = true
-stub.dmSetting("bgAlpha", 0.7)
-stub.advance(0.1)
-assert(near(select(4, sky:GetVertexColor()), 0.7), "the head not painted in combat")
-stub.inCombat = false
+-- Under the header strip, the guide window's rule (the divider wash).
+local rule
+for _, r in ipairs({ c:GetRegions() }) do local l, sub = r:GetDrawLayer(); if l == "BORDER" and sub == 7 and r:IsShown() then rule = r end end
+local dr, dg, db = T.Wash("divider")
+local rr, rg, rb = rule:GetVertexColor()
+assert(rule and near(rr, dr) and near(rg, dg) and near(rb, db), "the rule under the header is not the guide's divider")
+-- The glyphs gold (the accent), the session letter a gold label, every header text plain (no outline), as the guide window's.
+local ar, ag, ab = T.Accent()
+for _, b in ipairs({ w.MinimizeButton, w.SettingsDropdown, w.DamageMeterTypeDropdown }) do
+	for _, r in ipairs({ b:GetRegions() }) do
+		if r.layer == "ARTWORK" and r.sublayer == 7 then
+			local x, y, z = r:GetVertexColor()
+			assert(near(x, ar) and near(y, ag) and near(z, ab), "a header glyph is not gold")
+		end
+	end
+end
+for _, fs in ipairs({ w.SessionTimer, w.DamageMeterTypeDropdown.TypeName, w.SessionDropdown.SessionName }) do
+	assert(select(3, fs:GetFont()) == "", "a header text is outlined")
+end
+assert(w.SessionDropdown.SessionName:GetFont() == (T.FontSpec("label")) and select(1, w.SessionDropdown.SessionName:GetTextColor()) == ar, "the session letter is not a gold label")
+-- No pill round the session letter: nothing of ours on its button but the letter.
+for _, r in ipairs({ w.SessionDropdown:GetRegions() }) do
+	assert(r.kind == "FontString" or r:GetAlpha() == 0 or not r:IsShown(), "a pill or box shows round the session letter")
+end
 -- Switched off: nothing of ours on the container; on again, back.
 PolestarUI.Switch("damagemeter", false)
 stub.advance(0.1)
@@ -55,5 +62,5 @@ for _, r in ipairs({ c:GetRegions() }) do
 end
 PolestarUI.Switch("damagemeter", true)
 stub.advance(0.1)
-assert(is(1, 1, 2, 4), "not back when on again")
+assert(head() == 0 and #art("shadow") == 16, "not back when on again")
 stub.assertNoErrors()

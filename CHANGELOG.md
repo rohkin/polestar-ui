@@ -4,6 +4,7 @@
 
 - The experience bar is redrawn as the guide window's progress line: a thin gold line with no box, rested shown as a fainter run ahead of it, and one line of text under it (your level; percent, what's left to the next level, rested).
 - Polestar's guide-level mark on the experience bar is a short tick on the new line, its "Guide: 50" text at the end of the line's text row.
+- Damage meter: redrawn in the guide window's look. Its head is a plain row (gold glyphs, the session letter in gold, the guide's divider under it, no starlit band); its text is plain; each entry is a thin progress line in its colour under the name and amount, everything lined up on one margin. Prefer bars? The damage meter tab's new "Rows" setting has slim bars.
 - Cast bars and the experience bar fill in your look's accent colour, as the guide window's progress line, so a cast and your experience read at a glance (with Polestar's "Class colour" on: your class colour).
 - Unit frames: an enemy's or neutral creature's health is a deeper red or amber, so the name on it reads and the frame sits with the rest of the HUD; the line between health and power is the guide window's divider.
 - Player frame: the stars on your health bar are now four-pointed stars, as on the Celestial look's arrow. The unit frames' new "Stars" setting picks them, the header band's constellation, or none.

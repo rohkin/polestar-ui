@@ -26,11 +26,32 @@ local KEY = "damagemeter"
 local WINDOWS = 3 -- MAX_DAMAGE_METER_SESSION_WINDOWS (local to DamageMeter.lua)
 local GROUND = "damagemeters-background" -- the window ground's atlas, given back when off
 local FLYOUT_GROUND = 0.94 -- the breakdown's ground (the game's is opaque)
+-- The rows' look (PolestarUIDB.damagemeter.rows, the damage meter tab's
+-- "Rows"; the player's pick of mock-ups, 2026-12-16): "lines" (the default),
+-- each entry's share as the guide window's progress line (LINE_H high under
+-- the name and amount, LINE_GAP under them, the line and both texts ROW_PAD
+-- in from the bar's sides, the track in the progress wash at LINE_TRACK, the
+-- fill in the row's colour lit toward its end, LINE_LO to LINE_HI as the
+-- experience bar's); or "bars", slim bars (ROW_INSET in from the game's
+-- fill's top and bottom, with its Bar Spacing the gap between rows, the
+-- colour mixed into the ground, FILL_LO at the start to FILL_HI at the
+-- end, the track at TRACK, the texts on the bar ROW_TEXT in).
+local DEFAULTS = { rows = "lines" }
+M.ROWS = { { value = "lines", text = "Guide lines" }, { value = "bars", text = "Slim bars" } }
+local LINE_H, LINE_GAP, LINE_TRACK, LINE_LO, LINE_HI, ROW_PAD = 3, 4, 0.18, 0.8, 0.3, 4
+local ROW_INSET, TRACK, ROW_TEXT = 1, 0.08, 4
 
 local windows = setmetatable({}, { __mode = "k" }) -- session window -> ours
 local flyouts = setmetatable({}, { __mode = "k" }) -- breakdown (SourceWindow) -> ours
 local rows = setmetatable({}, { __mode = "k" }) -- entry -> ours
 local driver, started, on
+
+function M.Option(k)
+	local db = PolestarUIDB.damagemeter
+	local v = db and db[k]
+	if v == nil then return DEFAULTS[k] end
+	return v
+end
 
 local function usable(f)
 	return f and not (f.IsForbidden and f:IsForbidden()) and f or nil
@@ -57,14 +78,77 @@ local function row(e)
 	l = { sb = sb, icon = rawget(e, "Icon") }
 	-- Under the game's texts (OVERLAY), over its fill (ARTWORK), which ours
 	-- covers edge to edge: anchored to it, nothing of its size read (rule 3).
+	-- The game's fill faded under ours (its colour comes by SetVertexColor(r,
+	-- g, b), which keeps the alpha: seen in game).
 	l.track = white(sb, "BACKGROUND", -8)
-	l.track:SetAllPoints(sb)
 	l.fill = white(sb, "ARTWORK", 7)
-	l.fill:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
-	l.fill:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+	l.stockFill = fill -- ours laid on it (layRow): its edge follows the value, nothing read
+	-- Lines: a bar of ours ROW_PAD in from the game's bar's sides (its fill
+	-- cannot be inset in proportion by anchors), fed the entry's own value and
+	-- maximum (syncLine; secret in combat: a StatusBar takes them).
+	l.line = Polestar.CreateFrameUnder("StatusBar", nil, sb)
+	l.line:SetStatusBarTexture(Theme.Media("white"))
+	l.lineTrack = white(l.line, "BACKGROUND", -8)
+	l.lineTrack:SetAllPoints(l.line)
 	if l.icon then l.edges = ns.Hairlines(l.icon, l.icon, function() return white(l.icon, "OVERLAY", 7) end) end
 	rows[e] = l
 	return l
+end
+
+-- The row on our grid (the layout takeover, the player's pick, 2026-12-16):
+-- the bar where the game lays it (5 in from the window's sides); lines: the
+-- name at its left and the amount at its right, ROW_PAD in, both
+-- (LINE_H + LINE_GAP) / 2 above its middle, our line along its foot ROW_PAD
+-- in; bars: the slim bar, the texts ROW_TEXT in on its middle. Font strings,
+-- our textures and our line's frame only (rule 17 keeps the stock frames
+-- where the game puts them). The
+-- game lays its texts again in UpdateStyle, which only SetStyle,
+-- SetShowBarIcons and SetSuppressIcon call: the row's style, icon and
+-- suppress flags (read, never written) say when to lay ours again. The Thin
+-- style (name over a thin bar) keeps the game's texts. Off: the Default
+-- style's anchors again (DamageMeterEntry.lua).
+local THIN = Enum and Enum.DamageMeterStyle and Enum.DamageMeterStyle.Thin
+
+local function layRow(e, l)
+	local style, icons, sup = rawget(e, "style"), rawget(e, "showBarIcons"), rawget(e, "suppressIcon")
+	local mode = M.Option("rows")
+	local key = tostring(style) .. ":" .. tostring(icons) .. ":" .. tostring(sup) .. ":" .. tostring(on) .. ":" .. mode
+	if l.laid == key then return end
+	l.laid = key
+	if l.edges then H.PaintEdge(l.edges, on and icons == true, H.METER_ICONS) end
+	local sb, fill = l.sb, l.stockFill
+	local track, bar = l.track, l.fill
+	track:ClearAllPoints()
+	bar:ClearAllPoints()
+	local line = l.line
+	line:ClearAllPoints()
+	line:SetPoint("BOTTOMLEFT", sb, "BOTTOMLEFT", ROW_PAD, 0)
+	line:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -ROW_PAD, 0)
+	line:SetHeight(LINE_H)
+	line:SetShown(on and mode == "lines")
+	track:SetShown(on and mode == "bars")
+	bar:SetShown(on and mode == "bars")
+	if mode == "bars" then
+		track:SetPoint("TOPLEFT", sb, "TOPLEFT", 0, -ROW_INSET)
+		track:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", 0, ROW_INSET)
+		bar:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, -ROW_INSET)
+		bar:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, ROW_INSET)
+	end
+	local name, value = rawget(sb, "Name"), rawget(sb, "Value")
+	if not (name and value) or style == THIN then return end
+	name:ClearAllPoints()
+	value:ClearAllPoints()
+	if on then
+		local x, y = ROW_PAD, (LINE_H + LINE_GAP) / 2
+		if mode == "bars" then x, y = ROW_TEXT, 0 end
+		name:SetPoint("LEFT", sb, "LEFT", x, y)
+		name:SetPoint("RIGHT", value, "LEFT", -8, 0)
+		value:SetPoint("RIGHT", sb, "RIGHT", -x, y)
+	else
+		name:SetPoint("LEFT", sb, "LEFT", 2, 0)
+		name:SetPoint("RIGHT", value, "LEFT", -25, 0)
+		value:SetPoint("RIGHT", sb, "RIGHT", -3, 0)
+	end
 end
 
 local function dressRow(e, l)
@@ -73,24 +157,27 @@ local function dressRow(e, l)
 		local t = rawget(sb, k)
 		if t then t:SetAlpha(on and 0 or 1) end -- the game sets it to 1 again (UpdateBackground): faded each frame
 	end
-	H.Face(rawget(sb, "Name"), "label", on)
-	H.Face(rawget(sb, "Value"), "number", on)
-	l.track:SetShown(on)
-	l.fill:SetShown(on)
-	l.fill:SetTexture(H.FillTexture())
+	H.Face(rawget(sb, "Name"), "label", on, true) -- plain, as the guide window's text on its ground
+	H.Face(rawget(sb, "Value"), "number", on, true)
+	l.fill:SetTexture(Theme.Media("white"))
+	l.stockFill:SetAlpha(on and 0 or 1)
+	-- The icon's hairline (in layRow) only while the row shows its bar icon:
+	-- with Edit Mode's icons off the live client keeps the Icon frame shown
+	-- (empty) over the bar's start.
+	l.laid = nil
+	layRow(e, l)
 	l.color = nil
-	if l.edges then
-		H.PaintEdge(l.edges, on, H.METER_ICONS)
-	end
 end
 
 -- The accent, or with the meter's Show Class Color (the row's own flag) a
--- player's class colour; either mixed FILL_MIX into the ground colour, so the
--- white names read on a light one (the priest's white, a gold accent). Mixed,
--- not faded: ours must stay opaque over the game's fill.
+-- player's class colour. Lines: as the experience bar's guide line, LINE_LO
+-- of it at the start to LINE_HI of the way to white at the end. Bars: mixed
+-- into the ground colour, so the white names read on a light one (the
+-- priest's white, a gold accent), FILL_LO at the start to FILL_HI at the end;
+-- mixed, not faded: the window's ground must not show through the fill.
 -- `classFilename` is never secret (DamageMeterDocumentation); guarded all
 -- the same. A creature has none: the accent.
-local FILL_MIX = 0.55
+local FILL_LO, FILL_HI = 0.35, 0.7
 local function rowColor(e)
 	local file = ns.Clean(rawget(e, "classFilename"))
 	if ns.Clean(rawget(e, "isClassColorDesired")) and type(file) == "string" and file ~= "" then
@@ -98,6 +185,22 @@ local function rowColor(e)
 		if r then return r, g, b end
 	end
 	return Theme.Accent()
+end
+
+-- The line's value and maximum: the entry's own (a breakdown row's death
+-- recap reads 1 of 1), as the game passes them to its bar (UpdateStatusBar);
+-- set each frame with the rest of the row (secret in combat: never compared).
+local function status(e, key, method)
+	local fn = rawget(e, method)
+	if type(fn) == "function" then return fn(e) end
+	return rawget(e, key) or 0
+end
+
+local function syncLine(e, l)
+	local line = l.line
+	if not line:IsShown() then return end
+	line:SetMinMaxValues(0, status(e, "maxValue", "GetMaxStatusValue"))
+	line:SetValue(status(e, "value", "GetStatusValue"))
 end
 
 local function paintRow(e)
@@ -112,14 +215,28 @@ local function paintRow(e)
 		local t = rawget(sb, k)
 		if t then t:SetAlpha(0) end
 	end
+	l.stockFill:SetAlpha(0)
+	layRow(e, l)
+	syncLine(e, l)
 	local r, g, b = rowColor(e)
+	local mode = M.Option("rows")
 	local c = l.color
-	if not (c and c[1] == r and c[2] == g and c[3] == b) then
-		l.color = { r, g, b }
-		local br, bg, bb = Theme.Color("bg")
-		local k = FILL_MIX
-		l.fill:SetVertexColor(r * k + br * (1 - k), g * k + bg * (1 - k), b * k + bb * (1 - k), 1)
-		l.track:SetVertexColor(br, bg, bb, H.GroundAlpha(H.METER))
+	if not (c and c[1] == r and c[2] == g and c[3] == b and c[4] == mode) then
+		l.color = { r, g, b, mode }
+		l.fill:SetVertexColor(1, 1, 1, 1)
+		local wr, wg, wb = Theme.Wash("progress")
+		if mode == "bars" then
+			local br, bg, bb = Theme.Color("bg")
+			local lo, hi = FILL_LO, FILL_HI
+			l.fill:SetGradient("HORIZONTAL", CreateColor(r * lo + br * (1 - lo), g * lo + bg * (1 - lo), b * lo + bb * (1 - lo), 1),
+				CreateColor(r * hi + br * (1 - hi), g * hi + bg * (1 - hi), b * hi + bb * (1 - hi), 1))
+			l.track:SetVertexColor(wr, wg, wb, TRACK)
+		else
+			local k = LINE_HI
+			l.line:GetStatusBarTexture():SetGradient("HORIZONTAL", CreateColor(r * LINE_LO, g * LINE_LO, b * LINE_LO, 1),
+				CreateColor(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k, 1))
+			l.lineTrack:SetVertexColor(wr, wg, wb, LINE_TRACK)
+		end
 	end
 end
 
@@ -132,9 +249,10 @@ local function paintRows(box)
 end
 
 -- A session window: its ground on the minimize container (where the game's
--- is, so it hides with it when minimized), a hairline under the header strip,
--- and over that strip the window head (H.Head: Polestar's band and rim, as
--- its settings stand), on the container too. Its shadow is the ground's.
+-- is, so it hides with it when minimized) and a rule under the header strip
+-- in the guide window's divider. No window head (band, rim): the guide
+-- window has none (its head is a plain row of gold glyphs). Its shadow is
+-- the ground's.
 local function window(w)
 	local l = windows[w]
 	if l then return l end
@@ -148,10 +266,6 @@ local function window(w)
 	l.line:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
 	l.line:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
 	-- Till the head's own frame has a rect: the window's width (window 1 fills the meter), the header bar's 32 (DamageMeterSessionWindow.xml).
-	l.head = H.Head(c, header, { size = function()
-		local width = ns.Clean(w:GetWidth())
-		return width and width > 0 and width or ns.Clean(w:GetParent():GetWidth()), 32
-	end, look = H.METER })
 	windows[w] = l
 	return l
 end
@@ -160,10 +274,10 @@ local function texts(w, l)
 	if l.texts then return l.texts end
 	local session, kind = rawget(w, "SessionDropdown"), rawget(w, "DamageMeterTypeDropdown")
 	-- { font string, role, colour }: the type label as a window title, the
-	-- session letter as a chip's caption on our pill, the timer secondary.
+	-- session letter in the accent (as the guide window's nav labels), the timer secondary.
 	l.texts = {
 		{ rawget(w, "SessionTimer"), "number", "textDim" },
-		{ session and rawget(session, "SessionName"), "caption", "accent" }, -- the session letter ("C", "O", a number)
+		{ session and rawget(session, "SessionName"), "label", "accent" }, -- the session letter ("C", "O", a number)
 		{ kind and rawget(kind, "TypeName"), "heading", "text", 1 }, -- +1: with the game's face (one weight) the heading reads only by size
 		{ rawget(l.c, "NotActive"), "label", "textMuted" },
 	}
@@ -184,13 +298,13 @@ local function faceTexts(w, l, force)
 	for _, t in ipairs(texts(w, l)) do
 		local fs, role = t[1], t[2]
 		if fs and not on then
-			H.Face(fs, role, false)
+			H.Face(fs, role, false, true)
 			local c = l.colors[fs]
 			if c then fs:SetTextColor(c[1], c[2], c[3], c[4]) end
 			l.colors[fs], l.faced[fs] = nil, nil
 		elseif fs then
 			if force or faceKey(fs) ~= l.faced[fs] then
-				H.Face(fs, role, true)
+				H.Face(fs, role, true, true) -- plain, as the guide window's text
 				if t[4] then
 					local path, size, flags = fs:GetFont()
 					Theme.SetFace(fs, path, size + t[4], flags)
@@ -207,77 +321,60 @@ end
 
 -- The header's buttons (the game's clicks, menus and states): their art
 -- faded (the game swaps it with SetAtlas on hover, press and open, which
--- keeps the alpha), ours over it: a glyph in the `icon` token, a hover wash
+-- keeps the alpha), ours over it: a glyph in the accent (the guide window's glyphs are gold), a hover wash
 -- in a HIGHLIGHT layer (the client shows it on mouse-over: no script); the
--- session button a Polestar chip: an accent pill under its letter, the wash
--- a pill too. `art(b)`: the regions faded.
--- One centre line: the visual centre of the game's texts (the type label's
--- capitals 15.1 px, the session letter 14.5 px under the window's top at the
--- user's 0.84 UI scale), measured in game; the template's anchors put the
--- type arrow, settings and minimize buttons lower than they read. The game's
--- buttons and texts stay where they are (rule 17); our glyphs are offset onto
--- the line by `dy` (UI units) from what they hang on (constants: no stock
--- geometry read, rule 3).
+-- session button its letter alone, in the accent. `art(b)`: the regions faded.
+-- The header's grid (the layout takeover, the player's pick, 2026-12-16; it
+-- "looked scraped together": the template hangs the buttons 3 to 5 under the
+-- top, the timer 1 in from the edge, the title off a text of secret width):
+-- everything on the header's middle line (16 under the top); left, the timer
+-- HEAD_PAD in (in line with the rows' names: the bar 5 in, its name
+-- ROW_PAD (lines) or ROW_TEXT (bars) more), the type chevron, the title; right, the session chip,
+-- settings and minimize glyphs 8 apart, the last ending HEAD_PAD in (in line
+-- with the rows' values). The game's buttons stay where the template puts
+-- them (rule 17: their click boxes, 18 to 27 wide, hold ours); our glyphs
+-- and the session letter are offset by `dx`, `dy` (UI units, up positive)
+-- from each button's centre, from the template's anchors (minimize: top
+-- right -3, -5, 18 x 19; settings: left of it -2, -2, 27 x 27; session:
+-- left of that -2, +3, 18 high): constants, no stock geometry read (rule 3).
+-- The type chevron hangs on the timer, as the game's dropdown does (TOPLEFT
+-- on its TOPRIGHT, 25 x 25): starting at the timer's end, inside that box,
+-- so with no timer text (out of a fight) it starts on the names' column. A
+-- glyph's hover wash is a square HOVER_OUT round it, not the button's box.
+local HEAD_PAD, HOVER_OUT = 9, 4
 local BUTTONS = {
-	{ key = "MinimizeButton", icon = "chevron-up", size = 12, dy = 1.4,
+	{ key = "MinimizeButton", icon = "chevron-up", size = 12, dx = -3, dy = -1.5,
 		art = function(b) return { b:GetNormalTexture(), b:GetPushedTexture(), b:GetHighlightTexture() } end },
-	{ key = "SettingsDropdown", icon = "gear", size = 14, dy = 4.4, art = function(b) return { rawget(b, "Icon") } end },
-	{ key = "SessionDropdown", pill = true, nohover = true, art = function(b) return { rawget(b, "Background"), rawget(b, "Arrow") } end },
-	{ key = "DamageMeterTypeDropdown", icon = "chevron-down", size = 10, at = "Arrow", dy = 5.6, art = function(b) return { rawget(b, "Arrow") } end },
+	{ key = "SettingsDropdown", icon = "gear", size = 14, dx = 0.5, dy = 0.5, art = function(b) return { rawget(b, "Icon") } end },
+	{ key = "SessionDropdown", nohover = true, dx = 2, dy = -2.5, art = function(b) return { rawget(b, "Background"), rawget(b, "Arrow") } end },
+	{ key = "DamageMeterTypeDropdown", icon = "chevron-down", size = 10, timer = true, art = function(b) return { rawget(b, "Arrow") } end },
 	-- The resize handle (alpha 0 till the game fades it in on mouse-over): our grip in the container's corner, no wash.
 	{ key = "ResizeButton", parent = "MinimizeContainer", icon = "resize", size = 12, corner = true, nohover = true,
 		art = function(b) return { b:GetNormalTexture(), b:GetPushedTexture(), b:GetHighlightTexture() } end },
 }
 local buttons = setmetatable({}, { __mode = "k" }) -- stock button -> ours
 
--- A capsule (W.Pill's shape) of textures on `b`, centred on it and PILL_PAD
--- wider each side (the letter's box is 18 wide, 32 in long-name locales):
--- textures, so nothing of the game's button is sized. The accent at
--- PILL_ALPHA (a chip's 0.16 read as a dark disc over the game world).
-local PILL_H, PILL_PAD, PILL_ALPHA = 16, 2, 0.35
-local function pill(b, layer)
-	local l = b:CreateTexture(nil, layer)
-	l:SetTexture(Theme.Media("circle"))
-	l:SetTexCoord(0, 0.5, 0, 1)
-	l:SetSize(PILL_H / 2, PILL_H)
-	l:SetPoint("LEFT", b, "LEFT", -PILL_PAD, 0)
-	local r = b:CreateTexture(nil, layer)
-	r:SetTexture(Theme.Media("circle"))
-	r:SetTexCoord(0.5, 1, 0, 1)
-	r:SetSize(PILL_H / 2, PILL_H)
-	r:SetPoint("RIGHT", b, "RIGHT", PILL_PAD, 0)
-	local m = white(b, layer)
-	m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0)
-	m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
-	return { l, m, r }
-end
-
-local function paintPill(parts, shown, r, g, b, a)
-	for _, t in ipairs(parts) do
-		t:SetVertexColor(r, g, b, a)
-		t:SetShown(shown)
-	end
-end
-
 local function button(b, spec)
 	local l = buttons[b]
 	if l then return l end
 	l = { spec = spec }
-	if not spec.nohover then
-		l.hover = white(b, "HIGHLIGHT")
-		l.hover:SetAllPoints(b)
-	end
-	if spec.pill then
-		l.pill, l.pillHover = pill(b, "ARTWORK"), pill(b, "HIGHLIGHT")
-	end
+	local dx, dy = spec.dx or 0, spec.dy or 0
 	if spec.icon then
 		l.glyph = b:CreateTexture(nil, "ARTWORK", nil, 7)
 		l.glyph:SetSize(spec.size, spec.size)
+		local timer = spec.timer and rawget(b:GetParent(), "SessionTimer")
 		if spec.corner then
 			l.glyph:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -11, 10) -- the button hangs 9 right, 8 below the container's corner
+		elseif timer then
+			l.glyph:SetPoint("LEFT", timer, "RIGHT", 0, 0)
 		else
-			l.glyph:SetPoint("CENTER", spec.at and rawget(b, spec.at) or b, "CENTER", 0, spec.dy)
+			l.glyph:SetPoint("CENTER", b, "CENTER", dx, dy)
 		end
+	end
+	if not spec.nohover then
+		l.hover = white(b, "HIGHLIGHT")
+		l.hover:SetPoint("TOPLEFT", l.glyph, "TOPLEFT", -HOVER_OUT, HOVER_OUT)
+		l.hover:SetPoint("BOTTOMRIGHT", l.glyph, "BOTTOMRIGHT", HOVER_OUT, -HOVER_OUT)
 	end
 	buttons[b] = l
 	return l
@@ -289,15 +386,10 @@ local function dressButton(b, l)
 		l.hover:SetVertexColor(Theme.Wash("hover"))
 		l.hover:SetShown(on)
 	end
-	if l.pill then
-		local r, g, b = Theme.Accent()
-		paintPill(l.pill, on, r, g, b, PILL_ALPHA)
-		paintPill(l.pillHover, on, r, g, b, 0.2)
-	end
 	l.icon = nil -- the minimize glyph's state, set again by the driver
 	if l.glyph then
 		l.glyph:SetTexture(Theme.Media(Theme.Icon(l.spec.icon)))
-		l.glyph:SetVertexColor(Theme.Color("icon"))
+		l.glyph:SetVertexColor(Theme.Accent()) -- gold, as the guide window's glyphs
 		l.glyph:SetShown(on)
 	end
 end
@@ -310,8 +402,41 @@ local function eachButton(w, fn)
 	end
 end
 
+-- The header's texts on its grid (font strings, regions: the game never lays
+-- them again after its XML); off, the template's anchors again.
+local function layHeader(w, l)
+	local timer = rawget(w, "SessionTimer")
+	local kind, session = rawget(w, "DamageMeterTypeDropdown"), rawget(w, "SessionDropdown")
+	local name, letter = kind and rawget(kind, "TypeName"), session and rawget(session, "SessionName")
+	local chevron = kind and buttons[kind] and buttons[kind].glyph
+	if timer then
+		timer:ClearAllPoints()
+		if on then timer:SetPoint("LEFT", l.header, "LEFT", HEAD_PAD, 0) else timer:SetPoint("TOPLEFT", l.header, "TOPLEFT", 1, -9) end
+	end
+	if name and session and chevron then
+		name:ClearAllPoints()
+		if on then
+			name:SetPoint("LEFT", chevron, "RIGHT", 4, 0)
+			name:SetPoint("RIGHT", session, "LEFT", -2, -2.5) -- 8 short of the session letter (dx 2 off the button's centre, about 1 to its left edge)
+		else
+			name:SetPoint("LEFT", rawget(kind, "Arrow") or kind, "RIGHT", 0, 3)
+			name:SetPoint("RIGHT", session, "LEFT", -5, 0)
+		end
+	end
+	if letter then
+		letter:ClearAllPoints()
+		if on then
+			letter:SetPoint("TOPLEFT", session, "TOPLEFT", 2, -2.5)
+			letter:SetPoint("BOTTOMRIGHT", session, "BOTTOMRIGHT", 2, -2.5)
+		else
+			letter:SetAllPoints(session)
+		end
+	end
+end
+
 local function dressWindow(w, l)
 	eachButton(w, dressButton)
+	layHeader(w, l)
 	l.header:SetAlpha(on and 0 or 1)
 	-- The game writes this texture's alpha (Background Transparency): emptied,
 	-- never faded, so its alpha stays live for ours to copy.
@@ -319,7 +444,6 @@ local function dressWindow(w, l)
 	faceTexts(w, l, true)
 	showGround(l.ground, on)
 	l.line:SetShown(on)
-	if not on then H.PaintHead(l.head, false) end
 	l.alpha = nil
 end
 
@@ -334,9 +458,7 @@ local function paintWindow(w)
 	if a ~= l.alpha then
 		l.alpha = a
 		H.PaintGround(l.ground, a)
-		local _, r, g, b, ba = H.Edge(H.METER) -- the header seam in the meter look's edge colour
-		ns.PaintHairlines({ l.line }, true, r, g, b, ba)
-		H.PaintHead(l.head, true, l.bg:GetAlpha()) -- with the game's Background Transparency, as the ground
+		ns.PaintHairlines({ l.line }, true, Theme.Wash("divider")) -- the guide window's rule
 	end
 	faceTexts(w, l)
 	-- The minimize button's glyph: collapse while the container shows, expand while minimized.
@@ -382,6 +504,13 @@ local function update()
 		local w = usable(rawget(_G, "DamageMeterSessionWindow" .. i))
 		if w and w:IsVisible() then paintWindow(w) end
 	end
+end
+
+-- A rows look from the settings ("lines", "bars"; nil: the default): every row laid and painted again.
+function M.SetOption(k, v)
+	PolestarUIDB.damagemeter = PolestarUIDB.damagemeter or {}
+	PolestarUIDB.damagemeter[k] = v
+	M.Apply()
 end
 
 function M.Apply()
