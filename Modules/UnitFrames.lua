@@ -40,7 +40,7 @@ local H = ns.HUD
 
 local M = { noun = "unit frames" }
 local KEY = "unitframes"
-local DEFAULTS = { ground = 0.6, portrait = true, powerText = true, sparkle = true, smooth = true, trail = true }
+local DEFAULTS = { ground = 0.6, portrait = true, powerText = true, sparkle = "stars", smooth = true, trail = true }
 
 -- The body of a frame on TargetFrameTemplate (the target's, focus's and
 -- bosses'): where Edit Mode lays the target's and focus's Selection box
@@ -430,7 +430,7 @@ local function paint(f, snap)
 	local smooth = opt("smooth") and not snap and not f.spec.tot
 	local max = UnitHealthMax(unit)
 	-- A party member wears their class colour, whatever Polestar's "Class colour" says.
-	local r, g, b = H.UnitColor(unit, f.spec.party)
+	local r, g, b = H.UnitColor(unit, f.spec.party, true)
 	H.SetBarColor(f.Health, r, g, b)
 	f.Health:SetMinMaxValues(0, max)
 	local health = UnitHealth(unit)
@@ -438,7 +438,7 @@ local function paint(f, snap)
 	H.SetTrail(f.Health, health, snap, opt("trail"), max)
 	-- The player's frame as a Polestar window's head: its fill is the band's
 	-- sky, the sparkle its stars (gone with Polestar's band off); the rim: paintHead.
-	if f.Health.psSpark then H.PaintSparkle(f.Health, opt("sparkle") and H.Band(H.UNITS)) end
+	if f.Health.psSpark then H.PaintSparkle(f.Health, M.Sparkle() ~= "none" and H.Band(H.UNITS), M.Sparkle()) end
 	-- Incoming heals: the fill's own colour, lighter, continuing it.
 	local heals, absorbs, over, healAbsorbs, overHeal = prediction(unit)
 	f.Heal:SetStatusBarColor(H.HealColor(r, g, b, 0.7))
@@ -453,7 +453,8 @@ local function paint(f, snap)
 	H.SetBarColor(f.Power, H.PowerColor(unit))
 	H.SetTrack(f.Health, M.MissingTrack())
 	H.SetTrack(f.Power, H.GroundAlpha(H.UNITS))
-	f.Sep:SetVertexColor(Theme.Color("border"))
+	-- The seam between health and power: the guide window's rule between its parts.
+	f.Sep:SetVertexColor(Theme.Wash("divider"))
 	local powerMax = UnitPowerMax(unit)
 	f.Power:SetMinMaxValues(0, powerMax)
 	H.SetValue(f.Power, UnitPower(unit), smooth)
@@ -1485,6 +1486,17 @@ end
 
 M.Option, M.SetOption = opt, setOpt
 
+-- The player's sparkle (the "Stars" setting): "stars" (Celestial's four-pointed
+-- stars, the default), "band" (the band's constellation) or "none". A save
+-- from when it was a switch: true (on) is the default, false "none".
+M.SPARKLES = { { value = "stars", text = "Four-pointed stars" }, { value = "band", text = "Band constellation" }, { value = "none", text = "None" } }
+function M.Sparkle()
+	local v = opt("sparkle")
+	if v == true then return DEFAULTS.sparkle end
+	if v == false then return "none" end
+	return v
+end
+
 -- The missing-health colour (a Polestar colour setting with an opacity, { r, g, b, a }; unset: nil): alpha, tint for H.SetTrack.
 M.MISSING = "polestarui.missingHealth"
 -- Polestar's options page drops a row whose key has no default (Options.lua `available`): false = unset.
@@ -1514,8 +1526,8 @@ local function buildOptions()
 		{ get = function() return opt("portrait") end, set = function(v) setOpt("portrait", v) end }))
 	f.powerText = row(W.Toggle(body, "Power text", nil, "The unit's power as a number, shown as the game's Status Text options show the health.", nil,
 		{ get = function() return opt("powerText") end, set = function(v) setOpt("powerText", v) end }))
-	f.sparkle = row(W.Toggle(body, "Sparkle", nil, "Polestar's stars over the health bars, as over its windows' header band.", nil,
-		{ get = function() return opt("sparkle") end, set = function(v) setOpt("sparkle", v) end }))
+	f.sparkle = row(W.Dropdown(body, "Stars", nil, M.SPARKLES, "The stars at the right end of your health bar: four-pointed stars, the header band's constellation, or none.", nil,
+		{ get = M.Sparkle, set = function(v) setOpt("sparkle", v) end, reset = true }))
 	f.smooth = row(W.Toggle(body, "Smooth bars", nil, "Health and power glide to a new value instead of jumping.", nil,
 		{ get = function() return opt("smooth") end, set = function(v) setOpt("smooth", v) end }))
 	f.trail = row(W.Toggle(body, "Damage trail", nil, "Health just lost stays red for a moment, then drains away.", nil,

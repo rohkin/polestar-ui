@@ -365,7 +365,14 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 	register({ tab = OWN_TAB.unitframes, section = "Unit frames", controls = {
 		ufToggle("portrait", "3D portraits", "The unit's model in a square beside the bars."),
 		ufToggle("powerText", "Power text", "The unit's power as a number, shown as the game's Status Text options show the health."),
-		ufToggle("sparkle", "Sparkle", "Polestar's stars over the health bars, as over its windows' header band."),
+		{ kind = "dropdown", label = "Stars", search = "unit frames, sparkle, stars, constellation, player frame",
+			help = "The stars at the right end of your health bar: four-pointed stars, the header band's constellation, or none.",
+			choices = function()
+				local out = {}
+				for _, c in ipairs(uf().SPARKLES) do out[#out + 1] = { value = c.value, label = c.text } end
+				return out
+			end,
+			get = function() return uf().Sparkle() end, set = function(v) uf().SetOption("sparkle", v) end },
 		ufToggle("smooth", "Smooth bars", "Health and power glide to a new value instead of jumping."),
 		ufToggle("trail", "Damage trail", "Health just lost stays red for a moment, then drains away."),
 		{ kind = "color", key = "polestarui.missingHealth", alpha = true, label = "Missing health colour", search = "unit frames, missing health, health bar background, track, opacity",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unit frames: an enemy's or neutral creature's health is a deeper red or amber, so the name on it reads and the frame sits with the rest of the HUD; the line between health and power is the guide window's divider.
+- Player frame: the stars on your health bar are now four-pointed stars, as on the Celestial look's arrow. The unit frames' new "Stars" setting picks them, the header band's constellation, or none.
 - Windows: the "Menu scale" slider in each window's header is now a small size button beside the "..." menu, as on Polestar's guides window; its panel has the Menu scale and a Text size. Tabs fit at any text size (they drop their icons last).
 - With Polestar hidden, our windows' dialogs, the size panel and Polestar's settings tooltip still show.
 - Guild, Collections, Professions, Legacy and Group Finder: the side rail lights the page you're on and dims the others, as Polestar's rail does.

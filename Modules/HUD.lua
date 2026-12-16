@@ -229,6 +229,17 @@ end
 -- The fill colour lightened, for incoming heals; `a` passes through (call it last).
 function H.HealColor(r, g, b, a) return r + (1 - r) * 0.45, g + (1 - g) * 0.45, b + (1 - b) * 0.45, a end
 
+-- The other style, "stars" (the default): a few four-pointed stars at the
+-- bar's right end, Media/star4 (a white copy of the Celestial look's arrow
+-- twinkle, Polestar_Skins' Celestial/Media/Chrome/arrow-particle, so every
+-- look has it), added, in the `star` token. Each { x, y, size, alpha }: its
+-- centre x left of the bar's right end and y above its middle, and its size,
+-- in bar heights (the layout tried on the player frame in game, 34 high).
+H.STAR4 = "Interface\\AddOns\\" .. ADDON .. "\\Media\\star4"
+local STARS = { { 0.41, 0.18, 0.35, 0.9 }, { 1.18, -0.15, 0.24, 0.6 }, { 1.82, 0.24, 0.18, 0.5 },
+	{ 2.59, -0.06, 0.26, 0.7 }, { 3.53, 0.15, 0.15, 0.4 } }
+H.STARS = STARS
+
 function H.Sparkle(b)
 	local function tex()
 		local t = b:CreateTexture(nil, "ARTWORK", nil, 7)
@@ -241,6 +252,14 @@ function H.Sparkle(b)
 	f:SetPoint("TOPRIGHT", s, "TOPLEFT")
 	f:SetPoint("BOTTOMRIGHT", s, "BOTTOMLEFT")
 	s.fade = f
+	s.stars = {}
+	for i = 1, #STARS do
+		local t = b:CreateTexture(nil, "ARTWORK", nil, 7)
+		t:SetTexture(H.STAR4)
+		t:SetBlendMode("ADD")
+		t:Hide()
+		s.stars[i] = t
+	end
 	b.Sparkle, b.psSpark = s, s
 	return s
 end
@@ -248,6 +267,16 @@ end
 function H.SizeSparkle(b, w, h)
 	local s = b.Sparkle
 	local f = s.fade
+	-- The stars: each placed while it fits on the bar (a narrow bar keeps the right-hand ones).
+	s.starFit = {}
+	for i, d in ipairs(STARS) do
+		local t = s.stars[i]
+		local size = d[3] * h
+		s.starFit[i] = w > 0 and h > 0 and (d[1] * h + size / 2) <= w
+		t:ClearAllPoints()
+		t:SetSize(size, size)
+		t:SetPoint("CENTER", b, "RIGHT", -d[1] * h, d[2] * h)
+	end
 	s.skip = h < SPARK.minH or w <= 0
 	if s.skip then return end
 	local k = h / (SPARK.y1 - SPARK.y0) -- screen px per band px
@@ -260,14 +289,30 @@ function H.SizeSparkle(b, w, h)
 	f:SetTexCoord(x0 / Theme.BAND_W, split / Theme.BAND_W, v0, v1)
 end
 
-function H.PaintSparkle(b, on)
+-- `style`: "stars" (the default) or "band" (the band's constellation).
+function H.PaintSparkle(b, on, style)
 	local s = b.Sparkle
 	local r, g, bl, a = Theme.Color("star")
 	s:SetVertexColor(r, g, bl, a)
 	s.fade:SetGradient("HORIZONTAL", CreateColor(r, g, bl, 0), CreateColor(r, g, bl, a or 1))
-	on = on and not s.skip
-	s:SetShown(on)
-	s.fade:SetShown(on)
+	local band = on and style == "band" and not s.skip
+	s:SetShown(band)
+	s.fade:SetShown(band)
+	local stars = on and style ~= "band"
+	for i, t in ipairs(s.stars) do
+		local shown = stars and s.starFit and s.starFit[i] or false
+		t:SetShown(shown)
+		if shown then t:SetVertexColor(r, g, bl, (a or 1) * STARS[i][4]) end
+	end
+end
+
+-- Whether any of bar `b`'s sparkle shows (`visible`: is visible), either style.
+function H.SparkleShown(b, visible)
+	local s = b.Sparkle
+	local m = visible and "IsVisible" or "IsShown"
+	if s[m](s) then return true end
+	for _, t in ipairs(s.stars) do if t[m](t) then return true end end
+	return false
 end
 
 -- HUD text: outlined, with a hard shadow, legible over any terrain (the
@@ -787,13 +832,24 @@ end
 -- another; an enemy in danger, a neutral creature in warning; anyone else in
 -- the header band's sky, or in their class colour while the theme's accent follows the
 -- class (Polestar's "Class colour", ui.classAccent).
-function H.UnitColor(unit, classed)
+-- `deep`: the reaction colours (danger, warning) taken H.DEEP of the way to
+-- the ground (`bg`), for a fill under outlined text (the unit frames): the
+-- guide window keeps its strong colours to accents, and a full fill in them
+-- shouted over the night ground and washed out the name on it. Text and the
+-- nameplates take them as they are.
+H.DEEP = 0.45
+local function deepen(deep, r, g, b)
+	if not deep then return r, g, b end
+	local br, bg, bb = Theme.Color("bg")
+	return r + (br - r) * H.DEEP, g + (bg - g) * H.DEEP, b + (bb - b) * H.DEEP
+end
+function H.UnitColor(unit, classed, deep)
 	if ns.Clean(UnitIsDeadOrGhost(unit)) or ns.Clean(UnitIsConnected(unit)) == false or ns.Clean(UnitIsTapDenied(unit)) then
 		return Theme.Color("textMuted")
 	end
 	local reaction = ns.Clean(UnitReaction(unit, "player"))
-	if reaction and reaction <= 3 then return Theme.Color("danger") end
-	if reaction == 4 and not ns.Clean(UnitIsPlayer(unit)) then return Theme.Color("warning") end
+	if reaction and reaction <= 3 then return deepen(deep, Theme.Color("danger")) end
+	if reaction == 4 and not ns.Clean(UnitIsPlayer(unit)) then return deepen(deep, Theme.Color("warning")) end
 	return H.FillColor(unit, classed)
 end
 

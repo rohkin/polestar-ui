@@ -94,8 +94,13 @@ words.
   keeps `textDim`. Stock's colours are fixed, so they do not follow the scheme.
 - Health: the `sky` token (the header band's blue, under its stars; follows every scheme); with Polestar's "Class colour" on (`ui.classAccent`,
   Theme.FollowsClassAccent), a player in their class colour. An enemy in
-  `danger`, a neutral creature in `warning`, a dead, offline or tapped unit
-  in `textMuted`. Incoming heals continue the fill in its own colour, 45%
+  `danger`, a neutral creature in `warning`, each taken `H.DEEP` (0.45) of the
+  way to the ground `bg` (`H.UnitColor(unit, classed, true)`): the guide
+  window, the HUD's model, keeps its strong colours to accents, and a full
+  `danger` fill shouted over the night ground and washed out the outlined
+  name on it (nameplates and tooltips keep the full colours). A dead, offline or tapped unit
+  in `textMuted`. The 1px seam between health and power is the guide window's
+  rule between its parts (`Theme.Wash("divider")`). Incoming heals continue the fill in its own colour, 45%
   toward white at 70%; shields (absorbs) after them in `text` at 55%; heal
   absorbs eat into the fill from its end in `shade` at 55% (the fill
   darkened). End glows, as stock's (`OverAbsorbGlow`,
@@ -106,8 +111,10 @@ words.
   "clamped" flags go straight into `SetAlphaFromBoolean`; a client without it
   shows none.
 - The player's frame as a window head: its health fill is the header band's sky and the sparkle its stars, so the stars go with Polestar's Header band off (`H.Band(H.UNITS)`: `Theme.ShowsBand`, or the unit frames' own "Starlit band"), and the accent rim with its thrown light runs along the frame's top over the bars (`H.Head` with `band = false`, on a frame of ours above the health bar, never on the secure button's own regions; Polestar's Rim setting or the unit frames' own "Accent rim", the house style only). A band of its own under the fill would make missing health read as health, so it has none. The rim is painted on a theme change and a new layout only, never with a health or power event. Scene: `unitframes-head`.
-- Sparkle (the "Sparkle" setting, on): Polestar's night-sky stars
-  (`Theme.Media("band-stars")`) on the player frame only: the whole constellation (band x 655-945, y 12-76) at the bar's right end, filling its full height, unstretched (cropped from its left if the bar is narrower), its left quarter a second texture fading to clear (`SetGradient`), static, in the `star` token with its alpha (Halo and Hearth have none on their band, so
+- Stars (the "Stars" setting, `PolestarUIDB.unitframes.sparkle`: "stars", the default; "band"; "none"; a save from when it was a switch: true is the default, false "none"; `M.Sparkle()`), on the player frame only, in the `star` token with its alpha, static, with Polestar's band (`H.Band(H.UNITS)`):
+  - "stars": five four-pointed stars at the health bar's right end, added (`SetBlendMode("ADD")`), each placed and sized in bar heights (`H.STARS`: x left of the end, y off the middle, size, alpha; tried on the player frame in game) and shown only where it fits on the bar. The art is `Media/star4.tga`: a white copy (alpha kept, each pixel's brightest channel as grey) of the Celestial look's arrow twinkle (Polestar_Skins, `Celestial/Media/Chrome/arrow-particle.tga`), so every look has it and the `star` token tints it.
+  - "band": Polestar's night-sky stars
+  (`Theme.Media("band-stars")`): the whole constellation (band x 655-945, y 12-76) at the bar's right end, filling its full height, unstretched (cropped from its left if the bar is narrower), its left quarter a second texture fading to clear (`SetGradient`); none on a bar under 24 high (Halo and Hearth have none on their band, so
   none here).
 - Missing health (the "Missing health colour" row, a Polestar `kind = "color"` row with `alpha`, path `polestarui.missingHealth`: `{r, g, b, a}`, unset = default): the health track in that colour and opacity via `H.SetTrack(b, a, tint)` (`M.MissingTrack`); repainted on `SETTING_CHANGED` for the path and every `Theme.OnChanged`. Unset: the ground at the frames' alpha, as before. The power bar keeps the ground.
 - Reduce motion (Polestar's `ui.reduceMotion`): bars snap, no glide, and the trail follows at once, no hold (`HUD.lua`).
@@ -252,7 +259,7 @@ pulse; the party pets keep the stock look; a boss with no power shows "0"
 under an empty power bar; range fading is none on the stock ones either.
 
 **Settings** (`/pui unitframes`, a small page of ours,
-`PolestarUIUnitFramesOptions`): 3D portraits, Power text (on), Sparkle, Smooth bars, Damage trail, saved in
+`PolestarUIUnitFramesOptions`): 3D portraits, Power text (on), Stars (a dropdown), Smooth bars, Damage trail, saved in
 `PolestarUIDB.unitframes`. Our settings page's Unit frames tab has them too,
 and "Unit frame places": a Move frames button, then per group "Placed by"
 (Polestar, Edit Mode), its scale (50-200%, per layout) and its width and
@@ -264,8 +271,8 @@ gives the stock frames their mouse, art and bars back at once.
 **HUD kit** (`Modules/HUD.lua`, `ns.HUD`): `H.Bar(parent, trail?)` (secret-safe StatusBar on
 a progress-wash track, with `trail` a damage trail under its fill fed by `H.SetTrail(b, v, snap, on, max)`, or `bg` at an alpha with `H.SetTrack`; skin-aware fill), `H.Segment` (a bar continuing
 another's fill, or eating into it from its end; without a token the caller colours it), `H.SetValue(b, v, smooth)`
-(the client's eased fill), `H.Sparkle`/`H.SizeSparkle`/`H.PaintSparkle`
-(Polestar's band stars over a bar), `H.Head(host, rel, opts)`/`H.PaintHead(h, on, k)` (a shell window's head on a HUD piece: the header band and haze, the accent rim and its light, textures of ours on `host` over `rel`, following `ui.band`, `ui.rim` (or `opts.look`'s own band and rim, `H.Band(look)`/`H.Rim(look)`), the skin; `k` fades it with a ground; chat headers, the damage meter, the player's frame), `H.Text` (outlined HUD text, SetFormattedText only),
+(the client's eased fill), `H.Sparkle`/`H.SizeSparkle`/`H.PaintSparkle(b, on, style)`/`H.SparkleShown`
+(four-pointed stars or Polestar's band stars over a bar), `H.Head(host, rel, opts)`/`H.PaintHead(h, on, k)` (a shell window's head on a HUD piece: the header band and haze, the accent rim and its light, textures of ours on `host` over `rel`, following `ui.band`, `ui.rim` (or `opts.look`'s own band and rim, `H.Band(look)`/`H.Rim(look)`), the skin; `k` fades it with a ground; chat headers, the damage meter, the player's frame), `H.Text` (outlined HUD text, SetFormattedText only),
 `H.Ground`/`H.PaintGround` (`g.look`: its look group), `H.Edge(look)`/`H.PaintEdge(e, on, look)`/`H.PaintTint(e, on, look, r, g, b, a)` (the group's border on a HUD edge: Polestar's window border, or the group's override; colour, size as a window's, off), `H.ShadowColor(look)`/`H.Shadow(f, rel, out)`/`H.PaintShadow(s, on, ground, look)` (the window shadow round a piece, as the window painter's), `H.GroundAlpha(look)` (the group's ground opacity), `H.Own`/`H.Seed` (a group's override, its start from Polestar's look), `H.Portrait(parent, bare)`/`H.SetPortrait` (square 3D well, framed before it shows: `H.Framed`),
 `H.ClassColor` (secret-safe), `H.UnitColor`, `H.PowerColor`.
 

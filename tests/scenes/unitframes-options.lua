@@ -9,6 +9,6 @@ assert(PolestarUIUnitFramesOptions.sparkle and PolestarUIUnitFramesOptions.smoot
 stub.cvars.statusText = "1"
 stub.fire("CVAR_UPDATE", "statusText")
 assert(not PolestarUIPlayerFrame.portrait:IsShown(), "no portrait")
-assert(not PolestarUIPlayerFrame.Health.Sparkle:IsShown(), "sparkle off")
+assert(not PolestarUI.HUD.SparkleShown(PolestarUIPlayerFrame.Health), "sparkle off")
 stub.fire("UNIT_HEALTH", "player")
 assert(PolestarUIPlayerFrame.Health.interpolation == Enum.StatusBarInterpolation.Immediate, "smooth bars off")

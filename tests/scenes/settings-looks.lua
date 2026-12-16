@@ -51,7 +51,7 @@ local function rim(f) return art(f, "white", "OVERLAY") end
 local function shadow(f) return art(f, "shadow") end
 local function playerRim() local n = 0 for _, t in ipairs(P.head.rim) do if t:IsVisible() then n = n + 1 end end return n end
 local function alpha(t) return select(4, t:GetVertexColor()) end
-local function all() return band(dock) == 1 and rim(dock) == 4 and shadow(dock) == 16 and band(box) == 1 and rim(box) == 4 and shadow(box) == 16 and playerRim() == 4 and shadow(P) == 16 and P.Health.Sparkle:IsShown() end
+local function all() return band(dock) == 1 and rim(dock) == 4 and shadow(dock) == 16 and band(box) == 1 and rim(box) == 4 and shadow(box) == 16 and playerRim() == 4 and shadow(P) == 16 and PolestarUI.HUD.SparkleShown(P.Health) end
 assert(all(), "not Polestar's head and shadow on all three to start with")
 local ground = T.GroundAlpha()
 assert(near(alpha(P.Ground.fill), ground), "the player's ground is not Polestar's")
@@ -65,7 +65,7 @@ assert(all() and not chat["Starlit band"].disabled(), "turning the override on c
 chat["Starlit band"].set(false)
 stub.advance(0.3)
 assert(band(dock) == 0 and rim(dock) == 4 and shadow(dock) == 16, "the chat's band stays (or its rim or shadow went with it)")
-assert(band(box) == 1 and P.Health.Sparkle:IsShown(), "the chat's band took the meter's, or the player's stars")
+assert(band(box) == 1 and PolestarUI.HUD.SparkleShown(P.Health), "the chat's band took the meter's, or the player's stars")
 assert(T.ShowsBand() and H.Band(H.FRAMES) and not PolestarUIDB.hudLook.frames, "the chat's band wrote Polestar's setting or the Frames look")
 
 -- The damage meter: its shadow off and a white border, alone.
@@ -89,10 +89,10 @@ assert(playerRim() == 0 and rim(dock) == 4 and rim(box) == 4, "the player's rim 
 assert(near(alpha(P.Ground.fill), 0.3) and near(H.GroundAlpha(H.CHAT), ground) and near(H.GroundAlpha(H.FRAMES), ground), "the unit frames' ground is not their own, or the others took it")
 units["Starlit band"].set(false)
 stub.advance(0.3)
-assert(not P.Health.Sparkle:IsShown() and band(box) == 1, "the player's stars stay with the unit frames' band off")
+assert(not PolestarUI.HUD.SparkleShown(P.Health) and band(box) == 1, "the player's stars stay with the unit frames' band off")
 units["Starlit band"].set(nil) -- a row's reset: Polestar's value now
 stub.advance(0.3)
-assert(P.Health.Sparkle:IsShown() and PolestarUIDB.hudLook.unitframes.band == true, "a row's reset is not Polestar's value")
+assert(PolestarUI.HUD.SparkleShown(P.Health) and PolestarUIDB.hudLook.unitframes.band == true, "a row's reset is not Polestar's value")
 -- Polestar's own settings still rule what an override leaves alone... and no longer what it holds.
 Polestar.Set("ui.rim", false)
 stub.advance(0.3)

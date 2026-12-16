@@ -21,10 +21,20 @@ assert(P.Health.interpolation == Enum.StatusBarInterpolation.ExponentialEaseOut,
 assert(P.Power.interpolation == Enum.StatusBarInterpolation.ExponentialEaseOut, "power eased")
 stub.fire("PLAYER_TARGET_CHANGED")
 assert(T.Health.interpolation == Enum.StatusBarInterpolation.Immediate, "a new target snaps")
--- The sparkle: Polestar's band stars, static over the health bar, in the star token.
+-- The sparkle: by default Celestial's four-pointed stars (Media/star4), static at the health bar's right end, added, in the star token.
 local S = P.Health.Sparkle
 assert(not T.Health.psSpark and not F.Health.psSpark, "stars on the player frame only")
-assert(S:IsShown() and S.texture:find("band%-stars") and not S.mask and not S.animGroups, "static stars on the bar")
+local lit = 0
+for _, t in ipairs(S.stars) do
+	if t:IsShown() then lit = lit + 1; assert(t.texture:find("star4") and not t.animGroups, "a star is not the four-pointed one, or moves") end
+end
+assert(lit >= 3 and not S:IsShown(), "the default sparkle is not the four-pointed stars: " .. lit)
+-- "Band constellation": Polestar's band stars instead.
+PolestarUI.modules.unitframes.SetOption("sparkle", "band")
+assert(S:IsShown() and S.texture:find("band%-stars") and not S.mask and not S.animGroups and not S.stars[1]:IsShown(), "static band stars on the bar")
+-- A save from when it was a switch: on is the default.
+PolestarUI.modules.unitframes.SetOption("sparkle", true)
+assert(S.stars[1]:IsShown() and not S:IsShown(), "a saved 'on' is not the default stars")
 -- The power cost of a cast, from its start till it ends.
 stub.spellCosts = { [2061] = { { type = 0, cost = 600 } } }
 stub.casting = { spellID = 2061 }
