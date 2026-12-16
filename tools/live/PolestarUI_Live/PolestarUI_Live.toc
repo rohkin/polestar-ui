@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Polestar: UI Live
+## Notes: Dev tool: runs the commands tools/live.js sends and answers through screenshots. Not shipped.
+## OptionalDeps: PolestarUI, !BugGrabber
+## SavedVariables: PolestarUILiveDB
+
+Live.lua
+Boot.lua

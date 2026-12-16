@@ -3,3 +3,5 @@ tests/golden/*.actual.svg
 .claude/settings.local.json
 .claude/worktrees/
 screenshots/game/
+tools/live/slots/
+tools/live/PolestarUI_Live/Boot.lua

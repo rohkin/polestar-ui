@@ -20,6 +20,7 @@
     "crop": "node tools/look.js crop",
     "rec:start": "node tools/look.js rec",
     "rec:stop": "node tools/look.js stop",
-    "rec:sheet": "node tools/look.js sheet"
+    "rec:sheet": "node tools/look.js sheet",
+    "live": "node tools/live.js"
   }
 }
