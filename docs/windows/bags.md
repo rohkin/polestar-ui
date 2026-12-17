@@ -11,18 +11,32 @@ Made with the `stock-to-polestar` skill.
   `ns.Compact`, `ns.TopNav(f, {})` for the search ("Search the bags",
   `C_Container.SetItemSearch`; closing ours clears it only if ours set it).
   Height fits every slot, never a scrollbar: on a screen too short it takes more columns, then smaller wells (see Fit).
-- **Band:** "Bags", subtitle "Name · n of m free." (`ns.PlayerText`, free
-  and total over the backpack and bags 1-4, counted from empty slots, so no
-  secret free count is read).
-- **Tab row:** the equipped bags (backpack, bags 1-4, reagent bag; 28px
-  wells, icon and `SetInventoryItem` tooltip only) at the left, the search
-  right of them (its width 120-200, whatever room the strip leaves: 132 at
-  the narrowest, 11 columns of 28px wells, so the strip never moves under
-  it). No row of its own in the body; the grid starts 16 under the tab row.
-  The money (`ns.Money`) is the footer's right end, Clean up its left.
+- **The guide window's look inside (the player's pick, 2026-12-17, "B: window
+  kept, guide inside", after the damage meter's and the chat's pass):** the
+  shell's band, title and tab row stay a window's; below them the guide's
+  progress line, gold headings, free space as words and a plain footer row.
+- **Band:** "Bags", subtitle the player's name (`ns.PlayerText`); the free
+  count moved to the space line.
+- **Tab row:** two toggles at the left (`W.IconButton`, 24, glyphs
+  `icon-collect` "Bag slots" and `key` "Keyring"; gold while on,
+  `W.SetIconState`; `PolestarUIDB.bags.slots` / `.keys`, both off at first,
+  as other bag addons keep them): the equipped bags (backpack, bags 1-4,
+  reagent bag; 28px wells, icon and `SetInventoryItem` tooltip only) show
+  right of them only while "Bag slots" is on; "Keyring" puts the keyring in
+  the grid (greyed while the game has no keyring for you). The search at
+  the right (its width 120-200, whatever room the toggles and a shown strip
+  leave).
+- **Space line:** under the tab row, the guide window's progress line
+  (`W.ProgressLine`, 3 high, accent fill) across the grid's width, 14 over
+  it (`LINE_GAP`), "n of m used" (the count in `text`, the rest muted) over
+  its left end and "n free" over its right (`f.psUsed`, `f.psFreeLine`,
+  `f.psLine`): free and total over the backpack and bags 1-4, counted from
+  empty slots, so no secret free count is read; the reagent bag and the
+  keyring are not in it. The grid starts 46 under the tab row (`TOP`).
+  The money (`ns.Money`) is the footer's right end, "Clean up ›" its left.
 - **Grid (combined, `combinedBags` 1):** one grid: backpack and bags 1-4,
   then the reagent bag on a new row, then the keyring (while
-  `C_ActionBar.ShouldShowKeyring()` and `showKeyring`) on a new row
+  `C_ActionBar.ShouldShowKeyring()`, `showKeyring` and its toggle) on a new row
   (deviation: stock gives the reagent bag and keyring frames of their own in
   this look too).
 - **Separate (`combinedBags` 0), a window per bag as stock's
@@ -30,7 +44,10 @@ Made with the `stock-to-polestar` skill.
   footer per bag were far too big): not a `W.Shell` but a plain frame of
   ours, `Theme.Skin(f, "window")`, on the Menu scale (`ui.menuScale` x
   `W.SETTINGS_SCALE_BASE`, followed on `SETTING_CHANGED`): a 24 head (the
-  shell's band and rim through `H.Head`, repainted on `Theme.OnChanged`; the
+  guide window's plain head since 2026-12-17: no band or rim, the guide's
+  divider along its foot, `f.psRule`, `Theme.Wash("divider")`, BORDER 6,
+  repainted on `Theme.OnChanged`; the "..." menu and Clean up glyphs gold; the
+  grid 6 under it; the
   bag's name, `C_Container.GetBagName`, in `label`, on a button doing the
   stock portrait's job (below); a 20 close; while unlocked dragged by the
   head or the name with `StartMoving`, dropped as `TOPLEFT` off UIParent's
@@ -91,7 +108,7 @@ Made with the `stock-to-polestar` skill.
   right-click on a strip bag opens that bag's menu (stock's combined
   portrait lists every bag as a submenu); the strip's tooltip lists its
   filters too. Not built: the stock portrait's filter icon.
-- **Footer:** "Clean up" at the left (`UI_BAG_SORTING_01`, `C_Container.SortBags`), the money at the right.
+- **Footer:** "Clean up ›" at the left, a gold `W.Link` as the guide window's links (`f.psClean`; `UI_BAG_SORTING_01`, `C_Container.SortBags`; no footer button), the money at the right.
 - **"..." menu:** "Combine bags" / "Separate bags" (`combinedBags`), on the
   combined window and the separate backpack's, then "Use game window" (live: ours closes, the game's keys
   and bag bar show the stock bags at once). Switching is live, as
@@ -169,15 +186,29 @@ Made with the `stock-to-polestar` skill.
   grid takes its own rows. The wells are the same stock template wells
   (rule 18), only placed elsewhere; a well not placed is hidden after the
   pass (one shown again in the same pass never runs its `OnHide`).
-- **Free tile (phase 2):** the Empty group shows one tile per kind of bag
-  (bags 0-4, the reagent bag, the keyring), each the first empty slot of
-  its kind (a real template well: an item dropped or clicked on it goes in
-  that slot), its count and "free" on a frame of ours; the other empty
-  slots are hidden. Tooltip: "n free", which bag. The heading counts every
-  free slot. Repainted in place (`BAG_UPDATE_DELAYED`), only the counts
-  change; in combat an item landing on the tile shows there (count hidden)
-  and no other slot takes its place until the next grouping. Slots emptied
-  while the window shows stay gaps in their group (as phase 1).
+- **Free entries (phase 2; words since 2026-12-17):** the Empty group shows
+  one entry per kind of bag (bags 0-4, the reagent bag; the keyring has
+  none), each the first empty slot of its kind (a real template well: an
+  item dropped or clicked on it goes in that slot) drawn as words on one
+  line, 12 apart: the count in `text`, then "bags" / "reagent bag" muted
+  (`psFreeN`, `psFreeWord`, on a frame of ours on the holder). The well
+  stays under the words, alpha 0 (`psFreeShown`; `paintSearch` keeps it
+  so) and sized to them (20 high, on the wells' middle); the other empty
+  slots are hidden. Tooltip: "n free", which bag; the word lights on hover.
+  Repainted in place (`BAG_UPDATE_DELAYED`), only the counts change; in
+  combat an item landing on the entry shows there as a well again (the
+  words hidden) and no other slot takes its place until the next grouping.
+  Slots emptied while the window shows stay gaps in their group (as phase 1).
+- **Headings (2026-12-17):** in the accent, as the guide window's section
+  heads (a group's own colour if set, muted while folded; Empty in `text`),
+  with no count.
+- **The keyring in categories:** shown only with its toggle, no category's:
+  its keys under a plain "Keyring" heading of their own, last (`keyHead`,
+  no menu; with no keys on it, the heading alone, muted), its empty slots
+  hidden and counted nowhere. The bag bar's
+  keyring button (combined) is that toggle: it shows the keys and opens the
+  window, or hides them if they show; switching to combined with the
+  keyring's window open turns the toggle on.
 - **Groups the player shapes (phase 2, `PolestarUIDB.bags`: `custom`
   {key = {name, search}}, `pins` {itemID = key}, `names` {key = name},
   `collapsed` {key = true}, `order` {keys}; `ns.BagsDB()` makes the

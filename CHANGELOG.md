@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Bags: the inside of the window follows the guide window's look. Under the tab row, the space you've used is a thin gold progress line with "63 of 76 used" and "13 free" over it. Group headings are gold and show no count. Free space reads as words ("13 bags", "14 reagent bag"), and you can still drop an item on them. Clean up is a gold link in the footer. Your bag slots and the keyring are now toggles at the left of the tab row, both off at first, and the keyring's slots no longer count as free space. The one-window-per-bag look gets a plain head with the guide's divider and gold buttons.
 - Chat: in the guide window's look, as the damage meter. Its head is a plain row (no starlit band) with the guide's divider under the tabs, the side buttons are gold in their own column, and while you type the edit box is a footer row of the same panel. At rest it is just its messages on the world and the selected tab, faint: "Fade chat when idle" is now on by default (off in the Chat tab keeps it fully shown).
 - The experience bar is redrawn as the guide window's progress line: a thin gold line with no box, rested shown as a fainter run ahead of it, and one line of text under it (your level; percent, what's left to the next level, rested).
 - Polestar's guide-level mark on the experience bar is a short tick on the new line, its "Guide: 50" text at the end of the line's text row.

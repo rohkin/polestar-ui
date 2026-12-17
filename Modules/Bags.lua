@@ -17,8 +17,13 @@ local NAME = "PolestarUIBags"
 local COLS, SIZE, GAP = 11, 36, 4 -- Bank's grid
 local BAG_COLS, BAG_PAD, BAG_HEAD = 4, 8, 24 -- a separate bag's window: the stock ContainerFrame's 4 columns, a slim head
 local SEARCH_H, MONEY_H = 22, 16 -- the backpack window's search row and money line
-local STRIP = 28 -- the equipped bags' wells, on the tab row left of the search
-local TOP = 16 -- the grid starts under the tab row
+local STRIP = 28 -- the equipped bags' wells, on the tab row right of their toggles, left of the search
+local TOGGLE = 24 -- the tab row's toggles (bag slots, keyring): gold glyphs, as the guide window's
+-- The space line (the guide window's progress line, docs/windows/bags.md):
+-- "n of m used" and "n free" over a LINE_H line across the grid's width,
+-- LINE_GAP over the grid; the grid starts TOP under the tab row.
+local LINE_H, LINE_GAP, LINE_TEXT = 3, 14, 6
+local TOP = 46
 local SIZES, SCREEN_MARGIN = { SIZE, 32, 28 }, 60 -- the well sizes the combined window shrinks through to fit the screen, the room kept clear of its edges
 local SPACING, COLUMN_GAP, OFFSET_Y = 8, 11, 85 -- UpdateContainerFrameAnchors' stack
 local HEAD_H, SECTION_GAP = W.PLAIN_SECTION_H or 30, 8 -- a category's heading, the room under its wells
@@ -30,7 +35,8 @@ local Cat = ns.BagCategories
 -- Categories the player shapes (BagCategories.lua): custom groups
 -- ({ name, search } by key), pins (item ID -> group), renamed built-ins, the
 -- collapsed groups, their heading colours and hidden groups, and the order (a list of keys; nil: the default).
-local DEFAULTS = { view = "grid", columns = COLS, ilvl = true, sellJunk = false }
+-- `slots`, `keys`: the tab row's toggles show the equipped bags and the keyring (both off at first).
+local DEFAULTS = { view = "grid", columns = COLS, ilvl = true, sellJunk = false, slots = false, keys = false }
 local TABLES = { "custom", "pins", "names", "collapsed", "colors", "hidden" }
 local filled
 function ns.BagsDB()
@@ -63,6 +69,8 @@ local dirty = { [0] = true, true, true, true, true, true, [-2] = true }
 
 local function combined() return GetCVar("combinedBags") ~= "0" end
 local function keyring() return C_ActionBar.ShouldShowKeyring() and GetCVarBool("showKeyring") end
+-- The combined window holds the keyring only while its toggle is on (the player's pick, 2026-12-17).
+local function keysShown() return keyring() and ns.BagsDB().keys end
 
 local function numSlots(bag)
 	if bag == KEYRING_CONTAINER then return GetKeyRingSize() end
@@ -85,7 +93,7 @@ local function groups(v)
 	local held = {}
 	for bag = 0, Constants.InventoryConstants.NumBagSlots do held[#held + 1] = bag end
 	local out = { held, { Constants.InventoryConstants.NumBagSlots + 1 } }
-	if keyring() then out[#out + 1] = { KEYRING_CONTAINER } end
+	if keysShown() then out[#out + 1] = { KEYRING_CONTAINER } end
 	return out
 end
 
@@ -196,7 +204,8 @@ local function paintSearch(w, it)
 		if not f then return end
 		miss = not query(f)
 	end
-	UIParent.SetAlpha(w, miss and 0.25 or 1)
+	-- A free entry's well stays under its words, unseen (paintFree).
+	UIParent.SetAlpha(w, w.psFreeShown and 0 or miss and 0.25 or 1)
 end
 
 -- A weapon's or armor's item level, nil for anything else or not known yet
@@ -301,34 +310,59 @@ local function putWell(w, h, grid, x, y, size)
 	w.psNew:SetFrameLevel(w:GetFrameLevel() + 3)
 	w.psFree = nil
 	if w.psFreeText then w.psFreeText:Hide() end
+	if w.psFreeShown then w.psFreeShown = nil; UIParent.SetAlpha(w, 1) end
 	w:Show()
 end
 
--- The free tile: an empty slot of its kind standing for all of them (the
--- rest hidden), "n free" on it; an item dropped on it goes in that slot.
-local FREE_TIP = { "Free slots in your bags.", "Free slots in the reagent bag.", "Free slots on the keyring." }
-local function paintFree(w, n)
+-- The free entry: an empty slot of its kind standing for all of them (the
+-- rest hidden), as words in the guide window's look ("13 bags": the count,
+-- then the kind muted), the player's pick (2026-12-17). The slot's well stays
+-- under the words, unseen and as wide as them, so an item dropped or clicked
+-- there goes in that slot; one that lands in it (in combat, before the next
+-- grouping) shows as a well again, the words hidden. The keyring has none.
+local FREE_WORD = { "bags", "reagent bag" }
+local FREE_TIP = { "Free slots in your bags.", "Free slots in the reagent bag." }
+local FREE_H = 20
+local function paintFree(w, n, size)
 	if not w.psFreeText then
-		-- A frame of ours: the count and "free" show and hide together.
-		w.psFreeText = CreateFrame("Frame", nil, w)
-		w.psFreeText:SetAllPoints(w)
-		w.psFreeN = W.Text(w.psFreeText, "number", "text")
-		w.psFreeN:SetPoint("CENTER", w, "CENTER", 0, 6)
-		local word = W.Text(w.psFreeText, "caption", "textMuted")
-		word:SetPoint("CENTER", w, "CENTER", 0, -7)
-		word:SetText("free")
+		-- A frame of ours on the grid (the well's own alpha is 0): count and word together.
+		local t = CreateFrame("Frame", nil, w:GetParent())
+		w.psFreeText = t
+		w.psFreeN = W.Text(t, "number", "text")
+		w.psFreeN:SetPoint("LEFT", t, "LEFT", 0, 0)
+		w.psFreeWord = W.Text(t, "label", "textMuted")
+		w.psFreeWord:SetPoint("LEFT", w.psFreeN, "RIGHT", 4, 0)
 		w:HookScript("OnEnter", function(self)
-			if not self.psFree or C_Container.GetContainerItemInfo(self.psBag, self.psSlot) then return end
+			if not self.psFreeShown then return end
+			W.Color(self.psFreeWord, "text")
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(("%d free"):format(self.psFreeCount or 0))
 			GameTooltip:AddLine(FREE_TIP[self.psFree] or FREE_TIP[1], nil, nil, nil, true)
 			ns.TooltipHint("Drop an item here to put it in.")
 			GameTooltip:Show()
 		end)
+		w:HookScript("OnLeave", function(self) W.Color(self.psFreeWord, "textMuted") end)
 	end
+	local t = w.psFreeText
+	t:SetParent(w:GetParent())
+	t:SetFrameLevel(w:GetFrameLevel() + 1)
+	t:ClearAllPoints()
+	t:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+	t:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
 	w.psFreeCount = n
 	w.psFreeN:SetText(n)
-	w.psFreeText:SetShown(not C_Container.GetContainerItemInfo(w.psBag, w.psSlot))
+	w.psFreeWord:SetText(FREE_WORD[w.psFree] or FREE_WORD[1])
+	local held = C_Container.GetContainerItemInfo(w.psBag, w.psSlot)
+	w.psFreeShown = not held or nil
+	t:SetShown(not held)
+	if held then
+		w:SetSize(size, size)
+		paintSearch(w, held)
+	else
+		w:SetSize(math.floor(w.psFreeN:GetStringWidth() + 4 + w.psFreeWord:GetStringWidth() + 0.5), FREE_H)
+		UIParent.SetAlpha(w, 0)
+	end
+	return w:GetWidth()
 end
 
 local rethink, headMenu, pinTo
@@ -383,12 +417,18 @@ local function makeHead(grid, k)
 	return head
 end
 
+-- The keyring's heading in categories (shown by its toggle): plain, no menu.
+local keyHead
+
 -- Categories: every slot painted, then laid out under its group's heading (in
 -- Cat.Order, the group's slots in bag order). Groups pack side by side, a
 -- row of them as wide as the grid, each as wide as its wells (its heading's
 -- text at least); one wider than the grid takes its own rows. Empty slots
--- show as one free tile per kind (bags, reagent bag, keyring); a folded
--- group its heading alone. Grouped first when out of combat; in combat by
+-- show as one free entry per kind (bags, reagent bag: words, paintFree); a
+-- folded group its heading alone. The keyring (while its toggle shows it) is
+-- no category's: its keys under a "Keyring" heading of their own, last, its
+-- empty slots hidden and never counted. Headings carry no count (the
+-- player's pick, 2026-12-17). Grouped first when out of combat; in combat by
 -- the last grouping (a slot never grouped: Other, or Empty). Returns as `layout`.
 local function layoutGroups(v)
 	local grid, cols, size = v.grid, v.cols, v.size or SIZE
@@ -396,7 +436,7 @@ local function layoutGroups(v)
 	local was = v.has
 	v.has = {}
 	local lists, free, total = {}, 0, 0
-	local tiles, freeBy = {}, {}
+	local tiles, freeBy, keys = {}, {}, {}
 	for g, bags in ipairs(groups(v)) do
 		for _, bag in ipairs(bags) do
 			local h = holder(bag, grid)
@@ -409,21 +449,27 @@ local function layoutGroups(v)
 					total = total + 1
 					if not it then free = free + 1 end
 				end
-				local c = slotCat[key(bag, slot)] or (it and "other" or "empty")
-				if not Cat.Exists(c) then c = it and "other" or "empty" end -- a group deleted since
-				w.psCat, w.psKind = c, g
-				if c == "empty" then
-					freeBy[g] = (freeBy[g] or 0) + 1
-					if not tiles[g] then tiles[g] = w end
+				w.psKind = g
+				if bag == KEYRING_CONTAINER then
+					w.psCat = "keyring"
+					if it then keys[#keys + 1] = w end
 				else
-					lists[c] = lists[c] or {}
-					lists[c][#lists[c] + 1] = w
+					local c = slotCat[key(bag, slot)] or (it and "other" or "empty")
+					if not Cat.Exists(c) then c = it and "other" or "empty" end -- a group deleted since
+					w.psCat = c
+					if c == "empty" then
+						freeBy[g] = (freeBy[g] or 0) + 1
+						if not tiles[g] then tiles[g] = w end
+					else
+						lists[c] = lists[c] or {}
+						lists[c][#lists[c] + 1] = w
+					end
 				end
 			end
 			for slot = n + 1, #wells[bag] do wells[bag][slot]:Hide() end
 		end
 	end
-	for g = 1, #groups(v) do
+	for g = 1, 2 do
 		if tiles[g] then
 			lists.empty = lists.empty or {}
 			lists.empty[#lists.empty + 1] = tiles[g]
@@ -435,45 +481,72 @@ local function layoutGroups(v)
 	local db = ns.BagsDB()
 	local width, step = cols * (size + GAP) - GAP, size + GAP
 	local x, y, rowH, placed, shown = 0, 0, 0, {}, {}
+	local function place(head, list, text, color, folded, wordy)
+		head:SetHeight(HEAD_H)
+		W.SetSection(head, text)
+		W.Color(head.Text, folded and "textMuted" or color)
+		local n = folded and 0 or #list
+		local textW = head.Text:GetStringWidth()
+		local bw, bh, c
+		if wordy then -- the free entries: words on one line, HGAP apart
+			bw = 0
+			for i = 1, n do
+				local w = list[i]
+				w.psFree = w.psKind
+				bw = bw + (i > 1 and HGAP or 0) + paintFree(w, freeBy[w.psKind], size)
+			end
+			bw = math.max(bw, math.ceil(textW))
+			bh = HEAD_H + (n > 0 and math.max(FREE_H, size) or 0)
+		else
+			c = math.min(cols, math.max(n, math.ceil((textW + GAP) / step)))
+			bw = c * step - GAP
+			bh = HEAD_H + (n > 0 and math.ceil(n / c) * step - GAP or 0)
+		end
+		if x > 0 and x + bw > width then
+			x, y, rowH = 0, y + rowH + SECTION_GAP, 0
+		end
+		head:ClearAllPoints()
+		head:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -y)
+		head:SetWidth(bw)
+		head:Show()
+		local wx = x
+		for i = 1, n do
+			local w = list[i]
+			if wordy then
+				local ww, wh = w:GetSize()
+				putWell(w, holders[w.psBag], grid, wx, y + HEAD_H + math.floor((size - FREE_H) / 2), size) -- the words on the wells' middle
+				w:SetSize(ww, wh) -- putWell squares it: the entry keeps its words' size
+				w.psFree = w.psKind
+				paintFree(w, freeBy[w.psKind], size)
+				wx = wx + w:GetWidth() + HGAP
+			else
+				putWell(w, holders[w.psBag], grid, x + ((i - 1) % c) * step, y + HEAD_H + math.floor((i - 1) / c) * step, size)
+			end
+			shown[w] = true
+		end
+		x, rowH = x + bw + HGAP, math.max(rowH, bh)
+	end
 	for _, k in ipairs(Cat.Order()) do
 		local list = lists[k]
 		if list then
-			local head = heads[k] or makeHead(grid, k)
-			local folded = db.collapsed[k]
-			local count = k == "empty" and (freeBy[1] or 0) + (freeBy[2] or 0) + (freeBy[3] or 0) or #list
-			W.SetSection(head, Cat.Name(k), count)
-			W.Color(head.Text, folded and "textMuted" or Cat.Color(k) or "text")
-			local n = folded and 0 or #list
-			local textW = head.Text:GetStringWidth() + 12 + head.Count:GetStringWidth()
-			local c = math.min(cols, math.max(n, math.ceil((textW + GAP) / step)))
-			local bw = c * step - GAP
-			local bh = HEAD_H + (n > 0 and math.ceil(n / c) * step - GAP or 0)
-			if x > 0 and x + bw > width then
-				x, y, rowH = 0, y + rowH + SECTION_GAP, 0
-			end
-			head:ClearAllPoints()
-			head:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -y)
-			head:SetWidth(bw)
-			head:Show()
-			for i = 1, n do
-				local w = list[i]
-				putWell(w, holders[w.psBag], grid, x + ((i - 1) % c) * step, y + HEAD_H + math.floor((i - 1) / c) * step, size)
-				shown[w] = true
-				if k == "empty" then
-					w.psFree = w.psKind
-					paintFree(w, freeBy[w.psKind])
-				end
-			end
-			x, rowH = x + bw + HGAP, math.max(rowH, bh)
+			place(heads[k] or makeHead(grid, k), list, Cat.Name(k), Cat.Color(k) or (k == "empty" and "text" or "accent"), db.collapsed[k], k == "empty")
 			placed[k] = true
 		end
 	end
 	for k, head in pairs(heads) do if not placed[k] then head:Hide() end end
+	if keysShown() then -- an empty keyring: its heading alone, muted, so the toggle shows it took
+		if not keyHead then keyHead = W.SectionHeader(grid, { plain = true }) end
+		keyHead:SetParent(grid)
+		place(keyHead, keys, KEYRING or "Keyring", #keys > 0 and "accent" or "textMuted")
+	elseif keyHead then
+		keyHead:Hide()
+	end
 	-- Hidden only now: a well shown again in the same pass never runs its OnHide.
 	for bag in pairs(v.has) do
 		for slot = 1, laid[bag] do if not shown[wells[bag][slot]] then wells[bag][slot]:Hide() end end
 	end
 	v.f.psHeads = heads
+	v.f.psKeyHead = keyHead
 	v.tiles = tiles
 	grid:SetHeight(math.max(1, y + rowH))
 	return free, total
@@ -485,7 +558,10 @@ end
 -- stay where they are (the caller knows the grid still fits: `fits`).
 local function layout(v, place)
 	if place and catView(v) then return layoutGroups(v) end
-	if place and v.key == "main" then for _, h in pairs(heads) do h:Hide() end end
+	if place and v.key == "main" then
+		for _, h in pairs(heads) do h:Hide() end
+		if keyHead then keyHead:Hide() end
+	end
 	local grid, cols, size = v.grid, v.cols, v.size or SIZE
 	local i, free, total, freeBy = 0, 0, 0, {}
 	local was = v.has
@@ -518,11 +594,8 @@ local function layout(v, place)
 		-- Never 0 high (docs/CLIENT.md, rule 12).
 		grid:SetHeight(math.max(1, math.ceil(i / cols) * (size + GAP) - GAP))
 	elseif catView(v) then
-		-- Repainted in place: the free tiles' counts (no tile moves).
-		for g, w in pairs(v.tiles or {}) do if w.psFree then paintFree(w, freeBy[g] or 0) end end
-		if heads.empty and heads.empty:IsShown() then
-			W.SetSection(heads.empty, Cat.Name("empty"), (freeBy[1] or 0) + (freeBy[2] or 0) + (freeBy[3] or 0))
-		end
+		-- Repainted in place: the free entries' counts (no entry moves).
+		for g, w in pairs(v.tiles or {}) do if w.psFree then paintFree(w, freeBy[g] or 0, size) end end
 	end
 	return free, total
 end
@@ -623,6 +696,8 @@ local function relook()
 	local bags = openBags()
 	closeAll()
 	look = combined()
+	-- An open keyring stays open: combined, its toggle goes on.
+	if look then for _, bag in ipairs(bags) do if bag == KEYRING_CONTAINER then ns.BagsDB().keys = true end end end
 	table.sort(bags, function(a, b) return (a < 0 and 99 or a) < (b < 0 and 99 or b) end)
 	for _, bag in ipairs(bags) do openBag(bag) end
 end
@@ -950,16 +1025,44 @@ local function buildMain()
 	ns.Plain(f)
 	ns.Compact(f)
 	ns.TopNav(f, {}, nil, function() end) -- the search onto the tab row
+	-- The tab row's toggles (the player's pick, 2026-12-17, as other bag addons
+	-- do): the equipped bags and the keyring show only while theirs is on, the
+	-- glyph gold then (W.SetIconState), as the guide window's.
+	local function toggle(icon, field, tip)
+		return W.IconButton(f.TabRow, icon, TOGGLE, tip, function()
+			local db = ns.BagsDB()
+			db[field] = not db[field]
+			relayout(v)
+			restack()
+		end, 14)
+	end
+	f.psSlots = toggle("icon-collect", "slots", "Bag slots")
+	f.psSlots:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad - 4, 0)
+	f.psKeys = toggle("key", "keys", KEYRING or "Keyring")
+	f.psKeys:SetPoint("LEFT", f.psSlots, "RIGHT", 2, 0)
 	strip = ns.ItemGrid(f.TabRow, 6, STRIP, 4)
-	strip:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad, 0)
+	strip:SetPoint("LEFT", f.psKeys, "RIGHT", 8, 0)
 	f.psStrip = strip
 	v.money = ns.Money(f.Footer) -- bottom right, across from Clean up
 	v.money:SetPoint("RIGHT", f.Footer, "RIGHT", -f.psPad, 0)
 	f.psMoney = v.money
+	-- Clean up as the guide window's links ("Go back for it ›"): gold words, no button.
+	f.psClean = W.Link(f.Footer, "Clean up ›", cleanUp)
+	f.psClean.psTip = "Sorts your bags, as the game's Clean up."
+	f.psClean:SetPoint("LEFT", f.Footer, "LEFT", f.psPad, 0)
 	v.grid = CreateFrame("Frame", nil, f.Body)
 	v.grid:SetSize(v.cols * (SIZE + GAP) - GAP, 1)
 	v.grid:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -TOP)
 	f.psGrid = v.grid
+	-- The space line: the guide window's progress line for the slots used.
+	v.line = W.ProgressLine(f.Body, LINE_H)
+	v.line:SetPoint("BOTTOMLEFT", v.grid, "TOPLEFT", 0, LINE_GAP)
+	v.line:SetPoint("BOTTOMRIGHT", v.grid, "TOPRIGHT", 0, LINE_GAP)
+	v.used = W.Text(f.Body, "label", "textMuted")
+	v.used:SetPoint("BOTTOMLEFT", v.line, "TOPLEFT", 0, LINE_TEXT)
+	v.free = W.Text(f.Body, "label", "textMuted")
+	v.free:SetPoint("BOTTOMRIGHT", v.line, "TOPRIGHT", 0, LINE_TEXT)
+	f.psLine, f.psUsed, f.psFreeLine = v.line, v.used, v.free
 	return v
 end
 
@@ -1005,9 +1108,18 @@ local function buildBag(k)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 	end)
-	local band = H.Head(f, head)
-	H.PaintHead(band, true)
-	Theme.OnChanged(function() H.PaintHead(band, true) end)
+	-- The guide window's plain head (the player's pick, 2026-12-17, as the
+	-- meter's and the chat's): no starlit band or rim, the guide's divider
+	-- along its foot, the glyphs gold.
+	f.psRule = ns.Crisp(H.Tex(f, "BORDER", 6))
+	f.psRule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 1, 0)
+	f.psRule:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -1, 0)
+	local function paintRule()
+		f.psRule:SetHeight(Theme.Pixel(f))
+		f.psRule:SetVertexColor(Theme.Wash("divider"))
+	end
+	paintRule()
+	Theme.OnChanged(paintRule)
 	f.Close = W.IconButton(head, "close", 20, "Close", function() f:Hide() end, 10)
 	f.Close:SetPoint("RIGHT", head, "RIGHT", -4, 0)
 	local right = f.Close
@@ -1020,6 +1132,7 @@ local function buildBag(k)
 				tip = "The game's own bags open in their place. Type /pui bags on to come back." }
 			W.ShowMenu(self, items, { minWidth = 200, short = true })
 		end, 12)
+		W.SetIconState(f.psMenu, true)
 		f.psMenu:SetPoint("RIGHT", f.Close, "LEFT", -2, 0)
 		right = f.psMenu
 	end
@@ -1039,7 +1152,7 @@ local function buildBag(k)
 	f.Title:SetJustifyH("LEFT")
 	f.Title:SetPoint("LEFT", head, "LEFT", BAG_PAD, 0)
 	f.Title:SetPoint("RIGHT", right, "LEFT", -4, 0)
-	local top = BAG_HEAD + 4
+	local top = BAG_HEAD + 6
 	if backpack then
 		v.search = W.SearchBox(f, "Search", setSearch)
 		v.search:SetHeight(SEARCH_H)
@@ -1047,6 +1160,7 @@ local function buildBag(k)
 		v.search:SetPoint("RIGHT", f, "RIGHT", -(BAG_PAD + SEARCH_H + 4), 0)
 		f.Search = v.search
 		f.psSort = W.IconButton(f, "layers", SEARCH_H, "Clean up", cleanUp, 12)
+		W.SetIconState(f.psSort, true)
 		f.psSort:SetPoint("LEFT", v.search, "RIGHT", 4, 0)
 		top = top + SEARCH_H + 6
 		v.money = ns.Money(f)
@@ -1097,13 +1211,18 @@ local function build(k)
 	return v
 end
 
+-- The subtitle leads with the player; the space line under the tab row says
+-- what is used and free (bags 0-4: the stock count's; the reagent bag and the
+-- keyring not in it), so the subtitle no longer repeats it.
 local function title(v, free, total)
 	if v.compact then
 		return v.f.Title:SetText(bagName(v.bag))
 	end
-	local sub = ("%d of %d free."):format(free, total)
-	local who = ns.PlayerText(UnitName)
-	W.ShellTitle(v.f, "Bags", who and (who .. " · " .. sub) or sub)
+	W.ShellTitle(v.f, "Bags", ns.PlayerText(UnitName) or "")
+	local used = total - free
+	v.used:SetText(("|c%s%d|r of %d used"):format(Theme.Hex("text"), used, total))
+	v.free:SetText(("%d free"):format(free))
+	W.SetProgress(v.line, total > 0 and used / total or 0, v.grid:GetWidth())
 end
 
 -- Everything of a window: the grid laid out, the window sized to it, the
@@ -1152,15 +1271,22 @@ function relayout(v)
 	if v.key == "main" then paintStrip() end
 	if v.money then ns.SetMoney(v.money, GetMoney()) end
 	title(v, free, total)
+	if v.key == "main" then
+		local db = ns.BagsDB()
+		strip:SetShown(db.slots)
+		W.SetIconState(f.psSlots, db.slots)
+		W.SetIconState(f.psKeys, db.keys and keyring(), keyring())
+		f.psKeys.psTip = keyring() and (KEYRING or "Keyring") or "Keyring: you have no keys yet."
+	end
 	if v.compact then
 		return f:SetHeight(v.top + v.grid:GetHeight() + BAG_PAD + (v.money and MONEY_H + 4 or 0))
 	end
 	local h = v.top + v.grid:GetHeight() + 24
 	f:SetHeight(f.psHead + f.psTabsH + f.psFootH + h + 2) -- all of it: the body never scrolls
-	ns.Footer(f, { { label = "Clean up", onClick = cleanUp } }, {}) -- after the height: it lays the view out
+	ns.Footer(f, {}, {}) -- after the height: it lays the view out (Clean up is ours, a link)
 	W.ShellBody(f, h)
-	if v.key == "main" then -- the search takes the tab row's room right of the bag strip (120 at least, 200 at most)
-		local room = f:GetWidth() - 2 - 2 * f.psPad - strip:GetWidth() - 12
+	if v.key == "main" then -- the search takes the tab row's room right of the toggles and the shown bag strip (120 at least, 200 at most)
+		local room = f:GetWidth() - 2 - 2 * f.psPad - 2 * TOGGLE - 2 - (strip:IsShown() and strip:GetWidth() + 8 or 0) - 12
 		f.Search:SetWidth(math.max(120, math.min(200, room)))
 	end
 end
@@ -1340,8 +1466,14 @@ local function settle()
 	local p = pending
 	pending = nil
 	if combined() then
+		-- The bag bar's keyring alone: the window's keyring toggle (open, the
+		-- keys shown; open with the keys, they go and the window stays).
+		if p.toggle and not (p.all or p.backpack) and #p.toggles == 1 and p.toggles[1] == KEYRING_CONTAINER and keyring() then
+			local db = ns.BagsDB()
+			db.keys = not (p.was and db.keys)
+			if views.main and views.main.f:IsShown() then relayout(views.main); restack() else openAll() end
 		-- One window: any toggle flips it (from ours at the frame's first call).
-		if p.all or p.backpack or p.toggle then
+		elseif p.all or p.backpack or p.toggle then
 			if p.was then closeAll() else openAll() end
 		elseif p.open or p.openAll or p.context then
 			openAll()

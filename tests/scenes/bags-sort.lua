@@ -50,7 +50,7 @@ assert(calls.info == 100, "100 locks read " .. calls.info .. " items")
 stub.bags[3][1] = { 134400, 1, 5 }
 stub.fire("BAG_UPDATE_DELAYED")
 assert(calls.info <= 100 + slots and calls.footer == 0, ("the sort read %d items (%d slots), made %d footers"):format(calls.info, slots, calls.footer))
-assert(tostring(f.Subtitle:GetText()):match("· 56 of 70 free%.$"), "free count: " .. tostring(f.Subtitle:GetText()))
+assert(f.psFreeLine:GetText() == "56 free" and f.psUsed:GetText():match("14|r of 70 used$"), "free count: " .. tostring(f.psFreeLine:GetText()))
 assert(well(3, 1).Icon:GetTexture() == 134400, "the landed item not painted")
 
 -- A cooldown, the search, the money: only themselves.
@@ -86,7 +86,7 @@ assert(well(0, 1):GetAlpha() == 1, "the search left dimmed")
 stub.bagSlots[1] = 16
 stub.fire("BAG_CONTAINER_UPDATE")
 assert(well(1, 16) and well(1, 16):IsShown() and calls.footer == 1, "the new bag's slots not laid out")
-assert(tostring(f.Subtitle:GetText()):match("· 60 of 74 free%.$"), "free count: " .. tostring(f.Subtitle:GetText()))
+assert(f.psFreeLine:GetText() == "60 free" and f.psUsed:GetText():match("14|r of 74 used$"), "free count: " .. tostring(f.psFreeLine:GetText()))
 stub.bagSlots[1] = 12
 stub.fire("BAG_UPDATE_DELAYED")
 assert(not well(1, 16):IsShown() and calls.footer == 2, "a changed slot count not laid out again")

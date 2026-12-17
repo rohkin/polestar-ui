@@ -1,7 +1,7 @@
 --@ title: Bags
 --@ roots: PolestarUIBags
 --@ stubs: stub_bags.lua
--- B opens ours and closes it, running no stock toggle (docs/CLIENT.md, rule 8). One grid of every bag (backpack and bags, then the reagent bag, then the keyring), each slot the stock ContainerFrameItemButtonTemplate made by us: its bag is its holder's ID (no bagID key written), so a right-click uses the item and a left-click picks it up through the template's own script. The equipped bags and the money on the first row, "Name · n of m free." under the title, the search on the tab row, Clean up in the footer. A new item wears a pulsing accent edge; hover clears it, closing ours clears them all. Shown last: open again, a cooldown, a quest item and its bang, a locked stack.
+-- B opens ours and closes it, running no stock toggle (docs/CLIENT.md, rule 8). One grid of every bag (backpack and bags, then the reagent bag; the keyring while its toggle is on), each slot the stock ContainerFrameItemButtonTemplate made by us: its bag is its holder's ID (no bagID key written), so a right-click uses the item and a left-click picks it up through the template's own script. In the guide window's look: the tab row's toggles (bag slots, keyring; off at first, gold when on) left of the search, the equipped bags beside them only while theirs is on; the player's name under the title; "n of m used" and "n free" over the guide's progress line above the grid; "Clean up ›" a gold link at the footer's left, the money at its right. A new item wears a pulsing accent edge; hover clears it, closing ours clears them all. Shown last: open again, a cooldown, a quest item and its bang, a locked stack.
 local function well(bag, slot)
 	for i = 1, 200 do
 		local w = _G["PolestarUIBagsItem" .. i]
@@ -19,7 +19,13 @@ stub.pressKey("B")
 local w = well(0, 1)
 assert(w.template == "ContainerFrameItemButtonTemplate" and w:GetParent():GetID() == 0 and w:GetID() == 1 and rawget(w, "bagID") == nil, "not the template, its bag from the parent")
 assert(#w.points == 1 and w.points[1].point == "TOPLEFT", "the template's own anchor kept")
-assert(well(-2, 1) and well(5, 6) and well(4, 12), "a bag missing from the grid")
+assert(well(5, 6) and well(4, 12), "a bag missing from the grid")
+assert(not (well(-2, 1) and well(-2, 1):IsShown()) and not f.psStrip:IsShown(), "the keyring or the bag slots shown with their toggles off")
+-- The toggles: the keyring joins the grid, the equipped bags the tab row; the glyphs turn gold.
+f.psKeys:Click()
+assert(well(-2, 1) and well(-2, 1):IsShown() and f.psKeys.psActive and PolestarUIDB.bags.keys, "the keyring toggle")
+f.psSlots:Click()
+assert(f.psStrip:IsShown() and f.psSlots.psActive, "the bag slots toggle")
 -- The template's script uses and picks up.
 stub.mouseClick(w, {}, "RightButton")
 assert(stub.used[1] and stub.used[1][1] == 0 and stub.used[1][2] == 1, "right-click did not use the item")
@@ -44,14 +50,15 @@ f:Hide()
 assert(stub.search == "", "search left on")
 -- Clean up sorts.
 stub.pressKey("B")
-f.footerButtons.left[1]:Click()
+f.psClean:Click()
 assert(stub.sortedBags == 1, "Clean up did not sort")
-assert(tostring(f.Subtitle:GetText()):match("· 57 of 70 free%.$"), "subtitle: " .. tostring(f.Subtitle:GetText()))
+assert(f.Subtitle:GetText() == "Testchar", "subtitle: " .. tostring(f.Subtitle:GetText()))
+assert(f.psUsed:GetText():match("13|r of 70 used$") and f.psFreeLine:GetText() == "57 free" and math.abs(f.psLine.psFrac - 13 / 70) < 1e-6, "space line: " .. tostring(f.psUsed:GetText()) .. " / " .. tostring(f.psFreeLine:GetText()))
 assert(not other.psNew:IsShown(), "a cleared item glows again")
--- Layout: the equipped bags sit left of the search on the tab row (the stub has no layout: anchors and widths), the money is the footer's right end, Clean up its left.
+-- Layout: the toggles, then the equipped bags, left of the search on the tab row (the stub has no layout: anchors and widths), the money is the footer's right end, Clean up its left.
 local function at(fr, side) for _, p in ipairs(fr.points) do if p.point == side then return p end end end
-local s, q = at(f.psStrip, "LEFT"), at(f.Search, "RIGHT")
-assert(f.psStrip:GetParent() == f.TabRow and f.Search:GetParent() == f.TabRow and s.rel == f.TabRow and q.rel == f.TabRow, "the bag slots and the search are not in one row")
-assert(s.x + f.psStrip:GetWidth() < f:GetWidth() - 2 + q.x - f.Search:GetWidth() and f.Search:GetWidth() >= 120, "the bag slots are not left of the search")
-local m = at(f.psMoney, "RIGHT")
-assert(f.psMoney:GetParent() == f.Footer and m.rel == f.Footer and m.relPoint == "RIGHT" and m.x == -f.psPad and at(f.footerButtons.left[1], "LEFT"), "the money is not at the footer's bottom right beside Clean up")
+local t, s, q = at(f.psSlots, "LEFT"), at(f.psStrip, "LEFT"), at(f.Search, "RIGHT")
+assert(f.psStrip:GetParent() == f.TabRow and f.Search:GetParent() == f.TabRow and t.rel == f.TabRow and s.rel == f.psKeys and q.rel == f.TabRow, "the toggles, the bag slots and the search are not in one row")
+assert(f.psPad + 2 * 24 + 10 + f.psStrip:GetWidth() < f:GetWidth() - 2 + q.x - f.Search:GetWidth() and f.Search:GetWidth() >= 120, "the bag slots are not left of the search")
+local m, c = at(f.psMoney, "RIGHT"), at(f.psClean, "LEFT")
+assert(f.psMoney:GetParent() == f.Footer and m.rel == f.Footer and m.relPoint == "RIGHT" and m.x == -f.psPad and c.rel == f.Footer and #f.footerButtons.left == 0, "the money is not at the footer's bottom right beside Clean up")

@@ -1,7 +1,7 @@
 --@ title: Bags: separate
 --@ roots: PolestarUIBagsBackpack, PolestarUIBagsBag1, PolestarUIBagsBag2, PolestarUIBagsBag3, PolestarUIBagsBag4, PolestarUIBagsBag5, PolestarUIBagsKeyring
 --@ stubs: stub_bags.lua
--- combinedBags 0: a window per bag, as small as the stock ContainerFrames (4 columns, a slim head with the bag's name; docs/windows/bags.md). A bag key (TOGGLEBAG2 is bag 3, as the game's binding) opens only its bag and a second press closes it; B opens every bag (backpack, bags 1-4, reagent bag; not the keyring) and closes them all; the backpack's key closes every bag. The bag bar runs the stock toggles on the parked frames: a bag slot's click opens its window only, none shown. The windows stack up from the bottom right, in the order they opened (docking: bags-docked). Each window's bag icon opens the stock bag settings (assign to a filter, ignore for Clean up and junk selling), written to the client. The backpack's window holds the search, Clean up and the money, and its "..." menu's "Combine bags" swaps to the one window live, and back. Shown last: every bag and the keyring open, separate.
+-- combinedBags 0: a window per bag, as small as the stock ContainerFrames (4 columns, a slim plain head with the bag's name over the guide's divider, its glyphs gold; docs/windows/bags.md). A bag key (TOGGLEBAG2 is bag 3, as the game's binding) opens only its bag and a second press closes it; B opens every bag (backpack, bags 1-4, reagent bag; not the keyring) and closes them all; the backpack's key closes every bag. The bag bar runs the stock toggles on the parked frames: a bag slot's click opens its window only, none shown. The windows stack up from the bottom right, in the order they opened (docking: bags-docked). Each window's bag icon opens the stock bag settings (assign to a filter, ignore for Clean up and junk selling), written to the client. The backpack's window holds the search, Clean up and the money, and its "..." menu's "Combine bags" swaps to the one window live, and back. Shown last: every bag and the keyring open, separate.
 stub.cvars.combinedBags = "0"
 local function f(bag) return _G[bag == 0 and "PolestarUIBagsBackpack" or bag == -2 and "PolestarUIBagsKeyring" or "PolestarUIBagsBag" .. bag] end
 local function open(bag) return f(bag) and f(bag):IsShown() or false end
@@ -15,7 +15,7 @@ local function point(bag) local p = f(bag).points[1]; return p.point, p.rel, p.x
 stub.pressKey("F10")
 only({ 3 }, "TOGGLEBAG2")
 assert(f(3).Title:GetText() == "Traveler's Backpack", "bag 3's title: " .. tostring(f(3).Title:GetText()))
-assert(f(3):GetWidth() == 4 * 40 - 4 + 16 and f(3):GetHeight() == 24 + 4 + 4 * 40 - 4 + 8, "bag 3 not compact: " .. f(3):GetWidth() .. " x " .. f(3):GetHeight())
+assert(f(3):GetWidth() == 4 * 40 - 4 + 16 and f(3):GetHeight() == 24 + 6 + 4 * 40 - 4 + 8, "bag 3 not compact: " .. f(3):GetWidth() .. " x " .. f(3):GetHeight())
 assert(not stub.stockShown.ContainerFrame4, "the stock frame showed")
 stub.pressKey("F10")
 only({}, "TOGGLEBAG2 again")
@@ -87,7 +87,10 @@ assert(PolestarUIBags:IsShown() and PolestarUIBags.Title:GetText() == "Bags", "c
 PolestarUIBags.psMenu:Click()
 assert(PolestarMenu.rows[1].psItem.text == "Separate bags", "menu: " .. tostring(PolestarMenu.rows[1].psItem.text))
 PolestarMenu.rows[1]:Click()
-only({ 0, 1, 2, 3, 4, 5, -2 }, "separate again")
+only({ 0, 1, 2, 3, 4, 5 }, "separate again") -- the combined window's keyring toggle was off
+stub.clickBagSlot(KEYRING_CONTAINER)
+stub.advance(0.05)
+only({ 0, 1, 2, 3, 4, 5, -2 }, "the bag bar's keyring")
 assert(not PolestarUIBags:IsShown(), "separate: the one window still shows")
 assert(bp.psGrid:GetHeight() == 5 * 40 - 4, "the backpack window not the backpack's alone")
 stub.assertNoErrors()
