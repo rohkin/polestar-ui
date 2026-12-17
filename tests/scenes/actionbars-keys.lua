@@ -1,6 +1,7 @@
 --@ title: Action bars: modifier keys
 --@ roots: MainActionBar
 --@ stubs: stub_actionbars.lua
+--@ saved: PolestarUIDB = { hudFade = false }
 -- Modifier keys as the game writes them (GetBindingText(key, 1)) into its fixed key box (the button's width less 8): short ones ("s-Q", "c-F", "a-1") whole at the game's size; a wider one ("a-PgDn") shrinks to fit; spelt-out ones ("s-Mouse Wheel Up", "c-Mouse Button 4", "a-Num Pad 5") are faded and said short over them by a string of ours ("s-WU", "c-M4", "a-N5"; the hyphen dropped too while still too wide), never cut to "s-M…". The fifth out of range: ours turns red with the game's. A key rebound later fits again.
 local size = select(2, ActionButton1.HotKey:GetFont())
 local KEYS = { "s-Q", "c-F", "a-1", "a-PgDn", "s-Mouse Wheel Up", "c-Mouse Wheel Down", "c-Mouse Button 4", "a-Num Pad 5" }

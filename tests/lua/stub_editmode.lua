@@ -51,7 +51,9 @@ function stub.guard(f, calls, label)
 	for _, name in ipairs(calls or {}) do
 		local base = f[name]
 		rawset(f, name, function(self, ...)
-			if ours(2) then breach("Polestar: UI called " .. name .. " on " .. label) end
+			-- Rule 17: the HUD fade (Modules/Fader.lua) alone sets a system frame's own alpha.
+			local fader = name == "SetAlpha" and (debug.getinfo(2, "S").source or ""):find("Fader%.lua$")
+			if ours(2) and not fader then breach("Polestar: UI called " .. name .. " on " .. label) end
 			return base(self, ...)
 		end)
 	end

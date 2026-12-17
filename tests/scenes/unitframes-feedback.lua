@@ -1,5 +1,6 @@
 --@ title: Unit frames: damage and heal text on the player's and pet's portraits
 --@ roots: PolestarUIPlayerFrame, PolestarUIPetFrame
+--@ saved: PolestarUIDB = { hudFade = false }
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 1800, max = 2400, power = 80, powerMax = 100, powerType = 1, reaction = 5 }
 stub.units.pet = { name = "Wolf", level = 23, health = 700, max = 900, power = 60, powerMax = 100, powerType = 3, reaction = 5 }
 stub.secure(function() PetFrame:Show() end)

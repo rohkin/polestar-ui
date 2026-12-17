@@ -133,6 +133,7 @@ end
 function UnitCastingInfo(unit) -- over stub_character.lua's; stub_castbars.lua (loaded later) has its own
 	if unit == "player" and stub.casting then return "Spell", nil, nil, 0, 1, false, "cast", false, stub.casting.spellID end
 end
+function UnitChannelInfo(unit) end
 C_Spell = rawget(_G, "C_Spell") or {}
 C_Spell.GetSpellPowerCost = rawget(C_Spell, "GetSpellPowerCost") or function(id) return stub.spellCosts and stub.spellCosts[id] end
 

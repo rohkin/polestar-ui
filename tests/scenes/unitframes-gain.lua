@@ -1,5 +1,6 @@
 --@ title: Unit frames: the gain, health just gained shown in success from the trail's end to the fill's end, gone once the trail catches up
 --@ roots: PolestarUIPlayerFrame
+--@ saved: PolestarUIDB = { hudFade = false }
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 1000, max = 2000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
 stub.unitWatch()
 stub.fire("UNIT_HEALTH", "player")
@@ -61,7 +62,7 @@ assert(v(t) == 900 and v(B) == 1600, "drawn mid-gain")
 stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUIPlayerFrame
---@ saved: PolestarUIDB = { modules = {}, unitframes = { trail = false } }
+--@ saved: PolestarUIDB = { hudFade = false, modules = {}, unitframes = { trail = false } }
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 2000, max = 2000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
 stub.advance(1)
 stub.units.player.health = 1200

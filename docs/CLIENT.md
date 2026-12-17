@@ -708,6 +708,21 @@ game sets it only in the item templates' XML and never again (it writes
 `SetSwipeColor` and `SetDrawSwipe` on every refresh, and those stay its own);
 nothing on these items is protected. No other call on the items is relaxed.
 
+**Exception (the user's leave), the HUD fade:** from `Modules/Fader.lua`
+only, `SetAlpha(k)` on the system frame itself of `MainActionBar`, the
+`MultiBar*` bars, `StanceBar`, `PetActionBar`, `PossessActionBar`,
+`MinimapCluster`, the two status tracking bar containers,
+`MicroMenuContainer` and `BagsBar`, in combat too (`SetAlpha` is no
+protected call), and `HookScript("OnEnter")` on the frame and its children
+two deep that already have an OnEnter or mouse motion (a new OnEnter would
+give a container mouse motion). Why it is safe: an alpha is a widget
+property, not a Lua key, and the game writes none of these frames' own alpha
+(their art and buttons' alphas, which it does write, are not touched); the
+systems that have an Opacity setting (buffs and debuffs, the cooldown
+viewers, the resource display, the unit frames) are left out, so Edit Mode's
+Opacity is never overwritten. Switched off (the setting, or the piece's
+module), the alpha is 1 again.
+
 The one exception is rule 16's veil on the stock unit frames we replace
 (`PlayerFrame`, `TargetFrame`, `FocusFrame`, `PetFrame`, the party members,
 `Boss1TargetFrame`..`Boss5TargetFrame`): exactly the calls rule 16 lists
@@ -720,7 +735,8 @@ of this rule is relaxed for them.
 stubs guard every system frame, container, secure button and art region,
 and a call above or a key written from Polestar: UI's files errors, the
 minimap clamp exception aside (`stub.hookAllowed`; the cluster's guard
-lets `SetClampRectInsets` through, every other system frame's does not) (the
+lets `SetClampRectInsets` through, every other system frame's does not;
+`SetAlpha` from `Modules/Fader.lua` passes, the `hud-fade` scene) (the
 `minimap-editmode` and `actionbars-editmode` scenes change Edit Mode's
 settings; `actionbars-combat` restyles a new flyout only after combat).
 The aura and cast bar stubs (`stub_auras.lua`, `stub_castbars.lua`) guard

@@ -1,6 +1,7 @@
 --@ title: Action bars
 --@ roots: MainActionBar, MultiBarBottomLeft, MultiBarRight, PetActionBar, StanceBar, SpellFlyout
 --@ stubs: stub_actionbars.lua
+--@ saved: PolestarUIDB = { hudFade = false }
 -- The game's action buttons restyled in place, on every bar (main, bottom left, right, pet, stance): the slot and frame art faded, the icons square (unmasked, cropped), our ground and 1px hairline, the key, count and macro name in Polestar's faces at the game's sizes and colours, the key and count outlined; empty slots as wells. The first stance is on (checked): the accent wash and hairline. The fourth button held down (its key pressed): the accent wash. The equipped item's green border stays the game's. A flyout opened over the sixth button: its buttons, made now, restyled.
 local function styled(b)
 	return b.NormalTexture:GetAlpha() == 0 and b.SlotArt:GetAlpha() == 0 and b.icon.mask == nil and b.HotKey:GetFont() == (Polestar.Theme.FontSpec("number"))

@@ -1,7 +1,7 @@
 --@ title: Settings: the Chat, Damage meter and Unit frames tabs, each with a look of its own
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 --@ stubs: stub_chat.lua, stub_damagemeter.lua
---@ saved: PolestarUIDB = { chatFade = false }
+--@ saved: PolestarUIDB = { hudFade = false, chatFade = false }
 -- Chat, the damage meter and the unit frames each have a tab on our page: their options, and "<Element> look", an override of the Frames look for that element alone (band, rim, border, shadow, ground). Off (the default) they follow the Frames look; on, they start from what they wear and change alone, live. Shown: the chat at 60% ground (no band or rim rows: its head is the guide window's plain row, as the meter's), the meter (no band or rim: its head is the guide window's plain row) without its shadow and edged white, the player's frame without its rim at 30% ground.
 local ns, T, H = PolestarUI, Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -132,7 +132,7 @@ stub.assertNoErrors()
 --@ panel
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 --@ stubs: stub_chat.lua, stub_damagemeter.lua
---@ saved: PolestarUIDB = { modules = {}, hudLook = { frames = { override = true, border = true, borderSize = 2, borderColor = "white", hairline = 1, shadow = false, shadowStrength = 1, ground = 0.5 } } }
+--@ saved: PolestarUIDB = { hudFade = false, modules = {}, hudLook = { frames = { override = true, border = true, borderSize = 2, borderColor = "white", hairline = 1, shadow = false, shadowStrength = 1, ground = 0.5 } } }
 -- An old save with only the Frames override: chat, the meter and the unit frames wear it as before (white 2 px, no shadow, 50% ground; no band on the chat or the meter: plain heads). An element's own override starts from it, then leaves it.
 local ns, T, H = PolestarUI, Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end

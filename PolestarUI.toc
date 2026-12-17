@@ -35,6 +35,7 @@ Modules\Guild.lua
 Modules\Macros.lua
 Modules\Inspect.lua
 Modules\HUD.lua
+Modules\Fader.lua
 Modules\UnitFrames.lua
 Modules\Minimap.lua
 Modules\ActionBars.lua

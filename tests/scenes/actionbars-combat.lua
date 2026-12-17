@@ -1,6 +1,7 @@
 --@ title: Action bars: combat
 --@ roots: MainActionBar, MultiBarBottomLeft, SpellFlyout
 --@ stubs: stub_actionbars.lua
+--@ saved: PolestarUIDB = { hudFade = false }
 -- In combat: a theme change repaints the buttons already restyled (colours only: no protected call, no key, nothing moved). A flyout opened for the first time mid-fight keeps the game's look (its buttons are new, restyled only out of combat), and is restyled as combat ends. The first stance button stays checked; its accent follows the theme.
 stub.inCombat = true
 Polestar.Theme.Refresh()

@@ -1,5 +1,6 @@
 --@ title: Unit frames: the damage trail, health just lost held red under the fill, a heal snapping past it, no red past the new health
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame
+--@ saved: PolestarUIDB = { hudFade = false }
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 2000, max = 2000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
 stub.units.target = { name = "Kurzen", level = 25, health = 20000, max = 20000, power = 900, powerMax = 1200, powerType = 0, reaction = 2 }
 stub.fire("PLAYER_TARGET_CHANGED")
@@ -80,7 +81,7 @@ assert(P.Health.trail.interpolation ~= EASE.ExponentialEaseOut and P.Health.inte
 Polestar.Set("ui.reduceMotion", false)
 --@ panel
 --@ roots: PolestarUIPlayerFrame
---@ saved: PolestarUIDB = { modules = {}, unitframes = { trail = false } }
+--@ saved: PolestarUIDB = { hudFade = false, modules = {}, unitframes = { trail = false } }
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 2000, max = 2000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
 stub.advance(1)
 stub.units.player.health = 1200
@@ -90,7 +91,7 @@ assert(a == 0, "trail off: kept clear")
 stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUIPlayerFrame
---@ saved: PolestarUIDB = { modules = {}, unitframes = { smooth = false } }
+--@ saved: PolestarUIDB = { hudFade = false, modules = {}, unitframes = { smooth = false } }
 -- Smooth bars off: a heal past a held trail, the fill at once, the trail still clipped at it.
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 2000, max = 2000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
 stub.advance(1)

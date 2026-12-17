@@ -337,6 +337,22 @@ Polestar.OnLogin(function()
 		{ kind = "toggle", label = "Sell junk at vendors", search = "sell junk, grey items, vendor, merchant", help = "Sells your grey items when a vendor opens. Does nothing while Polestar's own Sell grey items is on.", get = function() return ns.BagsDB().sellJunk end, set = function(v) ns.BagsDB().sellJunk = v and true or false end },
 	} })
 	register({ tab = HUD, section = "HUD", controls = hud })
+	-- The HUD fade (Modules/Fader.lua), as the guide window's opacity settings.
+	local function fadeSlider(k, group, label, help)
+		return { kind = "slider", label = label, min = 10, max = 100, step = 5, format = "%d%%", search = "fade, opacity, transparency, " .. label:lower(),
+			help = help, disabled = function() return not ns.Fader.On() end,
+			get = function() return math.floor(ns.Fader.Alpha(group) * 100 + 0.5) end,
+			set = function(v) PolestarUIDB[k] = v; ns.Fader.Update(true) end }
+	end
+	register({ tab = HUD, section = "Fading", controls = {
+		{ kind = "toggle", label = "Fade the HUD", search = "fade, hud, idle, combat, opacity, hide",
+			help = "On (the default): the unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in fights. Pointing at a piece brings it back. Off: all of it stays fully shown.",
+			get = function() return ns.Fader.On() end, set = function(v) PolestarUIDB.hudFade = v; ns.Fader.Update(true) end },
+		fadeSlider("fadeRest", "rest", "Opacity at rest",
+			"The unit frames and action bars out of a fight with no target and no cast. 100%: they never fade."),
+		fadeSlider("fadeFight", "fight", "Opacity in fights",
+			"The minimap, experience bars, micro menu and bag bar during a fight. 100%: they never fade."),
+	} })
 	-- Where our own pieces sit (Movers.lua): per Edit Mode layout, moved in Polestar's Move frames.
 	local function scale(key, label, what)
 		return { kind = "slider", label = label, min = 50, max = 200, step = 5, format = "%d%%", search = "scale, size, " .. what,

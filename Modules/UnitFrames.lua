@@ -426,7 +426,7 @@ local function paint(f, snap)
 	if not f:IsVisible() then return end
 	local unit = shown(f)
 	if not ns.Clean(UnitExists(unit)) then return end
-	f:SetAlpha(stockAlpha(f))
+	f:SetAlpha(stockAlpha(f) * ns.Fader.K(f)) -- the HUD fade (Modules/Fader.lua) on top
 	local smooth = opt("smooth") and not snap and not f.spec.tot
 	local max = UnitHealthMax(unit)
 	-- A party member wears their class colour, whatever Polestar's "Class colour" says.
@@ -1431,6 +1431,12 @@ function M.Enable()
 			firstOf[spec.group] = firstOf[spec.group] or f
 		end
 		for _, piece in ipairs(PIECES) do register(piece) end
+		-- The HUD fade at rest (Modules/Fader.lua); a frame hanging off another (the target's target) fades with it.
+		for _, f in ipairs(frames) do
+			if not f.spec.owner then
+				ns.Fader.Add(f, KEY, "rest", function(k) if f:IsVisible() then f:SetAlpha(stockAlpha(f) * k) end end)
+			end
+		end
 		ns.OnMoveMode(onMoveMode)
 		-- Another layout: its sizes (and places, Movers.lua).
 		ns.OnPlaces(function()

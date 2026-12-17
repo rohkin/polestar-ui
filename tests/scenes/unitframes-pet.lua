@@ -1,6 +1,6 @@
 --@ title: Unit frames: the pet stays on its box while the game re-lays out its frame
 --@ roots: PolestarUIPlayerFrame, PolestarUIPetFrame
---@ saved: PolestarUIDB = { unitPlacement = { player = "editmode", target = "editmode", targettarget = "editmode", focus = "editmode", focustarget = "editmode", pet = "editmode", party = "editmode", boss = "editmode" } }
+--@ saved: PolestarUIDB = { hudFade = false, unitPlacement = { player = "editmode", target = "editmode", targettarget = "editmode", focus = "editmode", focustarget = "editmode", pet = "editmode", party = "editmode", boss = "editmode" } }
 stub.units.pet = { name = "Wolf", level = 23, health = 700, max = 900, power = 60, powerMax = 100, powerType = 3, reaction = 5, threat = 2 }
 stub.secure(function() PetFrame:Show() end)
 stub.unitWatch()

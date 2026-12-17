@@ -1,5 +1,6 @@
 --@ title: Unit frames: party pets and the party's auras on ours (the game's aura rows moved, the stock pets veiled)
 --@ roots: PolestarUIPartyFrames, PartyFrame
+--@ saved: PolestarUIDB = { hudFade = false }
 stub.cvars.statusText = "1"
 stub.cvars.showPartyPets = "1"
 stub.units.party1 = { name = "Paxton", level = 25, class = "HUNTER", player = true, health = 1500, max = 1800, power = 2000, powerMax = 3000, reaction = 5 }

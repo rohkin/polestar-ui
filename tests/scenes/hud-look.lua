@@ -1,7 +1,7 @@
 --@ title: HUD look: Polestar's border (3 px, accent), shadow and background opacity on unit frames and a cast bar
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame, PlayerCastingBarFrame
 --@ stubs: stub_castbars.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
 -- The HUD follows Polestar's Frames settings as its windows do: every edge in the window border's colour (here the accent) at its size, laid as Theme.Border lays a window's (the first pixel inside, the rest outward); border off hides the plain edges but keeps a tint (threat); the window shadow (on in the house look) round the ground and the cast bar, as the window painter lays it, gone with it off (and under a tint); the ground at Polestar's Background opacity, or ours with "follow" off.
 local T, H = Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -62,7 +62,7 @@ assert(allShown(P.Ground.shadow, true) and allShown(P.Ground.edges, true), "not 
 --@ panel
 --@ roots: MainActionBar, MicroMenuContainer
 --@ stubs: stub_actionbars.lua, stub_micromenu.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
 -- Buttons: the window border capped at 2 px, growing outward (the micro plate a pixel smaller so the gap to the next stays), a shadow round each (the micro button's round its plate); border off keeps the checked (stance) and active edges.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -111,7 +111,7 @@ stub.advance(0.1)
 --@ panel
 --@ roots: MinimapCluster
 --@ stubs: stub_minimap.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
 -- The minimap's edge: the window border at 3 px, growing outward, the shadow round the map; border off hides it.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -150,7 +150,7 @@ stub.advance(0.1)
 --@ panel
 --@ roots: NamePlate1, NamePlate2
 --@ stubs: stub_nameplates.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
 -- A plate's edge: the window border capped at 2 px, its first pixel inside the box, the bar inset by that pixel; threat keeps its edge with the border off.
 local T, NP = Polestar.Theme, PolestarUI.modules.nameplates
 local function near(a, b) return math.abs(a - b) < 1e-6 end

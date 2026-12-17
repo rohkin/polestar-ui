@@ -1,5 +1,6 @@
 --@ title: Unit frames: the party's roles, class colours and power strip
 --@ roots: PolestarUIPartyFrame1, PolestarUIPartyFrame2, PolestarUIPartyFrame3, PolestarUIPartyFrame4
+--@ saved: PolestarUIDB = { hudFade = false }
 -- A party of a tank, a healer, a damage dealer and a member with no role: each block wears the game's own role icon top right (where the stock member frame has it; none without a role), the member's class colour as its health fill whatever Polestar's "Class colour" says, and a power strip 6 units thick under a hairline, in the power's colour.
 stub.cvars.statusText = "1"
 stub.units.party1 = { name = "Brakk", level = 25, class = "WARRIOR", player = true, health = 2100, max = 2600, power = 40, powerMax = 100, powerType = 1, reaction = 5, role = "TANK" }
@@ -37,6 +38,7 @@ stub.fire("PLAYER_ROLES_ASSIGNED")
 --@ panel
 --@ title: Edit Mode's sample party
 --@ roots: PolestarUIPartyFrame1, PolestarUIPartyFrame2, PolestarUIPartyFrame3, PolestarUIPartyFrame4
+--@ saved: PolestarUIDB = { hudFade = false }
 -- Edit Mode's "Party Frames" with no party: ours stand in with the player, as the game's do, each with the player's class colour and role.
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 1830, max = 2400, power = 45, powerMax = 100, powerType = 1, reaction = 5, role = "TANK" }
 stub.showPartyInEditMode = true

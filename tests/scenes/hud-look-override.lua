@@ -1,7 +1,7 @@
 --@ title: HUD look override: Polestar at 4 px accent; the Icons group at 1 px white, no shadow
 --@ roots: MainActionBar, MicroMenuContainer, BuffFrame
 --@ stubs: stub_actionbars.lua, stub_micromenu.lua, stub_auras.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 4, borderAccent = true } } }
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 4, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
 -- A group overriding Polestar's look takes its own values alone, past the small pieces' 2 px cap; the others still follow Polestar (the frames at its 4 px accent border, the plates capped at 2). Off again: Polestar's.
 local T, H = Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -66,7 +66,7 @@ stub.advance(0.2)
 --@ panel
 --@ roots: PolestarUIPlayerFrame, MainActionBar
 --@ stubs: stub_actionbars.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 4, borderAccent = true } } } PolestarUIDB = { modules = {}, hudOwnGround = true, unitframes = { ground = 0.3 } }
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 4, borderAccent = true } } } PolestarUIDB = { hudFade = false, modules = {}, hudOwnGround = true, unitframes = { ground = 0.3 } }
 -- A save from before the groups (one HUD opacity of our own) becomes an override of every group at Polestar's look and that opacity: nothing changes but what was ours.
 local T, H = Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end
