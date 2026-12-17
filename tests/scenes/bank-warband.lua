@@ -1,21 +1,18 @@
 --@ title: Bank: the Warband bank
 --@ roots: PolestarUIBank, PolestarModal
 --@ stubs: stub_npc.lua, stub_bank.lua
--- At a Warband banker only the Warband bank is viewable: its slots, what it holds in money, Clean up, Deposit money and Withdraw money beside Deposit all. Deposit all asks first (refundable items stop being refundable), and so does a refundable item placed on a slot: cancelled, the cursor is emptied; accepted, it goes in, unless the cursor now holds something else. The money dialogs take gold, silver and copper and move that much, and nothing for none. Another character holding the Warband bank locks it: it says so, with nothing to click.
+-- At a Warband banker only the Warband bank is viewable: its slots, what it holds in money (beside the banker), Deposit all, Deposit money and Withdraw money as the footer's links. Deposit all asks first (refundable items stop being refundable), and so does a refundable item placed on a slot: cancelled, the cursor is emptied; accepted, it goes in, unless the cursor now holds something else. The money dialogs take gold, silver and copper and move that much, and nothing for none. Another character holding the Warband bank locks it: it says so, with no link to click.
 local T = Enum.PlayerInteractionType
 stub.bankViewable = { [2] = true }
 stub.interact(T.AccountBanker)
 local f = PolestarUIBank
 assert(f:IsShown() and f.Title:GetText() == "Warband bank", "Warband bank not shown")
-assert(not (f.tabButtons[1] and f.tabButtons[1]:IsShown()), "tabs shown for the one bank (a lone page has none)")
-assert(tostring(f.Subtitle:GetText()) == "Thrall · 26 of 28 free. Holds 500g 0s 0c.", "subtitle: " .. tostring(f.Subtitle:GetText()))
-local fb = {}
-for _, side in ipairs({ "left", "right" }) do
-	for _, b in ipairs(f.footerButtons[side]) do if b:IsShown() then fb[#fb + 1] = b end end
-end
-assert(#fb == 4 and tostring(fb[2].Label:GetText()) == "Deposit money" and fb[2]:IsEnabled() and fb[3]:IsEnabled(), "footer buttons: " .. #fb)
+assert(f.tabButtons[1]:IsShown() and not (f.tabButtons[2] and f.tabButtons[2]:IsShown()), "tabs shown for the one bank (its name alone)")
+assert(tostring(f.Subtitle:GetText()) == "Thrall · Holds 500g 0s 0c" and tostring(f.psFreeLine:GetText()) == "26 free", "subtitle: " .. tostring(f.Subtitle:GetText()))
+local fb = f.psActions
+assert(#fb == 3 and tostring(fb[2].Label:GetText()) == "Deposit money \226\128\186" and fb[2]:IsEnabled() and fb[3]:IsEnabled(), "footer links: " .. #fb)
 
-fb[4]:Click()
+fb[1]:Click()
 assert(PolestarModal:IsShown() and not stub.autoDeposited, "Deposit all did not ask")
 PolestarModal.Box.Action:Click()
 assert(stub.autoDeposited == 2, "Deposit all did not deposit into the Warband bank")
@@ -69,7 +66,7 @@ assert(fb[3]:IsEnabled() and not fb[3].psReason, "Withdraw money stayed off")
 -- Locked by another character: it says so; nothing to click.
 stub.locked[2] = Enum.BankLockedReason.NoAccountInventoryLock
 stub.fire("BANK_TABS_CHANGED", 2)
-assert(f.psNote:IsShown() and tostring(f.psNote:GetText()):find("Another of your characters") and not f.Footer:IsShown() and not f.psGrid:GetChildren():IsShown(), "not locked")
+assert(f.psNote:IsShown() and tostring(f.psNote:GetText()):find("Another of your characters") and #f.psActions == 0 and not fb[1]:IsShown() and not f.psGrid:IsShown() and not f.psSort:IsEnabled(), "not locked")
 stub.locked[2] = nil
 stub.fire("BANK_TABS_CHANGED", 2)
 

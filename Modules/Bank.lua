@@ -13,7 +13,12 @@ local Theme = Polestar.Theme
 local NAME = "PolestarUIBank"
 local CHAR, ACCT -- Enum.BankType's, read as the window is built
 local COLS = 11
-local TOP = 48 -- the first row (bag slots label, money) is above
+local PAD, HEAD, ROW, GAP, FOOT = 12, 32, 40, 12, 32
+local SIZE, WGAP, STRIP, TOGGLE = 36, 4, 28, 24
+local LINE_H, LINE_TEXT = 3, 5
+local SIZES, SCREEN_MARGIN = { SIZE, 32, 28 }, 60
+local TOP = HEAD + ROW + GAP -- the grid's top
+local WIDTH = COLS * (SIZE + WGAP) - WGAP + 2 * PAD -- the normal width; the head needs it
 
 local f, grid, strip, money
 local shown -- the shown bank type (bags), or the shown tab's container ID (tabs)
@@ -219,6 +224,7 @@ end
 -- The bank's bag slots past its first, bought or not (RefreshBagButtons).
 local function paintBags(t, bought)
 	local n = C_Bank.FetchMaxNumBankTabs(t) - 1
+	strip.Shape(math.max(1, n), STRIP)
 	local wells = strip.Layout(n)
 	for k, b in ipairs(wells) do
 		wireBag(b)
@@ -287,8 +293,16 @@ local function cleanUp(bankType)
 end
 
 ---------------------------------------------------------------------------
--- The window
+-- The window: the guide panel, as the combined bags (Bags.lua buildMain, the
+-- player's pick, 2026-12-17: the bank to match): a plain head (the banks as
+-- text tabs, the banker muted; gold glyphs: search, Clean up, menu; close),
+-- a row under it (the bag slots' toggle and strip, the space line), the grid
+-- (never a scrollbar: it widens, then shrinks its wells, to fit the screen),
+-- and a footer row of links and the money. The window's skin and border kept.
 ---------------------------------------------------------------------------
+
+local head, row, foot, line, usedText, freeText, search, searching
+local tabs, links = {}, {}
 
 -- Locked banks say why (BankPanelLockPromptMixin).
 local function lockedText(reason)
@@ -299,69 +313,239 @@ local function lockedText(reason)
 		or "This bank is locked."
 end
 
+local function slotsShown() return ns.BagsDB().bankSlots ~= false end
+
+-- A head tab: the bank's name in the heading's face, the shown one in the
+-- text colour, the others muted (lit under the cursor), as the chat's tabs.
+local function tab(i)
+	local b = tabs[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, f.psTabs)
+	-- Both faces made once; b.Label is the one shown.
+	b.psFaces = {}
+	for _, role in ipairs({ "heading", "label" }) do
+		b.psFaces[role] = W.Text(b, role, "textMuted")
+		b.psFaces[role]:SetPoint("LEFT", b, "LEFT", 0, 0)
+	end
+	b.Label = b.psFaces.heading
+	b:SetScript("OnEnter", function(self) if not self.psOn then W.Color(self.Label, "text") end end)
+	b:SetScript("OnLeave", function(self) if not self.psOn then W.Color(self.Label, "textMuted") end end)
+	b:SetScript("OnClick", function(self) self.psPick(self.psKey) end)
+	tabs[i] = b
+	return b
+end
+
+-- A footer link ("Deposit all ›"), as the bags' "Clean up ›".
+local function link(i)
+	local b = links[i]
+	if b then return b end
+	b = W.Link(foot, "", function(self) if self.psRun then self.psRun() end end)
+	links[i] = b
+	return b
+end
+
+-- The "..." menu: Settings..., then Use game window (as ns.WindowMenu's).
+local function menuButton()
+	local b = W.IconButton(head, "menu", 24, "Menu", function(self)
+		if W.MenuShown(self) then return W.HideMenu() end
+		local items = {}
+		if ns.ShowSettings and Polestar.UI then
+			items[#items + 1] = { text = "Settings\226\128\166", icon = "gear", onClick = function() ns.ShowSettings("bank") end,
+				tip = "Polestar: UI's page in Polestar's settings." }
+			items[#items + 1] = { separator = true }
+		end
+		items[#items + 1] = { text = "Use game window", icon = "window", onClick = function() ns.Switch("bank", false) end,
+			tip = "After /reload, the game's own window opens in its place. Type /pui bank on to come back." }
+		W.ShowMenu(self, items, { minWidth = #items > 1 and 200 or nil, short = true })
+	end, 12)
+	W.SetIconState(b, true)
+	return b
+end
+
+local function paintHead()
+	local on = searching or (search:GetText() or "") ~= ""
+	search:SetShown(on)
+	f.psTabs:SetShown(not on)
+	f.Subtitle:SetShown(not on)
+	W.SetIconState(f.psFind, true)
+end
+
 local function build()
 	CHAR, ACCT = Enum.BankType.Character, Enum.BankType.Account
-	f = ns.Shell(NAME, { width = 560, height = 560, searchPlaceholder = "Search the bank",
-		onSearch = function(text) C_Container.SetItemSearch(text or "") end })
+	f = CreateFrame("Frame", NAME, UIParent)
+	f:Hide()
+	f:SetFrameStrata("MEDIUM")
+	f:SetToplevel(true)
+	f:EnableMouse(true)
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:SetWidth(WIDTH)
+	f:SetHeight(TOP + GAP + FOOT)
+	f.psPad = PAD
+	Theme.Skin(f, "window")
+	M.psFrame = f
+	-- On the Menu scale, as our shells.
+	local function scale() f:SetScale(W.ScaleSetting("ui.menuScale") * W.SETTINGS_SCALE_BASE) end
+	scale()
+	Polestar.On("SETTING_CHANGED", function(path)
+		if path == "ui.menuScale" or path == "" or path == "ui" then scale(); ns.Relayout() end
+	end)
 	ns.Dock(f)
-	ns.WindowMenu(f, "bank")
-	ns.Plain(f) -- before the grid: BodyWidth is the compact one
-	ns.Compact(f)
-	-- The player's money, at the first row's right end.
-	money = ns.Money(f.Body)
-	money:SetPoint("TOPRIGHT", f.Body, "TOPRIGHT", -f.psPad, -22)
-	f.psStripLabel = W.Text(f.Body, "small", "textDim")
-	f.psStripLabel:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -24)
-	f.psStripLabel:SetText("Bag slots")
-	strip = ns.ItemGrid(f.Body, COLS, 36, 4)
-	strip:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -42)
+	-- The head, over the skin's border art (Celestial's ornate frame, 40 levels up).
+	head = CreateFrame("Frame", nil, f)
+	head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	head:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+	head:SetHeight(HEAD)
+	head:SetFrameLevel(f:GetFrameLevel() + 50)
+	f.Header = head
+	head:EnableMouse(true)
+	head:RegisterForDrag("LeftButton")
+	-- Dragged while not docked (ns.Dock answers IsMovable).
+	head:SetScript("OnDragStart", function() if f:IsMovable() then f.psDragging = true; f:StartMoving() end end)
+	head:SetScript("OnDragStop", function()
+		if not f.psDragging then return end
+		f.psDragging = nil
+		f:StopMovingOrSizing()
+		if f.SetUserPlaced then f:SetUserPlaced(false) end
+	end)
+	ns.Rule(f, head)
+	f.Close = W.IconButton(head, "close", 20, "Close", function() f:Hide() end, 10)
+	f.Close:SetPoint("RIGHT", head, "RIGHT", -(PAD - 6), 0)
+	f.psMenu = menuButton()
+	f.psMenu:SetPoint("RIGHT", f.Close, "LEFT", -2, 0)
+	f.psSort = W.IconButton(head, "layers", 24, "Clean up", function() if cur.t then cleanUp(cur.t) end end, 13)
+	W.SetIconState(f.psSort, true)
+	f.psSort:SetPoint("RIGHT", f.psMenu, "LEFT", -2, 0)
+	f.psFind = W.IconButton(head, "search", 24, "Search the bank", function()
+		searching = not searching or (search:GetText() or "") ~= ""
+		if not searching then search:ClearFocus() end
+		paintHead()
+		if searching then search:SetFocus() end
+	end, 13)
+	f.psFind:SetPoint("RIGHT", f.psSort, "LEFT", -2, 0)
+	-- The banks as tabs (one bank: its name alone, not clickable), the banker after them.
+	f.psTabs = CreateFrame("Frame", nil, head)
+	f.psTabs:SetPoint("LEFT", head, "LEFT", PAD, 0)
+	f.psTabs:SetSize(1, HEAD)
+	f.tabButtons = tabs
+	f.Title = W.Text(head, "heading", "text") -- the shown bank's name: read by tests and the shots, drawn by its tab
+	f.Title:Hide()
+	f.Subtitle = W.Text(head, "label", "textMuted")
+	f.Subtitle:SetPoint("LEFT", f.psTabs, "RIGHT", 10, 0)
+	f.Subtitle:SetPoint("RIGHT", f.psFind, "LEFT", -8, 0)
+	f.Subtitle:SetJustifyH("LEFT")
+	f.Subtitle:SetWordWrap(false)
+	search = W.SearchBox(head, "Search the bank", function(text) C_Container.SetItemSearch(text or "") end)
+	search:SetHeight(22)
+	search:SetPoint("LEFT", head, "LEFT", PAD - 2, 0)
+	search:SetPoint("RIGHT", f.psFind, "LEFT", -6, 0)
+	f.Search = search
+	search:HookScript("OnEditFocusLost", function(self)
+		if (self:GetText() or "") == "" then searching = false; paintHead() end
+	end)
+	search:HookScript("OnTextChanged", paintHead)
+	-- The row: the bag slots' toggle, the strip while it is on, the space line.
+	row = CreateFrame("Frame", nil, f)
+	row:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+	row:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
+	row:SetHeight(ROW)
+	f.TabRow = row
+	ns.Rule(f, row)
+	f.psSlots = W.IconButton(row, "icon-collect", TOGGLE, "Bag slots", function()
+		local db = ns.BagsDB()
+		db.bankSlots = not slotsShown()
+		paint()
+	end, 14)
+	f.psSlots:SetPoint("LEFT", row, "LEFT", PAD - 4, 0)
+	strip = ns.ItemGrid(row, COLS, STRIP, 4)
+	strip:SetPoint("LEFT", f.psSlots, "RIGHT", 8, 0)
 	f.psStrip = strip
-	grid = ns.ItemGrid(f.Body, COLS, 36, 4)
+	line = W.ProgressLine(row, LINE_H)
+	line:SetPoint("RIGHT", row, "RIGHT", -PAD, -(LINE_TEXT + 6) / 2)
+	usedText = W.Text(row, "label", "textMuted")
+	usedText:SetPoint("BOTTOMLEFT", line, "TOPLEFT", 0, LINE_TEXT)
+	freeText = W.Text(row, "label", "textMuted")
+	freeText:SetPoint("BOTTOMRIGHT", line, "TOPRIGHT", 0, LINE_TEXT)
+	f.psLine, f.psUsed, f.psFreeLine = line, usedText, freeText
+	grid = ns.ItemGrid(f, COLS, SIZE, WGAP)
+	grid:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
 	f.psGrid = grid
-	f.psNote = W.Text(f.Body, "default", "textDim")
-	f.psNote:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -TOP)
-	f.psNote:SetWidth(f.BodyWidth)
+	f.psNote = W.Text(f, "default", "textDim")
+	f.psNote:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
+	f.psNote:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
 	f.psNote:SetWordWrap(true)
 	f.psNote:SetJustifyH("LEFT")
+	-- The footer row: the bank's actions as links, the player's money.
+	foot = CreateFrame("Frame", nil, f)
+	foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+	foot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+	foot:SetHeight(FOOT)
+	f.Footer = foot
+	ns.Rule(f, foot, true)
+	money = ns.Money(foot)
+	money:SetPoint("RIGHT", foot, "RIGHT", -PAD, 0)
+	f.psMoney = money
+	f.psActions = {}
 	-- The search is the bags' too: it ends with the bank, and so do our dialogs.
+	f:HookScript("OnShow", function() searching = false; paintHead() end)
 	f:HookScript("OnHide", function()
-		f.Search:SetText("")
+		search:SetText("")
 		C_Container.SetItemSearch("")
 		ns.CloseModal(asked)
 	end)
+	paintHead()
 	Polestar.CloseOnEscape(NAME)
 end
 
--- The top tabs: in a bank of bags, one per bank; with tabs, each bank's tabs
+-- The tabs: in a bank of bags, one per bank; with tabs, each bank's tabs
 -- (named by the bank when both show) and "Buy a tab" while one can be bought.
 local function navigation()
 	local NAMES = { [CHAR] = "Bank", [ACCT] = "Warband bank" }
 	local both = C_Bank.CanViewBank(CHAR) and C_Bank.CanViewBank(ACCT)
-	-- The stock page tabs' icons (BankPageTabTemplate's iconTexture1, accountBankIconTexture1).
-	local ICONS = { [CHAR] = "Interface\\Icons\\INV_SideTab_Bank_c60", [ACCT] = "Interface\\Icons\\UI_Warbands" }
-	local nav, cur, curType, curLabel = {}, nil, nil, nil
+	local nav, sel, curType, curLabel = {}, nil, nil, nil
 	for _, t in ipairs({ CHAR, ACCT }) do
 		if C_Bank.CanViewBank(t) then
 			if bagMode() then
-				nav[#nav + 1] = { key = "t" .. t, label = NAMES[t], icon = ICONS[t] }
-				if "t" .. t == shown or not cur then cur, curType, curLabel = "t" .. t, t, NAMES[t] end
+				nav[#nav + 1] = { key = "t" .. t, label = NAMES[t] }
+				if "t" .. t == shown or not sel then sel, curType, curLabel = "t" .. t, t, NAMES[t] end
 			else
 				local bank = t == CHAR and "Character" or "Warband"
 				for i, d in ipairs(C_Bank.FetchPurchasedBankTabData(t) or {}) do
 					local label = (d.name or "") ~= "" and d.name or ("Tab %d"):format(i)
-					nav[#nav + 1] = { key = d.ID, label = both and (bank .. " " .. label) or label, icon = d.icon }
-					if d.ID == shown or not cur then cur, curType, curLabel = d.ID, t, label end
+					nav[#nav + 1] = { key = d.ID, label = both and (bank .. " " .. label) or label }
+					if d.ID == shown or not sel then sel, curType, curLabel = d.ID, t, label end
 				end
 				if C_Bank.CanPurchaseBankTab(t) then nav[#nav + 1] = { key = "buy" .. t, label = both and (bank .. ": buy a tab") or "Buy a tab" } end
 			end
 		end
 	end
-	shown = cur
-	ns.TopNav(f, nav, shown or false, function(k)
+	shown = sel
+	local function pick(k)
 		if type(k) == "string" and k:sub(1, 3) == "buy" then return buy(tonumber(k:sub(4))) end
 		shown = k
 		paint()
-	end)
+	end
+	-- Many tabs (a bank of tabs) take the label's face, to fit the head.
+	local role = #nav > 2 and "label" or "heading"
+	local x = 0
+	for i, it in ipairs(nav) do
+		local b = tab(i)
+		b.psKey, b.psPick, b.psOn = it.key, pick, it.key == shown
+		b.psFaces.heading:SetShown(role == "heading")
+		b.psFaces.label:SetShown(role == "label")
+		b.Label = b.psFaces[role]
+		b.Label:SetText(it.label)
+		W.Color(b.Label, b.psOn and "text" or "textMuted")
+		b:SetSize(math.floor(b.Label:GetStringWidth() + 0.5), HEAD)
+		b:ClearAllPoints()
+		b:SetPoint("LEFT", f.psTabs, "LEFT", x, 0)
+		b:EnableMouse(#nav > 1)
+		b:Show()
+		x = x + b:GetWidth() + 14
+	end
+	for i = #nav + 1, #tabs do tabs[i]:Hide() end
+	f.psTabs:SetWidth(math.max(1, x - 14))
+	f.Title:SetText(curLabel or "Bank")
 	return curType, curLabel
 end
 
@@ -381,19 +565,50 @@ local function contents(t)
 	return containers, data, locked, table.concat(sig, " ")
 end
 
--- The banker leads the subtitle, then the free slots and the money held.
+-- The banker in the head (and what the Warband bank holds); the space line
+-- says what is used and free.
 local function title(free, total)
 	local t = cur.t
 	local banker = ns.Clean(UnitName("npc"))
-	local sub = total > 0 and ("%d of %d free."):format(free, total) or cur.label and "Nothing here yet." or "No bank to show."
-	if t and C_Bank.DoesBankTypeSupportMoneyTransfer(t) then sub = sub .. " Holds " .. ns.Coins(C_Bank.FetchDepositedMoney(t)) .. "." end
-	W.ShellTitle(f, cur.label or "Bank", banker and (banker .. " · " .. sub) or sub)
+	local sub = banker or ""
+	if t and C_Bank.DoesBankTypeSupportMoneyTransfer(t) then
+		sub = (banker and banker .. " \194\183 " or "") .. "Holds " .. ns.Coins(C_Bank.FetchDepositedMoney(t))
+	end
+	f.Subtitle:SetText(sub)
+	line:SetShown(total > 0)
+	usedText:SetShown(total > 0)
+	freeText:SetShown(total > 0)
+	local used = total - free
+	usedText:SetText(("|c%s%d|r of %d used"):format(Theme.Hex("text"), used, total))
+	freeText:SetText(("%d free"):format(free))
+	-- The line's width from clean layout numbers (its anchors may not have resolved yet).
+	local left = PAD - 4 + TOGGLE + (strip:IsShown() and 8 + strip:GetWidth() or 0) + 12
+	W.SetProgress(line, total > 0 and used / total or 0, f:GetWidth() - PAD - left)
 end
 
 -- The hovered slot's item may have moved: its secure action follows.
 local function rehover()
 	local over = PolestarUIBankSlot
 	if over and over:IsShown() and not InCombatLockdown() then overlay(over.psTarget) end
+end
+
+-- The grid's shape: the normal 11 columns of 36 while the screen holds them;
+-- taller than it, more columns (to its width), then smaller wells (as the
+-- combined bags, Bags.lua fitMain). Never narrower than the normal width.
+local function fit(total)
+	local k = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+	local screenW, screenH = UIParent:GetWidth() * k - SCREEN_MARGIN, UIParent:GetHeight() * k - SCREEN_MARGIN
+	local room = screenH - (TOP + GAP + FOOT)
+	local cols, size
+	for _, s in ipairs(SIZES) do
+		local least = math.ceil((WIDTH - 2 * PAD + WGAP) / (s + WGAP))
+		local most = math.max(least, math.floor((screenW - 2 * PAD + WGAP) / (s + WGAP)))
+		local rows = math.max(1, math.floor((room + WGAP) / (s + WGAP)))
+		cols, size = math.min(most, math.max(least, math.ceil(total / rows))), s
+		if math.ceil(total / cols) <= rows then break end
+	end
+	grid.Shape(cols, size)
+	f:SetWidth(math.max(WIDTH, cols * (size + WGAP) - WGAP + 2 * PAD))
 end
 
 -- Everything: tabs, layout, footer. On open, a tab, and the tab, setting and
@@ -406,19 +621,16 @@ function paint()
 	cur.t, cur.label, cur.sig = t, label, sig
 	local byNum = {}
 	for i, d in ipairs(data) do byNum[i] = d end
-	local y = TOP
-	local stripN = bags and t and not locked and #data > 0 and paintBags(t, byNum) or 0
+	-- The bag slots: a bank of bags with one bought; shown while the toggle is on.
+	local hasStrip = bags and t and not locked and #data > 0
+	local stripN = hasStrip and slotsShown() and paintBags(t, byNum) or 0
 	if stripN == 0 then strip.Layout(0) end
 	strip:SetShown(stripN > 0)
-	f.psStripLabel:SetShown(stripN > 0)
-	if stripN > 0 then
-		y = 42 + strip:GetHeight() + 20
-		-- The next slot's cost, as the stock "Cost:" beside its Purchase button.
-		local d = C_Bank.CanPurchaseBankTab(t) and C_Bank.FetchNextPurchasableBankTabData(t)
-		f.psStripLabel:SetText(d and ("Bag slots (the next costs %s)"):format(ns.Coins(d.tabCost)) or "Bag slots")
-	end
+	W.SetIconState(f.psSlots, hasStrip and slotsShown(), hasStrip and true or false)
+	line:SetPoint("LEFT", stripN > 0 and strip or f.psSlots, "RIGHT", 12, -(LINE_TEXT + 6) / 2)
 	local total = 0
 	for _, id in ipairs(containers) do total = total + C_Container.GetContainerNumSlots(id) end
+	fit(total)
 	local wells, k, free = grid.Layout(total), 0, 0
 	at = {}
 	for _, id in ipairs(containers) do
@@ -432,39 +644,50 @@ function paint()
 			if not paintSlot(w) then free = free + 1 end
 		end
 	end
-	grid:ClearAllPoints()
-	grid:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -y)
 	-- Nothing to show: why (locked), or what buying the first slot gives.
 	local first = t and not locked and #data == 0 and C_Bank.CanPurchaseBankTab(t) and C_Bank.FetchNextPurchasableBankTabData(t)
 	f.psNote:SetShown(locked ~= nil or first ~= nil)
 	f.psNote:SetText(locked and lockedText(locked) or first and first.purchasePromptBody or "")
+	ns.SetEnabled(f.psSort, t and not locked and #data > 0 or false, "Nothing to clean up.")
 	title(free, total)
-	-- The footer: buy a bag slot, clean up, the money moves, deposit all.
-	local left, right, gates = {}, {}, {}
+	-- The footer's links: buy the first slot, deposit all, the money moves.
+	local acts = {}
 	if t and not locked then
 		if first then
-			right[#right + 1] = { label = ("Buy (%s)"):format(ns.Coins(first.tabCost)), onClick = function() buy(t) end, opts = { primary = true } }
-		end
-		if #data > 0 then left[#left + 1] = { label = "Clean up", onClick = function() cleanUp(t) end } end
-		if C_Bank.DoesBankTypeSupportMoneyTransfer(t) then
-			left[#left + 1] = { label = "Deposit money", onClick = function() moneyDialog({ title = "Deposit money", text = "Into your Warband bank.", action = "Deposit" }, C_Bank.DepositMoney, t) end }
-			gates[#left] = { C_Bank.CanDepositMoney(t), GetMoney() == 0 and "You have no money to deposit." or "The Warband bank cannot take money now." }
-			left[#left + 1] = { label = "Withdraw money", onClick = function()
-				moneyDialog({ title = "Withdraw money", text = "Your Warband bank holds " .. GetMoneyString(C_Bank.FetchDepositedMoney(t), true) .. ".", action = "Withdraw" }, C_Bank.WithdrawMoney, t)
-			end }
-			gates[#left] = { C_Bank.CanWithdrawMoney(t), C_Bank.FetchDepositedMoney(t) == 0 and "Your Warband bank holds no money." or "The Warband bank cannot pay out now." }
+			acts[#acts + 1] = { ("Buy (%s)"):format(ns.Coins(first.tabCost)), function() buy(t) end, "Buys the bank's first slot." }
 		end
 		if #data > 0 and C_Bank.DoesBankTypeSupportAutoDeposit(t) then
-			right[#right + 1] = { label = "Deposit all", onClick = function() deposit(t) end, opts = { primary = true } }
+			acts[#acts + 1] = { "Deposit all", function() deposit(t) end, "Puts what you carry into the bank, as the game's Deposit all." }
+		end
+		if C_Bank.DoesBankTypeSupportMoneyTransfer(t) then
+			acts[#acts + 1] = { "Deposit money", function() moneyDialog({ title = "Deposit money", text = "Into your Warband bank.", action = "Deposit" }, C_Bank.DepositMoney, t) end,
+				"Into your Warband bank.", C_Bank.CanDepositMoney(t), GetMoney() == 0 and "You have no money to deposit." or "The Warband bank cannot take money now." }
+			acts[#acts + 1] = { "Withdraw money", function()
+				moneyDialog({ title = "Withdraw money", text = "Your Warband bank holds " .. GetMoneyString(C_Bank.FetchDepositedMoney(t), true) .. ".", action = "Withdraw" }, C_Bank.WithdrawMoney, t)
+			end, "Out of your Warband bank.", C_Bank.CanWithdrawMoney(t), C_Bank.FetchDepositedMoney(t) == 0 and "Your Warband bank holds no money." or "The Warband bank cannot pay out now." }
 		end
 	end
-	ns.Footer(f, left, right)
-	-- Off says why in its tooltip.
-	for i, b in ipairs(f.footerButtons.left) do
-		local g = gates[i]
-		ns.SetEnabled(b, not g or g[1], g and g[2])
+	f.psActions = {}
+	local prev
+	for i, a in ipairs(acts) do
+		local b = link(i)
+		W.SetLinkText(b, a[1] .. " \226\128\186")
+		b.psRun, b.psTip = a[2], a[3]
+		-- Off says why in its tooltip.
+		local on = a[4] ~= false
+		ns.SetEnabled(b, on, a[5])
+		b.psTip = on and a[3] or nil
+		b:ClearAllPoints()
+		if prev then b:SetPoint("LEFT", prev, "RIGHT", 16, 0) else b:SetPoint("LEFT", foot, "LEFT", PAD, 0) end
+		b:Show()
+		prev = b
+		f.psActions[i] = b
 	end
-	W.ShellBody(f, math.max(y + grid:GetHeight(), f.psNote:IsShown() and TOP + f.psNote:GetStringHeight() or 0) + 24)
+	for i = #acts + 1, #links do links[i]:Hide() end
+	grid:SetShown(total > 0)
+	local body = math.max(total > 0 and grid:GetHeight() or 0, f.psNote:IsShown() and f.psNote:GetStringHeight() or 0)
+	f:SetHeight(TOP + body + GAP + FOOT)
+	f.psLaidOut = (f.psLaidOut or 0) + 1
 	rehover()
 end
 
@@ -475,8 +698,8 @@ local function repaint()
 	if sig ~= cur.sig then return paint() end
 	if strip:IsShown() then paintBags(cur.t, data) end
 	local free, total = 0, 0
-	for _, row in pairs(at) do
-		for _, w in pairs(row) do
+	for _, r in pairs(at) do
+		for _, w in pairs(r) do
 			total = total + 1
 			if not paintSlot(w) then free = free + 1 end
 		end

@@ -1,14 +1,12 @@
 --@ title: Bank: buying a bag slot
 --@ roots: PolestarUIBank, PolestarModal
 --@ stubs: stub_npc.lua, stub_bank.lua
--- A bag slot not bought yet buys the next: the game's prompt with its cost (red when the player cannot pay); Buy buys it, the strip gains the slot and the grid its slots, and the label's cost goes once no more can be bought. A bank with nothing bought yet (the Warband bank before its first) says what buying gives, with Buy and the cost in the footer. A client whose bank has tabs instead lists them as top tabs (named by their bank), with "buy a tab" tabs.
+-- A bag slot not bought yet buys the next: the game's prompt with its cost (red when the player cannot pay); Buy buys it, the strip gains the slot and the grid its slots, and the tooltip's cost goes once no more can be bought. A bank with nothing bought yet (the Warband bank before its first) says what buying gives, with Buy and the cost as the footer's link. A client whose bank has tabs instead lists them as the head's tabs (named by their bank), with "buy a tab" tabs.
 local T = Enum.PlayerInteractionType
 stub.interact(T.Banker)
 local f = PolestarUIBank
 local function button(label)
-	for _, side in ipairs({ "left", "right" }) do
-		for _, b in ipairs(f.footerButtons[side]) do if b:IsShown() and tostring(b.Label:GetText()):find(label, 1, true) == 1 then return b end end
-	end
+	for _, b in ipairs(f.psActions) do if b:IsShown() and tostring(b.Label:GetText()):find(label, 1, true) == 1 then return b end end
 end
 local bags = { f.psStrip:GetChildren() }
 bags[3]:Click()
@@ -18,7 +16,10 @@ assert(stub.boughtTab == 0, "not bought")
 assert(bags[2]:GetAlpha() == 1 and #{ f.psGrid:GetChildren() } == 56, "the new bag slot and its slots not shown")
 stub.tabCost[0] = nil
 stub.fire("BANK_TABS_CHANGED", 0)
-assert(tostring(f.psStripLabel:GetText()) == "Bag slots", "a cost with nothing to buy")
+bags = { f.psStrip:GetChildren() }
+stub.RunScript(bags[3], "OnEnter")
+assert(GameTooltip.lines[1] == "Bag slot not bought yet" and not GameTooltip.lines[2], "a cost with nothing to buy")
+stub.RunScript(bags[3], "OnLeave")
 
 -- The Warband bank before its first: what buying gives, and its cost (more than the player has).
 stub.bankTabs[2] = {}

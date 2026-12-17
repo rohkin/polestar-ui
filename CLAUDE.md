@@ -70,10 +70,11 @@ Widgets
 - `ns.ItemWell(parent, size, kind?, template?, name?)`: inset icon well; returns `well, icon` (`well.Icon`).
 - `ns.ButtonLook` (`Modules/ActionBars.lua`): `{paint(b, shown, lit?, isEmpty?), tick(b)}`, the action button look for other stock item buttons (the bag bar), whatever the module's switch.
 - `ns.PaintItem(w, it)`: `it = {icon, quality, count, desat, unusable}` (nil empties); quality border from uncommon up.
-- `ns.ItemGrid(parent, cols, size, gap)`: frame; `grid.Layout(n)` shows n wells, returns them, fits height.
+- `ns.ItemGrid(parent, cols, size, gap)`: frame; `grid.Layout(n)` shows n wells, returns them, fits height; `grid.Shape(cols, size)`: another shape for the next Layout.
+- `ns.Rule(f, rel, top?)`: the guide window's 1px divider across `f` at `rel`'s foot (or top), repainted with the theme (the Bags' and Bank's plain heads, rows, footers).
 - `ns.QualityRGB(q)`: item quality as r,g,b or nil.
 - `ns.SubjectBlock(f)`: sidebar head replacing Polestar's lockup; returns `{icon, name, line}` (no window uses it now: only the core-npc scene).
-- `ns.BagsDB()` (Modules/Bags.lua): PolestarUIDB.bags with defaults filled {view, columns, ilvl, sellJunk}; `ns.BagsRefresh()`: lays the open bag windows out again after a setting changes; `ns.BagCategories` (Modules/BagCategories.lua): GROUPS, PRIORITY, Of(bag, slot, info, recent).
+- `ns.BagsDB()` (Modules/Bags.lua): PolestarUIDB.bags with defaults filled {view, columns, ilvl, sellJunk, slots, keys, bankSlots}; `ns.BagsRefresh()`: lays the open bag windows out again after a setting changes; `ns.BagCategories` (Modules/BagCategories.lua): GROUPS, PRIORITY, Of(bag, slot, info, recent).
 - `ns.Coins(copper)`: coins as plain text ("1,234g 2s 3c", `Polestar.CoinSymbols`, `Polestar.Thousands`) for labels and dialogs.
 - `ns.Money(parent)` / `ns.SetMoney(m, copper, colorToken?)`: coin line as `GetMoneyString` writes it.
 - `ns.TextField(parent, w, letters?)`: one-line edit box (Enter and Escape leave it).

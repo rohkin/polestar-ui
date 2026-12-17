@@ -24,11 +24,15 @@ assert(math.abs(x - 200) < 0.01 and math.abs(y - 700) < 0.01, "get does not read
 spec.reset()
 assert(PolestarUI.Placed("PolestarUIBags") == nil and spec.get() == "BOTTOMRIGHT", "reset")
 spec.set("TOPLEFT", "BOTTOMLEFT", 300, 600)
--- Dragged by its header (Polestar's ns.DragWindow): the new place is saved.
+-- Dragged by its plain head (the client moves it, StartMoving): dropped, the new place is saved.
 local f = PolestarUIBags
-local l0, t0 = f:GetLeft(), f:GetTop()
-stub.dragHeader(f, 80, -50)
+stub.RunScript(f.Header, "OnDragStart")
+assert(f.psDragging, "the head did not pick it up")
+-- Where the client's StartMoving left it (the stub does not move frames).
+f.GetLeft, f.GetTop = function() return 380 end, function() return 650 end
+stub.RunScript(f.Header, "OnDragStop")
+f.GetLeft, f.GetTop = nil, nil
 p = { PolestarUI.Placed("PolestarUIBags") }
 local _, rel, _, x, y = f:GetPoint(1)
-assert(rel == UIParent and math.abs(x - (l0 + 80 / k)) < 1e-6 and math.abs(y - (t0 - 50 / k)) < 1e-6, "the header did not drag it")
+assert(rel == UIParent and x == 380 and y == 650 and not f.psDragging, "the head did not drop it where it was moved")
 assert(math.abs(p[3] - x * k) < 1e-6 and math.abs(p[4] - y * k) < 1e-6, "drag not saved")

@@ -5,32 +5,49 @@ Camelot's `BankFrame.lua` over the mainline `BankFrameTemplates`: a bank of
 bags (`C_Bank.ShouldUsePlayerBagsInBank`). The Bank and the Warband bank each
 have bought bags (`C_Bank.FetchPurchasedBankTabData`, the first the bank
 itself) and bag slots to put more in.
-- **Shell:** 560×560 on the compact grid (`ns.Compact`), no sidebar. The
-  player's money sits at the right end of the first body row.
-- **Tabs:** a top tab per viewable bank, "Bank" and "Warband bank" (the stock
-  page tabs' icons; a lone bank shows no tab). A client that reports tabs
-  instead lists each bank's tabs ("Character Gear"; the bank's name only when
-  both show), with "buy a tab" tabs (the mainline layout).
-- **Main column:** title the bank's name; subtitle the banker ("Thrall · 35 of 42 free."), and what
-  the Warband bank holds. "Bag slots": a strip of the bank's bag slots past
-  its first (`FetchMaxNumBankTabs`): a bag in one shows its tooltip
-  (`SetBagItem` on `Characterbanktab`/`Accountbanktab`) and lights its slots
-  below (the stock `BagIndicator`); a click or drag picks it up or puts a bag
-  in (`C_Container.PickupContainerItem`); a slot not bought is faded, its
-  tooltip names the next one's cost and a click buys it (the label says the
-  cost too, as the stock "Cost:" beside Purchase). Then an Item Grid of every
-  bought bag's slots (36px wells, 4px apart; the stock pages of 88 are one
-  scrolling grid): count, quality border, locked faded, quest marks and
-  cooldown sweep as `BankPanelItemButtonMixin:Refresh`, and Polestar's marks
+- **Window:** the guide panel, as the combined bags (the player asked,
+  2026-12-17; `docs/windows/bags.md`): a plain frame of ours in the
+  window's skin and border, on the Menu scale, docked as a panel (`ns.Dock`;
+  free, its head drags it). No shell, no starlit band or rim. 460 wide (11
+  wells of 36, 4 apart, 12 pad); its height is all of it, never a scrollbar.
+- **Head (32):** the banks as text tabs in the heading's face, the shown one
+  in the text colour, the others muted ("Bank", "Warband bank", the stock
+  page tabs; a lone bank its name alone, not clickable; a client that reports
+  tabs instead lists each bank's tabs, "Character Gear" with both banks,
+  and "buy a tab" tabs, in the label's face). Then the banker, muted, and on
+  the Warband bank what it holds ("Thrall · Holds 500g 0s 0c"). Right: gold
+  glyphs for search, Clean up (`layers`; off with nothing bought), the "..."
+  menu (Settings..., Use game window), and close. The head sits 50 levels up,
+  over the skin's border art (Celestial's ornate frame hid the close). The
+  search glyph opens the search over the tabs (`C_Container.SetItemSearch`,
+  the bags' too); it closes again once empty and unfocused, and every close
+  ends it. The guide's divider under the head.
+- **Row (40):** a toggle (`icon-collect`, gold while on;
+  `PolestarUIDB.bags.bankSlots`, on at first; off without bag slots) shows the
+  bank's bag slots past its first (`FetchMaxNumBankTabs`, 28px wells): a bag
+  in one shows its tooltip (`SetBagItem` on `Characterbanktab`/`Accountbanktab`)
+  and lights its slots below (the stock `BagIndicator`); a click or drag picks
+  it up or puts a bag in (`C_Container.PickupContainerItem`); a slot not
+  bought is faded, its tooltip names the next one's cost (the stock "Cost:"
+  beside Purchase) and a click buys it. Then the space line, the guide
+  window's progress line: "n of m used", "n free". The divider under it.
+- **Grid:** every bought bag's slots (the stock pages of 88 are one grid):
+  count, quality border, locked faded, quest marks and cooldown sweep as
+  `BankPanelItemButtonMixin:Refresh`, and Polestar's marks
   (`Polestar.API.PaintBagButton`, 0.4.5, as the Bags' wells: handed over only
-  when a slot's item changes); the search on the tab row
-  (`C_Container.SetItemSearch`) dims what does not match. A bank with nothing bought says what buying gives,
-  with Buy and its cost; a locked bank (`FetchBankLockedReason`) says why.
-- **Footer:** Clean up (`C_Container.SortBank`, asked first while
-  `bankConfirmTabCleanUp` is on, with "Do not ask again"); on Warband
-  "Deposit money" / "Withdraw money" (`W.Modal` with a Money Input; off as
-  `CanDepositMoney`/`CanWithdrawMoney` say, the reason in the tooltip); "Deposit all"
-  (`C_Bank.AutoDepositItemsIntoBank`, asked first on Warband).
+  when a slot's item changes); the search dims what does not match. Taller
+  than the screen allows, it takes more columns (up to the screen's width),
+  then smaller wells (32, 28), as the combined bags; never narrower than 460.
+  A bank with nothing bought says what buying gives; a locked bank
+  (`FetchBankLockedReason`) says why.
+- **Footer (32):** the divider, then the bank's actions as the guide window's
+  links: "Buy (cost) ›" for a bank with nothing bought, "Deposit all ›"
+  (`C_Bank.AutoDepositItemsIntoBank`, asked first on Warband), on Warband
+  "Deposit money ›" / "Withdraw money ›" (`W.Modal` with a Money Input; off
+  as `CanDepositMoney`/`CanWithdrawMoney` say, the reason in the tooltip);
+  the player's money at the right. Clean up is the head's glyph
+  (`C_Container.SortBank`, asked first while `bankConfirmTabCleanUp` is on,
+  with "Do not ask again").
 - **Slots:** drag and left-click pick up and place
   (`C_Container.PickupContainerItem`, not protected); a refundable item placed
   in a Warband slot asks first and goes only if still held
@@ -57,7 +74,7 @@ itself) and bag slots to put more in.
   waits for no `BAG_UPDATE_DELAYED`, so neither does ours), which lays
   everything out only if a container came, went or changed size;
   `BAG_UPDATE_COOLDOWN` the cooldowns, `INVENTORY_SEARCH_UPDATE` the dimming.
-  Tabs, layout and footer only on open, a tab, `BANK_TABS_CHANGED`,
+  Tabs, layout and footer links only on open, a tab, `BANK_TABS_CHANGED`,
   `BANK_TAB_SETTINGS_UPDATED`, `BAG_CONTAINER_UPDATE` and the money events.
   Scene `bank-sort`.
-- **Tests:** `stub_bank.lua` (bags, bag slots, `C_Container` slots, `C_Bank`, the cursor); scenes `bank` (grid, the banker's portrait, bag slots, overlay type `item` and the secure target on the hovered slot, none in combat, nothing picked up while targeting, Clean up), `bank-warband` (money, Withdraw off with its reason, the refund prompt, the lock), `bank-buy-tab` (bag slots, the first purchase, the tab layout).
+- **Tests:** `stub_bank.lua` (bags, bag slots, `C_Container` slots, `C_Bank`, the cursor); scenes `bank` (the head's tabs, glyphs and search, the space line, grid, bag slots and their toggle, overlay type `item` and the secure target on the hovered slot, none in combat, nothing picked up while targeting, Clean up), `bank-warband` (money, Withdraw off with its reason, the refund prompt, the lock), `bank-buy-tab` (bag slots, the first purchase, the tab layout), `bank-game-looks` (the plain head over the game's looks).

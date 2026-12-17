@@ -1218,6 +1218,11 @@ function ns.ItemGrid(parent, cols, size, gap)
 	local g = CreateFrame("Frame", nil, parent)
 	g:SetSize(cols * (size + gap) - gap, 1)
 	local wells = {}
+	-- Another shape (the Bank fitting the screen); the next Layout applies it.
+	function g.Shape(c, s)
+		cols, size = c, s
+		g:SetWidth(cols * (size + gap) - gap)
+	end
 	function g.Layout(n)
 		local shown = {}
 		for i = 1, n do
@@ -1228,6 +1233,7 @@ function ns.ItemGrid(parent, cols, size, gap)
 				wells[i] = w
 			end
 			local k = i - 1
+			w:SetSize(size, size)
 			w:ClearAllPoints()
 			w:SetPoint("TOPLEFT", g, "TOPLEFT", (k % cols) * (size + gap), -math.floor(k / cols) * (size + gap))
 			w:Show()
@@ -1239,6 +1245,25 @@ function ns.ItemGrid(parent, cols, size, gap)
 		return shown
 	end
 	return g
+end
+
+-- A guide window's divider (one pixel, Theme.Wash("divider"), BORDER 6 under
+-- the hairlines' 7), across `f` at `rel`'s foot (or top), repainted with the
+-- theme: the Bags' and the Bank's plain heads, rows and footers.
+function ns.Rule(f, rel, top)
+	local Theme = Polestar.Theme
+	local t = ns.Crisp(f:CreateTexture(nil, "BORDER", nil, 6))
+	t:SetTexture(Theme.Media("white"))
+	local edge = top and "TOP" or "BOTTOM"
+	t:SetPoint("TOPLEFT", rel, edge .. "LEFT", 1, 0)
+	t:SetPoint("TOPRIGHT", rel, edge .. "RIGHT", -1, 0)
+	local function paint()
+		t:SetHeight(Theme.Pixel(f))
+		t:SetVertexColor(Theme.Wash("divider"))
+	end
+	paint()
+	Theme.OnChanged(paint)
+	return t
 end
 
 -- A money line: gold, silver and copper, each a number and the game's coin.

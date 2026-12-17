@@ -1,7 +1,7 @@
 --@ title: Bank: clean up
 --@ roots: PolestarUIBank
 --@ stubs: stub_npc.lua, stub_bank.lua
--- A sort of the bank sends two ITEM_LOCK_CHANGED a moved slot and BAG_UPDATE a bag at every step: a lock paints its one well (one item read), the updates of one frame one repaint of the contents (every slot where it is, the bag slots, the free count), with no tabs, layout or footer; the player's own bags updating paint nothing here. A container whose slot count changed lays everything out again. Shown last: an item landed in the fourth slot, the second bag two slots bigger.
+-- A sort of the bank sends two ITEM_LOCK_CHANGED a moved slot and BAG_UPDATE a bag at every step: a lock paints its one well (one item read), the updates of one frame one repaint of the contents (every slot where it is, the bag slots, the free count), with no tabs, layout or footer links; the player's own bags updating paint nothing here. A container whose slot count changed lays everything out again. Shown last: an item landed in the fourth slot, the second bag two slots bigger.
 -- The bank's stub has no cooldowns: stub.cooldowns["bag:slot"] = { start, duration, enable }, and the sweep as the client sets and clears it.
 stub.cooldowns = { ["6:1"] = { 10, 30, 1 } }
 function C_Container.GetContainerItemCooldown(bag, slot)
@@ -17,13 +17,14 @@ stub.interact(Enum.PlayerInteractionType.Banker)
 local f = PolestarUIBank
 assert(f and f:IsShown(), "the banker did not open ours")
 local wells = { f.psGrid:GetChildren() }
-local calls = { info = 0, footer = 0 }
+local calls = { info = 0 }
+local laid = f.psLaidOut
 local function count(t, k, name)
 	local o = t[k]
 	t[k] = function(...) calls[name] = calls[name] + 1; return o(...) end
 end
 count(C_Container, "GetContainerItemInfo", "info")
-count(Polestar.Widgets, "ShellFooter", "footer")
+setmetatable(calls, { __index = function(_, k) if k == "footer" then return f.psLaidOut - laid end end })
 local items = stub.bankTabs[0][1].items
 assert(wells[1].psCooldown.psStub[2] == 30 and not wells[2].psCooldown.psStub, "the cooldown not drawn")
 
@@ -57,7 +58,7 @@ items[4] = { 134400, 1, 5, false, "Linen Cloth" }
 stub.advance(0.05)
 -- The 42 slots and the bank's five bag slots.
 assert(calls.info <= 100 + 42 + 5 and calls.footer == 0, ("the sort read %d items, made %d footers"):format(calls.info, calls.footer))
-assert(tostring(f.Subtitle:GetText()) == "Thrall · 34 of 42 free.", "free count: " .. tostring(f.Subtitle:GetText()))
+assert(tostring(f.psFreeLine:GetText()) == "34 free", "free count: " .. tostring(f.psFreeLine:GetText()))
 assert(wells[4].Icon:GetTexture() == 134400, "the landed item not painted")
 
 -- The item on cooldown moves (a sort): the old slot's sweep ends and the new slot's starts, on the cooldown event alone (no item read)...
@@ -80,4 +81,4 @@ stub.fire("BAG_UPDATE", 7)
 stub.advance(0.05)
 wells = { f.psGrid:GetChildren() }
 assert(#wells == 44 and wells[44]:IsShown() and calls.footer == 1, "the bigger bag's slots not laid out")
-assert(tostring(f.Subtitle:GetText()) == "Thrall · 36 of 44 free.", "free count: " .. tostring(f.Subtitle:GetText()))
+assert(tostring(f.psFreeLine:GetText()) == "36 free", "free count: " .. tostring(f.psFreeLine:GetText()))

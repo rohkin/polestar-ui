@@ -38,7 +38,7 @@ local Cat = ns.BagCategories
 -- ({ name, search } by key), pins (item ID -> group), renamed built-ins, the
 -- collapsed groups, their heading colours and hidden groups, and the order (a list of keys; nil: the default).
 -- `slots`, `keys`: the tab row's toggles show the equipped bags and the keyring (both off at first).
-local DEFAULTS = { view = "grid", columns = COLS, ilvl = true, sellJunk = false, slots = false, keys = false }
+local DEFAULTS = { view = "grid", columns = COLS, ilvl = true, sellJunk = false, slots = false, keys = false, bankSlots = true }
 local TABLES = { "custom", "pins", "names", "collapsed", "colors", "hidden" }
 local filled
 function ns.BagsDB()
@@ -1013,21 +1013,7 @@ end
 local function mainCols() return math.max(MIN_COLS, math.min(MAX_COLS, math.floor(tonumber(ns.BagsDB().columns) or COLS))) end
 local function mainWidth(cols, size) return cols * ((size or SIZE) + GAP) - GAP + 2 * MAIN_PAD end
 
--- A guide window's divider (one pixel, Theme.Wash("divider"), BORDER 6 under
--- the hairlines' 7), across `f` at `rel`'s foot (or top), repainted with the theme.
-local function rule(f, rel, top)
-	local t = ns.Crisp(ns.HUD.Tex(f, "BORDER", 6))
-	local edge = top and "TOP" or "BOTTOM"
-	t:SetPoint("TOPLEFT", rel, edge .. "LEFT", 1, 0)
-	t:SetPoint("TOPRIGHT", rel, edge .. "RIGHT", -1, 0)
-	local function paint()
-		t:SetHeight(Theme.Pixel(f))
-		t:SetVertexColor(Theme.Wash("divider"))
-	end
-	paint()
-	Theme.OnChanged(paint)
-	return t
-end
+local rule = ns.Rule
 
 -- Our bag windows: a plain frame of ours in the window's skin (its ground and
 -- edge, the border the player keeps, 2026-12-17), on the Menu scale, with the
