@@ -137,7 +137,7 @@ end
 
 -- The search dims what does not match.
 local function paintSearch(w, it)
-	w:SetAlpha(it and it.isFiltered and 0.25 or 1)
+	w:SetAlpha(w.psFreeShown and 0 or it and it.isFiltered and 0.25 or 1) -- the free entry's well stays unseen
 end
 
 -- A slot's cooldown sweep. A slot known `empty` is cleared, and so is one
@@ -156,6 +156,7 @@ end
 local api = Polestar.API
 local function paintSlot(w)
 	local it = C_Container.GetContainerItemInfo(w.psBag, w.psSlot)
+	w.psIt = it
 	ns.PaintItem(w, it and { icon = it.iconFileID, quality = it.quality, count = it.stackCount, desat = it.isLocked })
 	paintSearch(w, it)
 	local q = it and C_Container.GetContainerItemQuestInfo(w.psBag, w.psSlot)
@@ -344,16 +345,22 @@ local function link(i)
 	return b
 end
 
--- The "..." menu: Settings..., then Use game window (as ns.WindowMenu's).
+-- The "..." menu: Sort into categories (the bags' setting), Settings..., then Use game window (as ns.WindowMenu's).
 local function menuButton()
 	local b = W.IconButton(head, "menu", 24, "Menu", function(self)
 		if W.MenuShown(self) then return W.HideMenu() end
-		local items = {}
+		local db = ns.BagsDB()
+		local items = { { text = "Sort into categories", checked = db.view == "categories" or nil,
+			tip = "Groups the items by kind (Consumables, Armor, Junk...) instead of by bag, as the bags do.",
+			onClick = function()
+				db.view = db.view == "categories" and "grid" or "categories"
+				ns.BagsRefresh()
+			end } }
 		if ns.ShowSettings and Polestar.UI then
 			items[#items + 1] = { text = "Settings\226\128\166", icon = "gear", onClick = function() ns.ShowSettings("bank") end,
 				tip = "Polestar: UI's page in Polestar's settings." }
-			items[#items + 1] = { separator = true }
 		end
+		items[#items + 1] = { separator = true }
 		items[#items + 1] = { text = "Use game window", icon = "window", onClick = function() ns.Switch("bank", false) end,
 			tip = "After /reload, the game's own window opens in its place. Type /pui bank on to come back." }
 		W.ShowMenu(self, items, { minWidth = #items > 1 and 200 or nil, short = true })
@@ -592,10 +599,151 @@ local function rehover()
 	if over and over:IsShown() and not InCombatLockdown() then overlay(over.psTarget) end
 end
 
+-- Categories (the bags' setting, PolestarUIDB.bags.view, and their groups:
+-- ns.BagCategories, shaped in the bags' window): each slot under its group's
+-- plain heading, the groups packed side by side as the combined bags lay
+-- them out (Bags.lua layoutGroups), the empty slots one free entry ("35
+-- slots": words over the first empty slot, unseen, so a drop there lands
+-- in it). A slot keeps its group until the next layout, so an item taken
+-- out leaves an empty well where it was; an item put in an empty slot, or
+-- one changed in place, lays the window out again (repaint).
+local HEAD_H, SECTION_GAP, HGAP, FREE_H = W.PLAIN_SECTION_H or 30, 8, 12, 20
+local heads = {}
+local function catView() return ns.BagsDB().view == "categories" end
+
+local function makeHead(k)
+	local head = W.SectionHeader(grid, { plain = true })
+	head:SetHeight(HEAD_H)
+	head.psKey = k
+	head:EnableMouse(true)
+	head:SetScript("OnMouseUp", function(self)
+		local c = ns.BagsDB().collapsed
+		c[self.psKey] = not c[self.psKey] or nil
+		ns.BagsRefresh() -- the bank's too (ns.BankRefresh)
+	end)
+	head:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(ns.BagCategories.Name(self.psKey))
+		ns.TooltipHint((ns.BagsDB().collapsed[self.psKey] and "Click to show." or "Click to fold.") .. " The bags' window shapes the groups (right-click a heading there).")
+		GameTooltip:Show()
+	end)
+	head:SetScript("OnLeave", W.HideTooltip)
+	heads[k] = head
+	return head
+end
+
+-- The free entry: the count, then "slots" muted, over the slot's unseen well.
+local function paintFree(w, n)
+	if not w.psFreeText then
+		local t = CreateFrame("Frame", nil, grid)
+		w.psFreeText = t
+		w.psFreeN = W.Text(t, "number", "text")
+		w.psFreeN:SetPoint("LEFT", t, "LEFT", 0, 0)
+		w.psFreeWord = W.Text(t, "label", "textMuted")
+		w.psFreeWord:SetPoint("LEFT", w.psFreeN, "RIGHT", 4, 0)
+		w.psFreeWord:SetText("slots")
+		w:HookScript("OnEnter", function(self)
+			if not self.psFreeShown then return end
+			W.Color(self.psFreeWord, "text")
+			GameTooltip:SetText(("%d free"):format(self.psFreeCount or 0))
+			GameTooltip:AddLine(cur.t == ACCT and "Free slots in the Warband bank." or "Free slots in the bank.", nil, nil, nil, true)
+			ns.TooltipHint("Drop an item here to put it in.")
+			GameTooltip:Show()
+		end)
+		w:HookScript("OnLeave", function(self) W.Color(self.psFreeWord, "textMuted") end)
+	end
+	local t = w.psFreeText
+	t:SetFrameLevel(w:GetFrameLevel() + 1)
+	t:ClearAllPoints()
+	t:SetAllPoints(w)
+	t:Show()
+	w.psFreeShown, w.psFreeCount = true, n
+	w.psFreeN:SetText(n)
+	w:SetSize(math.floor(w.psFreeN:GetStringWidth() + 4 + w.psFreeWord:GetStringWidth() + 0.5), FREE_H)
+	w:SetAlpha(0)
+	return w:GetWidth()
+end
+
+-- Lays the shown wells (`wells`, painted, each its psCat) out in groups at
+-- `cols` of `size` (grid.Layout already sized them); returns the height.
+local function layoutCats(wells, cols, size, free)
+	local Cat = ns.BagCategories
+	local db = ns.BagsDB()
+	local lists, empties = {}, {}
+	for _, w in ipairs(wells) do
+		w.psFreeShown = nil
+		if w.psFreeText then w.psFreeText:Hide() end
+		paintSearch(w, w.psIt)
+		if w.psCat == "empty" then
+			empties[#empties + 1] = w
+		else
+			lists[w.psCat] = lists[w.psCat] or {}
+			table.insert(lists[w.psCat], w)
+		end
+	end
+	if #empties > 0 then lists.empty = { empties[1] } end
+	for i = 2, #empties do empties[i]:Hide() end
+	local width, step = cols * (size + WGAP) - WGAP, size + WGAP
+	local x, y, rowH, placed = 0, 0, 0, {}
+	for _, k in ipairs(Cat.Order()) do
+		local list = lists[k]
+		if list then
+			placed[k] = true
+			local head = heads[k] or makeHead(k)
+			local folded = db.collapsed[k]
+			W.SetSection(head, Cat.Name(k))
+			W.Color(head.Text, folded and "textMuted" or Cat.Color(k) or (k == "empty" and "text" or "accent"))
+			local textW = head.Text:GetStringWidth()
+			local n = folded and 0 or #list
+			local bw, bh, c
+			if k == "empty" then
+				bw = math.max(n > 0 and paintFree(list[1], free) or 0, math.ceil(textW))
+				bh = HEAD_H + (n > 0 and math.max(FREE_H, size) or 0)
+			else
+				c = math.min(cols, math.max(n, math.ceil((textW + WGAP) / step)))
+				bw = c * step - WGAP
+				bh = HEAD_H + (n > 0 and math.ceil(n / c) * step - WGAP or 0)
+			end
+			if x > 0 and x + bw > width then x, y, rowH = 0, y + rowH + SECTION_GAP, 0 end
+			head:ClearAllPoints()
+			head:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -y)
+			head:SetWidth(bw)
+			head:Show()
+			for i, w in ipairs(list) do
+				w:ClearAllPoints()
+				if i > n then
+					w:Hide()
+					if w.psFreeText then w.psFreeText:Hide() end
+				elseif k == "empty" then
+					w:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -(y + HEAD_H + math.floor((size - FREE_H) / 2))) -- the words on the wells' middle
+				else
+					w:SetPoint("TOPLEFT", grid, "TOPLEFT", x + ((i - 1) % c) * step, -(y + HEAD_H + math.floor((i - 1) / c) * step))
+				end
+			end
+			x, rowH = x + bw + HGAP, math.max(rowH, bh)
+		end
+	end
+	for k, head in pairs(heads) do if not placed[k] then head:Hide() end end
+	local h = math.max(1, y + rowH)
+	grid:SetHeight(h)
+	return h
+end
+
+local function hideCats()
+	for _, head in pairs(heads) do head:Hide() end
+	for _, r in pairs(at) do
+		for _, w in pairs(r) do
+			if w.psFreeShown then w.psFreeShown = nil; w.psFreeText:Hide(); paintSearch(w, w.psIt) end
+		end
+	end
+end
+
 -- The grid's shape: the normal 11 columns of 36 while the screen holds them;
 -- taller than it, more columns (to its width), then smaller wells (as the
 -- combined bags, Bags.lua fitMain). Never narrower than the normal width.
-local function fit(total)
+-- `measure(cols, size)` lays the grid out so and returns its height; the
+-- last call is the shape kept.
+local function fit(measure)
 	local k = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
 	local screenW, screenH = UIParent:GetWidth() * k - SCREEN_MARGIN, UIParent:GetHeight() * k - SCREEN_MARGIN
 	local room = screenH - (TOP + GAP + FOOT)
@@ -603,12 +751,31 @@ local function fit(total)
 	for _, s in ipairs(SIZES) do
 		local least = math.ceil((WIDTH - 2 * PAD + WGAP) / (s + WGAP))
 		local most = math.max(least, math.floor((screenW - 2 * PAD + WGAP) / (s + WGAP)))
-		local rows = math.max(1, math.floor((room + WGAP) / (s + WGAP)))
-		cols, size = math.min(most, math.max(least, math.ceil(total / rows))), s
-		if math.ceil(total / cols) <= rows then break end
+		cols, size = most, s
+		if measure(least, s) <= room then
+			cols = least
+			break
+		end
+		if measure(most, s) <= room then
+			local lo, hi = least, most -- the fewest columns that fit
+			while hi - lo > 1 do
+				local mid = math.floor((lo + hi) / 2)
+				if measure(mid, s) <= room then hi = mid else lo = mid end
+			end
+			cols = hi
+			measure(cols, s)
+			break
+		end
 	end
-	grid.Shape(cols, size)
 	f:SetWidth(math.max(WIDTH, cols * (size + WGAP) - WGAP + 2 * PAD))
+end
+
+-- A slot's group, kept until the next layout.
+local function categorize(w, it)
+	local Cat = ns.BagCategories
+	local c = Cat.Of(w.psBag, w.psSlot, it, false) or (it and "other" or "empty")
+	if not Cat.Exists(c) then c = it and "other" or "empty" end
+	w.psCat, w.psCatLink = c, it and ns.Clean(it.hyperlink) or nil
 end
 
 -- Everything: tabs, layout, footer. On open, a tab, and the tab, setting and
@@ -630,8 +797,10 @@ function paint()
 	line:SetPoint("LEFT", stripN > 0 and strip or f.psSlots, "RIGHT", 12, -(LINE_TEXT + 6) / 2)
 	local total = 0
 	for _, id in ipairs(containers) do total = total + C_Container.GetContainerNumSlots(id) end
-	fit(total)
+	grid.Shape(COLS, SIZE)
 	local wells, k, free = grid.Layout(total), 0, 0
+	local cats = catView() and total > 0
+	cur.cats = cats
 	at = {}
 	for _, id in ipairs(containers) do
 		at[id] = {}
@@ -641,8 +810,17 @@ function paint()
 			wire(w)
 			w.psBag, w.psSlot, w.psType = id, slot, t
 			at[id][slot] = w
-			if not paintSlot(w) then free = free + 1 end
+			local it = paintSlot(w)
+			if not it then free = free + 1 end
+			if cats then categorize(w, it) end
 		end
+	end
+	if cats then
+		fit(function(c, s) grid.Shape(c, s); grid.Layout(total); return layoutCats(wells, c, s, free) end)
+	else
+		hideCats()
+		fit(function(c, s) grid.Shape(c, s); return math.ceil(total / c) * (s + WGAP) - WGAP end)
+		grid.Layout(total)
 	end
 	-- Nothing to show: why (locked), or what buying the first slot gives.
 	local first = t and not locked and #data == 0 and C_Bank.CanPurchaseBankTab(t) and C_Bank.FetchNextPurchasableBankTabData(t)
@@ -698,12 +876,26 @@ local function repaint()
 	if sig ~= cur.sig then return paint() end
 	if strip:IsShown() then paintBags(cur.t, data) end
 	local free, total = 0, 0
+	local tile
 	for _, r in pairs(at) do
 		for _, w in pairs(r) do
 			total = total + 1
-			if not paintSlot(w) then free = free + 1 end
+			local it = paintSlot(w)
+			if not it then free = free + 1 end
+			if w.psFreeShown then tile = w end
+			-- Categories: an item put in an empty slot, or another item in a slot's place, lays them out again.
+			if cur.cats and it then
+				local link = ns.Clean(it.hyperlink)
+				if w.psCat == "empty" then return paint() end
+				if link ~= w.psCatLink then
+					local c = ns.BagCategories.Of(w.psBag, w.psSlot, it, false)
+					if c and c ~= w.psCat then return paint() end
+					w.psCatLink = link
+				end
+			end
 		end
 	end
+	if tile then paintFree(tile, free) end
 	title(free, total)
 	rehover()
 end
@@ -719,6 +911,11 @@ local function later()
 		dirty = nil
 		if f:IsShown() then repaint() end
 	end)
+end
+
+-- The bags' categories setting or their groups changed (ns.BagsRefresh).
+function ns.BankRefresh()
+	if f and f:IsShown() then paint() end
 end
 
 function M.Show()

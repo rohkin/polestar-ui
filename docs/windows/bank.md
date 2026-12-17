@@ -40,6 +40,21 @@ itself) and bag slots to put more in.
   then smaller wells (32, 28), as the combined bags; never narrower than 460.
   A bank with nothing bought says what buying gives; a locked bank
   (`FetchBankLockedReason`) says why.
+- **Categories:** with the bags sorted into categories (their setting,
+  `PolestarUIDB.bags.view`; the "..." menu's "Sort into categories" here
+  switches both), so is the bank, in the bags' groups (`ns.BagCategories`:
+  their order, names, colours, custom groups, pins, hidden and folded ones,
+  shaped in the bags' window): a plain heading per group, no count, the
+  groups packed side by side as the combined bags (`Bags.lua`
+  layoutGroups); a heading's click folds its group. The empty slots are one
+  free entry ("35 slots", over the first empty slot's well at alpha 0, as the
+  bags', so a drop there lands in it), the rest hidden. A slot keeps its group
+  until the next layout: an item taken out leaves an empty well where it was;
+  one put in an empty slot, or another item in a slot whose group differs,
+  lays the bank out again (`repaint`; `Cat.Of` only for a slot whose item
+  changed). The fit tries shapes by laying the groups out (a binary search on
+  the columns). `ns.BagsRefresh` (a bags setting or group changed) repaints
+  the bank (`ns.BankRefresh`).
 - **Footer (32):** the divider, then the bank's actions as the guide window's
   links: "Buy (cost) ›" for a bank with nothing bought, "Deposit all ›"
   (`C_Bank.AutoDepositItemsIntoBank`, asked first on Warband), on Warband
@@ -77,4 +92,4 @@ itself) and bag slots to put more in.
   Tabs, layout and footer links only on open, a tab, `BANK_TABS_CHANGED`,
   `BANK_TAB_SETTINGS_UPDATED`, `BAG_CONTAINER_UPDATE` and the money events.
   Scene `bank-sort`.
-- **Tests:** `stub_bank.lua` (bags, bag slots, `C_Container` slots, `C_Bank`, the cursor); scenes `bank` (the head's tabs, glyphs and search, the space line, grid, bag slots and their toggle, overlay type `item` and the secure target on the hovered slot, none in combat, nothing picked up while targeting, Clean up), `bank-warband` (money, Withdraw off with its reason, the refund prompt, the lock), `bank-buy-tab` (bag slots, the first purchase, the tab layout), `bank-game-looks` (the plain head over the game's looks).
+- **Tests:** `stub_bank.lua` (bags, bag slots, `C_Container` slots, `C_Bank`, the cursor); scenes `bank` (the head's tabs, glyphs and search, the space line, grid, bag slots and their toggle, overlay type `item` and the secure target on the hovered slot, none in combat, nothing picked up while targeting, Clean up), `bank-warband` (money, Withdraw off with its reason, the refund prompt, the lock), `bank-buy-tab` (bag slots, the first purchase, the tab layout), `bank-game-looks` (the plain head over the game's looks), `bank-categories` (groups, the free entry, a slot taken out and one put in, back to the grid, a fold).

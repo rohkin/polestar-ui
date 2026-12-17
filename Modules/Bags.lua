@@ -713,6 +713,7 @@ function ns.BagsRefresh()
 		if x.f:IsShown() and x ~= v then relayout(x) end
 	end
 	restack()
+	if ns.BankRefresh then ns.BankRefresh() end -- the bank's categories follow the bags'
 end
 
 -- The search box (both looks): our syntax (BagCategories) dims by our own
