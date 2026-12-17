@@ -15,17 +15,19 @@ local Theme = Polestar.Theme
 
 local NAME = "PolestarUIBags"
 local COLS, SIZE, GAP = 11, 36, 4 -- Bank's grid
-local BAG_COLS, BAG_PAD, BAG_HEAD = 4, 8, 24 -- a separate bag's window: the stock ContainerFrame's 4 columns, a slim head
+local BAG_COLS, BAG_PAD, BAG_HEAD = 4, 12, 24 -- a separate bag's window: the stock ContainerFrame's 4 columns, room round the wells (the player asked, 2026-12-17), a slim head
 local SEARCH_H, MONEY_H = 22, 16 -- the backpack window's search row and money line
-local STRIP = 28 -- the equipped bags' wells, on the tab row right of their toggles, left of the search
-local TOGGLE = 24 -- the tab row's toggles (bag slots, keyring): gold glyphs, as the guide window's
--- The space line (the guide window's progress line, docs/windows/bags.md):
--- "n of m used" and "n free" over a LINE_H line across the grid's width,
--- LINE_GAP over the grid; the grid starts TOP under the tab row.
-local LINE_H, LINE_GAP, LINE_TEXT = 3, 14, 6
-local TOP = 46
+local STRIP = 28 -- the equipped bags' wells, on the row under the head right of their toggles
+local TOGGLE = 24 -- the row's toggles (bag slots, keyring): gold glyphs, as the guide window's
+-- The combined window, the guide panel (docs/windows/bags.md): the head, the
+-- row under it (toggles, equipped bags, space line), the grid MAIN_GAP under
+-- the row's divider, the footer row; MAIN_PAD in from the sides.
+local MAIN_HEAD, ROW_H, MAIN_GAP, FOOT_H, MAIN_PAD = 32, 40, 12, 32, 12
+-- The space line (the guide window's progress line): "n of m used" and
+-- "n free" LINE_TEXT over a LINE_H line.
+local LINE_H, LINE_TEXT = 3, 5
 local SIZES, SCREEN_MARGIN = { SIZE, 32, 28 }, 60 -- the well sizes the combined window shrinks through to fit the screen, the room kept clear of its edges
-local SPACING, COLUMN_GAP, OFFSET_Y = 8, 11, 85 -- UpdateContainerFrameAnchors' stack
+local SPACING, COLUMN_GAP, OFFSET_Y = 14, 11, 85 -- UpdateContainerFrameAnchors' stack (its 8 apart widened to 14: the player asked for room, 2026-12-17)
 local HEAD_H, SECTION_GAP = W.PLAIN_SECTION_H or 30, 8 -- a category's heading, the room under its wells
 local MIN_COLS, MAX_COLS = COLS, 20 -- narrower cuts the band's subtitle
 local Cat = ns.BagCategories
@@ -1007,75 +1009,32 @@ local function wire(v)
 end
 
 -- The combined window's columns (PolestarUIDB.bags.columns) and its width:
--- the grid, the compact pad (ns.Compact's) each side, the frame's 2px edge.
+-- the grid and MAIN_PAD each side.
 local function mainCols() return math.max(MIN_COLS, math.min(MAX_COLS, math.floor(tonumber(ns.BagsDB().columns) or COLS))) end
-local function mainWidth(cols, size) return cols * ((size or SIZE) + GAP) - GAP + 2 * (W.SHELL.pad - 8) + 2 end
+local function mainWidth(cols, size) return cols * ((size or SIZE) + GAP) - GAP + 2 * MAIN_PAD end
 
--- The combined window: a Polestar shell.
-local function buildMain()
-	local v = { key = "main", cols = mainCols(), top = TOP }
-	local f = ns.Shell(NAME, { width = mainWidth(v.cols), height = 400, searchPlaceholder = "Search the bags",
-		onSearch = setSearch })
-	v.f, v.search = f, f.Search
-	v.place = ns.Float(f, "Bags", unlocked)
-	-- The shell drags only a frame that answers IsMovable (as ns.Dock's).
-	local isMovable = f.IsMovable
-	f.IsMovable = function(self) return unlocked() and isMovable(self) end
-	ns.WindowMenu(f, "bags", menu)
-	ns.Plain(f)
-	ns.Compact(f)
-	ns.TopNav(f, {}, nil, function() end) -- the search onto the tab row
-	-- The tab row's toggles (the player's pick, 2026-12-17, as other bag addons
-	-- do): the equipped bags and the keyring show only while theirs is on, the
-	-- glyph gold then (W.SetIconState), as the guide window's.
-	local function toggle(icon, field, tip)
-		return W.IconButton(f.TabRow, icon, TOGGLE, tip, function()
-			local db = ns.BagsDB()
-			db[field] = not db[field]
-			relayout(v)
-			restack()
-		end, 14)
+-- A guide window's divider (one pixel, Theme.Wash("divider"), BORDER 6 under
+-- the hairlines' 7), across `f` at `rel`'s foot (or top), repainted with the theme.
+local function rule(f, rel, top)
+	local t = ns.Crisp(ns.HUD.Tex(f, "BORDER", 6))
+	local edge = top and "TOP" or "BOTTOM"
+	t:SetPoint("TOPLEFT", rel, edge .. "LEFT", 1, 0)
+	t:SetPoint("TOPRIGHT", rel, edge .. "RIGHT", -1, 0)
+	local function paint()
+		t:SetHeight(Theme.Pixel(f))
+		t:SetVertexColor(Theme.Wash("divider"))
 	end
-	f.psSlots = toggle("icon-collect", "slots", "Bag slots")
-	f.psSlots:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad - 4, 0)
-	f.psKeys = toggle("key", "keys", KEYRING or "Keyring")
-	f.psKeys:SetPoint("LEFT", f.psSlots, "RIGHT", 2, 0)
-	strip = ns.ItemGrid(f.TabRow, 6, STRIP, 4)
-	strip:SetPoint("LEFT", f.psKeys, "RIGHT", 8, 0)
-	f.psStrip = strip
-	v.money = ns.Money(f.Footer) -- bottom right, across from Clean up
-	v.money:SetPoint("RIGHT", f.Footer, "RIGHT", -f.psPad, 0)
-	f.psMoney = v.money
-	-- Clean up as the guide window's links ("Go back for it ›"): gold words, no button.
-	f.psClean = W.Link(f.Footer, "Clean up ›", cleanUp)
-	f.psClean.psTip = "Sorts your bags, as the game's Clean up."
-	f.psClean:SetPoint("LEFT", f.Footer, "LEFT", f.psPad, 0)
-	v.grid = CreateFrame("Frame", nil, f.Body)
-	v.grid:SetSize(v.cols * (SIZE + GAP) - GAP, 1)
-	v.grid:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -TOP)
-	f.psGrid = v.grid
-	-- The space line: the guide window's progress line for the slots used.
-	v.line = W.ProgressLine(f.Body, LINE_H)
-	v.line:SetPoint("BOTTOMLEFT", v.grid, "TOPLEFT", 0, LINE_GAP)
-	v.line:SetPoint("BOTTOMRIGHT", v.grid, "TOPRIGHT", 0, LINE_GAP)
-	v.used = W.Text(f.Body, "label", "textMuted")
-	v.used:SetPoint("BOTTOMLEFT", v.line, "TOPLEFT", 0, LINE_TEXT)
-	v.free = W.Text(f.Body, "label", "textMuted")
-	v.free:SetPoint("BOTTOMRIGHT", v.line, "TOPRIGHT", 0, LINE_TEXT)
-	f.psLine, f.psUsed, f.psFreeLine = v.line, v.used, v.free
-	return v
+	paint()
+	Theme.OnChanged(paint)
+	return t
 end
 
--- A separate bag's window, as small as the stock ContainerFrame (178 wide, 4
--- columns): the window's ground and edge, a slim head (Polestar's band and
--- rim, the bag's name, close; the backpack's "..." menu), the grid; the
--- backpack's also the search and Clean up over its grid and the money under
--- it, as the stock backpack frame. On the Menu scale; dragged by its head.
-local function buildBag(k)
-	local H = ns.HUD
-	local backpack = k == 0
-	local v = { key = k, bag = k, cols = BAG_COLS, compact = true }
-	local name = backpack and NAME .. "Backpack" or k == KEYRING_CONTAINER and NAME .. "Keyring" or NAME .. "Bag" .. k
+-- Our bag windows: a plain frame of ours in the window's skin (its ground and
+-- edge, the border the player keeps, 2026-12-17), on the Menu scale, with the
+-- guide window's plain head (the player's pick, 2026-12-17, as the meter's and
+-- the chat's: no starlit band or rim, the guide's divider along its foot, the
+-- glyphs gold), `headH` high, dragged by it while unlocked; a close at its right.
+local function plainWindow(name, width, headH)
 	local f = CreateFrame("Frame", name, UIParent)
 	f:Hide()
 	f:SetFrameStrata("MEDIUM")
@@ -1083,7 +1042,7 @@ local function buildBag(k)
 	f:EnableMouse(true)
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
-	f:SetWidth(BAG_COLS * (SIZE + GAP) - GAP + 2 * BAG_PAD)
+	f:SetWidth(width)
 	Theme.Skin(f, "window")
 	local function scale() f:SetScale(W.ScaleSetting("ui.menuScale") * W.SETTINGS_SCALE_BASE) end
 	scale()
@@ -1093,8 +1052,10 @@ local function buildBag(k)
 	local head = CreateFrame("Frame", nil, f)
 	head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
 	head:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-	head:SetHeight(BAG_HEAD)
-	f.psDragBar = head
+	head:SetHeight(headH)
+	-- Over the skin's border art (Celestial's ornate frame, 40 levels up), which hid the close.
+	head:SetFrameLevel(f:GetFrameLevel() + 50)
+	f.Header, f.psDragBar = head, head
 	head:EnableMouse(true)
 	head:RegisterForDrag("LeftButton")
 	-- Dropped: kept as ns.Float keeps a place (TOPLEFT off UIParent's BOTTOMLEFT).
@@ -1108,31 +1069,152 @@ local function buildBag(k)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 	end)
-	-- The guide window's plain head (the player's pick, 2026-12-17, as the
-	-- meter's and the chat's): no starlit band or rim, the guide's divider
-	-- along its foot, the glyphs gold.
-	f.psRule = ns.Crisp(H.Tex(f, "BORDER", 6))
-	f.psRule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 1, 0)
-	f.psRule:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -1, 0)
-	local function paintRule()
-		f.psRule:SetHeight(Theme.Pixel(f))
-		f.psRule:SetVertexColor(Theme.Wash("divider"))
-	end
-	paintRule()
-	Theme.OnChanged(paintRule)
+	f.psRule = rule(f, head)
 	f.Close = W.IconButton(head, "close", 20, "Close", function() f:Hide() end, 10)
 	f.Close:SetPoint("RIGHT", head, "RIGHT", -4, 0)
+	return f, head
+end
+
+-- The "..." menu of our own windows: menu() (the combined window's or the
+-- backpack's), Settings..., then Use game window (as ns.WindowMenu's).
+local function menuButton(head, size)
+	local b = W.IconButton(head, "menu", size, "Menu", function(self)
+		if W.MenuShown(self) then return W.HideMenu() end
+		local items = menu()
+		if ns.ShowSettings and Polestar.UI then
+			items[#items + 1] = { text = "Settings\226\128\166", icon = "gear", onClick = function() ns.ShowSettings("bags") end,
+				tip = "Polestar: UI's page in Polestar's settings." }
+		end
+		items[#items + 1] = { separator = true }
+		items[#items + 1] = { text = "Use game window", icon = "window", onClick = function() ns.Switch("bags", false) end,
+			tip = "The game's own bags open in their place. Type /pui bags on to come back." }
+		W.ShowMenu(self, items, { minWidth = 200, short = true })
+	end, 12)
+	W.SetIconState(b, true)
+	return b
+end
+
+-- The combined window as the guide panel (the player's pick, 2026-12-17: "A",
+-- the border kept): the plain head ("Bags", the player's name muted; gold
+-- glyphs: search, Clean up, menu; close), a row with the toggles (bag slots,
+-- keyring), the equipped bags while theirs is on and the space line (the
+-- guide window's progress line: "n of m used", "n free"), the guide's divider
+-- under it; the grid; a footer row under the divider: "Clean up ›" as the
+-- guide window's links, the money. The search shows in the head, over the
+-- title, while its glyph is on or it holds text.
+local function buildMain()
+	local v = { key = "main", cols = mainCols(), top = MAIN_HEAD + ROW_H + MAIN_GAP }
+	local f, head = plainWindow(NAME, mainWidth(v.cols), MAIN_HEAD)
+	v.f = f
+	ns.modules.bags.psFrame = f
+	f.psPad = MAIN_PAD
+	f.Close:SetPoint("RIGHT", head, "RIGHT", -(MAIN_PAD - 6), 0)
+	f.psMenu = menuButton(head, 24)
+	f.psMenu:SetPoint("RIGHT", f.Close, "LEFT", -2, 0)
+	f.psSort = W.IconButton(head, "layers", 24, "Clean up", cleanUp, 13)
+	W.SetIconState(f.psSort, true)
+	f.psSort:SetPoint("RIGHT", f.psMenu, "LEFT", -2, 0)
+	f.psFind = W.IconButton(head, "search", 24, "Search the bags", function()
+		v.searching = not v.searching or f.Search:GetText() ~= ""
+		if not v.searching then f.Search:ClearFocus() end
+		v.paintHead()
+		if v.searching then f.Search:SetFocus() end
+	end, 13)
+	f.psFind:SetPoint("RIGHT", f.psSort, "LEFT", -2, 0)
+	f.Title = W.Text(head, "heading", "text")
+	f.Title:SetPoint("LEFT", head, "LEFT", MAIN_PAD, 0)
+	f.Title:SetText("Bags")
+	f.Subtitle = W.Text(head, "label", "textMuted")
+	f.Subtitle:SetPoint("LEFT", f.Title, "RIGHT", 8, 0)
+	f.Subtitle:SetPoint("RIGHT", f.psFind, "LEFT", -8, 0)
+	f.Subtitle:SetJustifyH("LEFT")
+	f.Subtitle:SetWordWrap(false)
+	v.search = W.SearchBox(head, "Search the bags", setSearch)
+	v.search:SetHeight(SEARCH_H)
+	v.search:SetPoint("LEFT", head, "LEFT", MAIN_PAD - 2, 0)
+	v.search:SetPoint("RIGHT", f.psFind, "LEFT", -6, 0)
+	f.Search = v.search
+	v.search:HookScript("OnEditFocusLost", function(self)
+		if self:GetText() == "" then v.searching = false; v.paintHead() end
+	end)
+	function v.paintHead()
+		local on = v.searching or v.search:GetText() ~= ""
+		v.search:SetShown(on)
+		f.Title:SetShown(not on)
+		f.Subtitle:SetShown(not on)
+		W.SetIconState(f.psFind, true)
+	end
+	v.search:HookScript("OnTextChanged", function() v.paintHead() end)
+	f:HookScript("OnShow", function() v.searching = false; v.paintHead() end) -- the last close ended the search (wire)
+	v.paintHead()
+	-- The row under the head.
+	local row = CreateFrame("Frame", nil, f)
+	row:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+	row:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
+	row:SetHeight(ROW_H)
+	f.TabRow = row
+	rule(f, row)
+	-- The toggles (the player's pick, 2026-12-17, as other bag addons do): the
+	-- equipped bags and the keyring show only while theirs is on, the glyph
+	-- gold then (W.SetIconState).
+	local function toggle(icon, field, tip)
+		return W.IconButton(row, icon, TOGGLE, tip, function()
+			local db = ns.BagsDB()
+			db[field] = not db[field]
+			relayout(v)
+			restack()
+		end, 14)
+	end
+	f.psSlots = toggle("icon-collect", "slots", "Bag slots")
+	f.psSlots:SetPoint("LEFT", row, "LEFT", MAIN_PAD - 4, 0)
+	f.psKeys = toggle("key", "keys", KEYRING or "Keyring")
+	f.psKeys:SetPoint("LEFT", f.psSlots, "RIGHT", 2, 0)
+	strip = ns.ItemGrid(row, 6, STRIP, 4)
+	strip:SetPoint("LEFT", f.psKeys, "RIGHT", 8, 0)
+	f.psStrip = strip
+	-- The space line: the guide window's progress line for the slots used,
+	-- right of the toggles (and of the equipped bags while shown).
+	v.line = W.ProgressLine(row, LINE_H)
+	v.line:SetPoint("RIGHT", row, "RIGHT", -MAIN_PAD, -(LINE_TEXT + 6) / 2)
+	v.used = W.Text(row, "label", "textMuted")
+	v.used:SetPoint("BOTTOMLEFT", v.line, "TOPLEFT", 0, LINE_TEXT)
+	v.free = W.Text(row, "label", "textMuted")
+	v.free:SetPoint("BOTTOMRIGHT", v.line, "TOPRIGHT", 0, LINE_TEXT)
+	f.psLine, f.psUsed, f.psFreeLine = v.line, v.used, v.free
+	v.grid = CreateFrame("Frame", nil, f)
+	v.grid:SetSize(v.cols * (SIZE + GAP) - GAP, 1)
+	v.grid:SetPoint("TOPLEFT", f, "TOPLEFT", MAIN_PAD, -v.top)
+	f.psGrid = v.grid
+	-- The footer row.
+	local foot = CreateFrame("Frame", nil, f)
+	foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+	foot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+	foot:SetHeight(FOOT_H)
+	f.Footer = foot
+	rule(f, foot, true)
+	-- Clean up as the guide window's links ("Go back for it ›"): gold words, no button.
+	f.psClean = W.Link(foot, "Clean up \226\128\186", cleanUp)
+	f.psClean.psTip = "Sorts your bags, as the game's Clean up."
+	f.psClean:SetPoint("LEFT", foot, "LEFT", MAIN_PAD, 0)
+	v.money = ns.Money(foot)
+	v.money:SetPoint("RIGHT", foot, "RIGHT", -MAIN_PAD, 0)
+	f.psMoney = v.money
+	v.place = ns.Float(f, "Bags", unlocked)
+	return v
+end
+
+-- A separate bag's window, as small as the stock ContainerFrame (4 columns):
+-- the plain window (plainWindow: the bag's name, close; the backpack's "..."
+-- menu), the grid; the backpack's also the search and Clean up over its grid
+-- and the money under it, as the stock backpack frame.
+local function buildBag(k)
+	local backpack = k == 0
+	local v = { key = k, bag = k, cols = BAG_COLS, compact = true }
+	local name = backpack and NAME .. "Backpack" or k == KEYRING_CONTAINER and NAME .. "Keyring" or NAME .. "Bag" .. k
+	local f, head = plainWindow(name, BAG_COLS * (SIZE + GAP) - GAP + 2 * BAG_PAD, BAG_HEAD)
 	local right = f.Close
 	if backpack then
-		f.psMenu = W.IconButton(head, "menu", 20, "Menu", function(self)
-			if W.MenuShown(self) then return W.HideMenu() end
-			local items = menu()
-			items[#items + 1] = { separator = true }
-			items[#items + 1] = { text = "Use game window", icon = "window", onClick = function() ns.Switch("bags", false) end,
-				tip = "The game's own bags open in their place. Type /pui bags on to come back." }
-			W.ShowMenu(self, items, { minWidth = 200, short = true })
-		end, 12)
-		W.SetIconState(f.psMenu, true)
+		f.psMenu = menuButton(head, 20)
 		f.psMenu:SetPoint("RIGHT", f.Close, "LEFT", -2, 0)
 		right = f.psMenu
 	end
@@ -1152,7 +1234,7 @@ local function buildBag(k)
 	f.Title:SetJustifyH("LEFT")
 	f.Title:SetPoint("LEFT", head, "LEFT", BAG_PAD, 0)
 	f.Title:SetPoint("RIGHT", right, "LEFT", -4, 0)
-	local top = BAG_HEAD + 6
+	local top = BAG_HEAD + 10
 	if backpack then
 		v.search = W.SearchBox(f, "Search", setSearch)
 		v.search:SetHeight(SEARCH_H)
@@ -1218,11 +1300,13 @@ local function title(v, free, total)
 	if v.compact then
 		return v.f.Title:SetText(bagName(v.bag))
 	end
-	W.ShellTitle(v.f, "Bags", ns.PlayerText(UnitName) or "")
+	v.f.Subtitle:SetText(ns.PlayerText(UnitName) or "")
 	local used = total - free
 	v.used:SetText(("|c%s%d|r of %d used"):format(Theme.Hex("text"), used, total))
 	v.free:SetText(("%d free"):format(free))
-	W.SetProgress(v.line, total > 0 and used / total or 0, v.grid:GetWidth())
+	-- The line's width from clean layout numbers (its anchors may not have resolved yet).
+	local left = MAIN_PAD - 4 + 2 * TOGGLE + 2 + (ns.BagsDB().slots and 8 + strip:GetWidth() or 0) + 12
+	W.SetProgress(v.line, total > 0 and used / total or 0, v.f:GetWidth() - MAIN_PAD - left)
 end
 
 -- Everything of a window: the grid laid out, the window sized to it, the
@@ -1236,7 +1320,7 @@ local function fitMain(v)
 	local f, base = v.f, mainCols()
 	local k = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
 	local screenW, screenH = UIParent:GetWidth() * k - SCREEN_MARGIN, UIParent:GetHeight() * k - SCREEN_MARGIN
-	local room = screenH - (f.psHead + f.psTabsH + f.psFootH + 2 + v.top + 24)
+	local room = screenH - (v.top + MAIN_GAP + FOOT_H)
 	local free, total
 	local function try(size, cols)
 		v.size, v.cols = size, cols
@@ -1277,18 +1361,14 @@ function relayout(v)
 		W.SetIconState(f.psSlots, db.slots)
 		W.SetIconState(f.psKeys, db.keys and keyring(), keyring())
 		f.psKeys.psTip = keyring() and (KEYRING or "Keyring") or "Keyring: you have no keys yet."
+		-- The space line takes the row right of the toggles, or of the equipped bags while shown.
+		v.line:SetPoint("LEFT", db.slots and strip or f.psKeys, "RIGHT", 12, -(LINE_TEXT + 6) / 2)
+		f.psLaidOut = (f.psLaidOut or 0) + 1
 	end
 	if v.compact then
 		return f:SetHeight(v.top + v.grid:GetHeight() + BAG_PAD + (v.money and MONEY_H + 4 or 0))
 	end
-	local h = v.top + v.grid:GetHeight() + 24
-	f:SetHeight(f.psHead + f.psTabsH + f.psFootH + h + 2) -- all of it: the body never scrolls
-	ns.Footer(f, {}, {}) -- after the height: it lays the view out (Clean up is ours, a link)
-	W.ShellBody(f, h)
-	if v.key == "main" then -- the search takes the tab row's room right of the toggles and the shown bag strip (120 at least, 200 at most)
-		local room = f:GetWidth() - 2 - 2 * f.psPad - 2 * TOGGLE - 2 - (strip:IsShown() and strip:GetWidth() + 8 or 0) - 12
-		f.Search:SetWidth(math.max(120, math.min(200, room)))
-	end
+	f:SetHeight(v.top + v.grid:GetHeight() + MAIN_GAP + FOOT_H) -- all of it: never a scrollbar
 end
 
 -- The contents only: every slot where it is, the equipped bags, the free

@@ -7,7 +7,7 @@ local function f(bag) return _G[bag == 0 and "PolestarUIBagsBackpack" or "Polest
 local function point(bag) local p = f(bag).points[1]; return p.point, p.rel, p.x, p.y end
 local function stacked(bag, below, why)
 	local p, rel, x, y = point(bag)
-	local want = below and (select(4, point(below)) + f(below):GetHeight() + 8) or 85
+	local want = below and (select(4, point(below)) + f(below):GetHeight() + 14) or 85
 	assert(p == "BOTTOMRIGHT" and rel == UIParent and x == -10 and math.abs(y - want) < 1e-6, why .. ": bag " .. bag .. " at " .. tostring(p) .. " " .. tostring(x) .. ", " .. tostring(y) .. " (want 85+ " .. want .. ")")
 end
 local function k(bag) return f(bag):GetEffectiveScale() / UIParent:GetEffectiveScale() end
@@ -60,7 +60,8 @@ Polestar.Widgets.HideMenu()
 for _, b in ipairs({ 0, 1, 2, 3, 4, 5 }) do f(b):Hide() end
 stub.cvars.combinedBags = "1"
 stub.pressKey("B")
-assert(PolestarUIBags:IsShown() and not PolestarUIBags:IsMovable(), "the docked combined window drags")
+stub.RunScript(PolestarUIBags.Header, "OnDragStart")
+assert(PolestarUIBags:IsShown() and not PolestarUIBags.psDragging, "the docked combined window drags")
 local cp, crel, cx, cy = PolestarUIBags.points[1].point, PolestarUIBags.points[1].rel, PolestarUIBags.points[1].x, PolestarUIBags.points[1].y
 assert(cp == "BOTTOMRIGHT" and crel == UIParent and cx == -10 and cy == 85, "the combined window not at the stock place: " .. tostring(cp) .. " " .. tostring(crel and crel:GetName()) .. " " .. tostring(cx) .. ", " .. tostring(cy) .. " n=" .. #PolestarUIBags.points)
 PolestarUI.SetBagsDocked(false)

@@ -1,7 +1,7 @@
 --@ title: Bags
 --@ roots: PolestarUIBags
 --@ stubs: stub_bags.lua
--- B opens ours and closes it, running no stock toggle (docs/CLIENT.md, rule 8). One grid of every bag (backpack and bags, then the reagent bag; the keyring while its toggle is on), each slot the stock ContainerFrameItemButtonTemplate made by us: its bag is its holder's ID (no bagID key written), so a right-click uses the item and a left-click picks it up through the template's own script. In the guide window's look: the tab row's toggles (bag slots, keyring; off at first, gold when on) left of the search, the equipped bags beside them only while theirs is on; the player's name under the title; "n of m used" and "n free" over the guide's progress line above the grid; "Clean up ›" a gold link at the footer's left, the money at its right. A new item wears a pulsing accent edge; hover clears it, closing ours clears them all. Shown last: open again, a cooldown, a quest item and its bang, a locked stack.
+-- B opens ours and closes it, running no stock toggle (docs/CLIENT.md, rule 8). One grid of every bag (backpack and bags, then the reagent bag; the keyring while its toggle is on), each slot the stock ContainerFrameItemButtonTemplate made by us: its bag is its holder's ID (no bagID key written), so a right-click uses the item and a left-click picks it up through the template's own script. As the guide panel: the row's toggles (bag slots, keyring; off at first, gold when on) at its left, the equipped bags beside them only while theirs is on; the head plain (no band): "Bags" and the player's name, gold glyphs for the search (shown over the title while on), Clean up and the menu; "n of m used" and "n free" over the guide's progress line in the row under it; "Clean up ›" a gold link at the footer's left, the money at its right. A new item wears a pulsing accent edge; hover clears it, closing ours clears them all. Shown last: open again, a cooldown, a quest item and its bang, a locked stack.
 local function well(bag, slot)
 	for i = 1, 200 do
 		local w = _G["PolestarUIBagsItem" .. i]
@@ -55,10 +55,18 @@ assert(stub.sortedBags == 1, "Clean up did not sort")
 assert(f.Subtitle:GetText() == "Testchar", "subtitle: " .. tostring(f.Subtitle:GetText()))
 assert(f.psUsed:GetText():match("13|r of 70 used$") and f.psFreeLine:GetText() == "57 free" and math.abs(f.psLine.psFrac - 13 / 70) < 1e-6, "space line: " .. tostring(f.psUsed:GetText()) .. " / " .. tostring(f.psFreeLine:GetText()))
 assert(not other.psNew:IsShown(), "a cleared item glows again")
--- Layout: the toggles, then the equipped bags, left of the search on the tab row (the stub has no layout: anchors and widths), the money is the footer's right end, Clean up its left.
+-- Layout (the stub has no layout: anchors): the guide panel. The head: the title and name, the search over them only while its glyph is on (or it holds text), the gold glyphs; the row under it: the toggles, the equipped bags, the space line right of them; the footer: Clean up at its left, the money at its right.
 local function at(fr, side) for _, p in ipairs(fr.points) do if p.point == side then return p end end end
-local t, s, q = at(f.psSlots, "LEFT"), at(f.psStrip, "LEFT"), at(f.Search, "RIGHT")
-assert(f.psStrip:GetParent() == f.TabRow and f.Search:GetParent() == f.TabRow and t.rel == f.TabRow and s.rel == f.psKeys and q.rel == f.TabRow, "the toggles, the bag slots and the search are not in one row")
-assert(f.psPad + 2 * 24 + 10 + f.psStrip:GetWidth() < f:GetWidth() - 2 + q.x - f.Search:GetWidth() and f.Search:GetWidth() >= 120, "the bag slots are not left of the search")
+assert(f.Title:GetParent() == f.Header and f.Title:GetText() == "Bags" and f.Search:GetParent() == f.Header and not f.Search:IsShown(), "the head: title, or a search shown unasked")
+f.psFind:Click()
+assert(f.Search:IsShown() and not f.Title:IsShown(), "the search glyph does not show the search")
+f.Search:SetText("")
+stub.RunScript(f.Search, "OnEditFocusLost")
+assert(not f.Search:IsShown() and f.Title:IsShown(), "an empty search stays over the title")
+assert(f.psSort.psActive and f.psMenu.psActive and f.psFind.psActive, "the head's glyphs not gold")
+local t, s, l = at(f.psSlots, "LEFT"), at(f.psStrip, "LEFT"), at(f.psLine, "LEFT")
+assert(f.psStrip:GetParent() == f.TabRow and t.rel == f.TabRow and s.rel == f.psKeys and l.rel == f.psStrip, "the toggles, the bag slots and the space line are not in one row")
+f.psSlots:Click()
+assert(at(f.psLine, "LEFT").rel == f.psKeys, "the space line does not take the bag slots' room")
 local m, c = at(f.psMoney, "RIGHT"), at(f.psClean, "LEFT")
-assert(f.psMoney:GetParent() == f.Footer and m.rel == f.Footer and m.relPoint == "RIGHT" and m.x == -f.psPad and c.rel == f.Footer and #f.footerButtons.left == 0, "the money is not at the footer's bottom right beside Clean up")
+assert(f.psMoney:GetParent() == f.Footer and m.rel == f.Footer and m.relPoint == "RIGHT" and m.x == -f.psPad and c.rel == f.Footer, "the money is not at the footer's bottom right beside Clean up")

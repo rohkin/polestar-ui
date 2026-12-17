@@ -1,7 +1,7 @@
 --@ title: Bags: clean up
 --@ roots: PolestarUIBags
 --@ stubs: stub_bags.lua
--- A sort (Clean up) sends two ITEM_LOCK_CHANGED a moved slot, BAG_UPDATE a bag and one BAG_UPDATE_DELAYED at the end: each repaints only what it changed. A lock paints its one well (one item read, greyed and back), an equipped item's lock nothing; BAG_UPDATE_DELAYED every slot where it is and the free count, with no layout and no footer; a cooldown, the search and the money only themselves. BAG_CONTAINER_UPDATE (a bag swapped for a bigger one) lays the grid out again, and so does a repaint that finds a bag's slot count changed. Shown last: a 16-slot second bag, an item landed in the fourth.
+-- A sort (Clean up) sends two ITEM_LOCK_CHANGED a moved slot, BAG_UPDATE a bag and one BAG_UPDATE_DELAYED at the end: each repaints only what it changed. A lock paints its one well (one item read, greyed and back), an equipped item's lock nothing; BAG_UPDATE_DELAYED every slot where it is and the free count, with no layout; a cooldown, the search and the money only themselves. BAG_CONTAINER_UPDATE (a bag swapped for a bigger one) lays the grid out again, and so does a repaint that finds a bag's slot count changed. Shown last: a 16-slot second bag, an item landed in the fourth.
 local function well(bag, slot)
 	for i = 1, 200 do
 		local w = _G["PolestarUIBagsItem" .. i]
@@ -12,20 +12,22 @@ end
 stub.pressKey("B")
 local f = PolestarUIBags
 assert(f and f:IsShown(), "B did not open ours")
-local calls = { info = 0, footer = 0 }
+local calls = { info = 0 }
 local function count(t, k, name)
 	local o = t[k]
 	t[k] = function(...) calls[name] = calls[name] + 1; return o(...) end
 end
 count(C_Container, "GetContainerItemInfo", "info")
-count(Polestar.Widgets, "ShellFooter", "footer")
+-- Window layouts (the grid placed, the window sized): relayout's count.
+local base = f.psLaidOut or 0
+local function laid() return (f.psLaidOut or 0) - base end
 local slots = 0
 for _, n in pairs(stub.bagSlots) do slots = slots + n end
 
 -- One lock: one item read, that well greyed; the unlock gives it back.
 stub.bags[0][1][4] = true
 stub.fire("ITEM_LOCK_CHANGED", 0, 1)
-assert(calls.info == 1 and calls.footer == 0, ("a lock read %d items, made %d footers"):format(calls.info, calls.footer))
+assert(calls.info == 1 and laid() == 0, ("a lock read %d items, laid out %d times"):format(calls.info, laid()))
 assert(well(0, 1).Icon.desaturated and not well(0, 2).Icon.desaturated, "the locked item not greyed")
 stub.bags[0][1][4] = false
 stub.fire("ITEM_LOCK_CHANGED", 0, 1)
@@ -49,7 +51,7 @@ end
 assert(calls.info == 100, "100 locks read " .. calls.info .. " items")
 stub.bags[3][1] = { 134400, 1, 5 }
 stub.fire("BAG_UPDATE_DELAYED")
-assert(calls.info <= 100 + slots and calls.footer == 0, ("the sort read %d items (%d slots), made %d footers"):format(calls.info, slots, calls.footer))
+assert(calls.info <= 100 + slots and laid() == 0, ("the sort read %d items (%d slots), laid out %d times"):format(calls.info, slots, laid()))
 assert(f.psFreeLine:GetText() == "56 free" and f.psUsed:GetText():match("14|r of 70 used$"), "free count: " .. tostring(f.psFreeLine:GetText()))
 assert(well(3, 1).Icon:GetTexture() == 134400, "the landed item not painted")
 
@@ -76,20 +78,20 @@ stub.fire("BAG_UPDATE_COOLDOWN")
 assert(well(0, 1).Icon:GetVertexColor() == 1 and not well(0, 1).Cooldown.psStub, "left grey, or its sweep left on")
 calls.info = 0
 stub.fire("PLAYER_MONEY")
-assert(calls.info == 0 and calls.footer == 0, "the money repainted the slots")
+assert(calls.info == 0 and laid() == 0, "the money repainted the slots")
 C_Container.SetItemSearch("x")
-assert(well(0, 1):GetAlpha() == 0.25 and well(0, 7):GetAlpha() == 1 and calls.footer == 0, "the search does not dim alone")
+assert(well(0, 1):GetAlpha() == 0.25 and well(0, 7):GetAlpha() == 1 and laid() == 0, "the search does not dim alone")
 C_Container.SetItemSearch("")
 assert(well(0, 1):GetAlpha() == 1, "the search left dimmed")
 
 -- A bigger bag: the grid is laid out again, by the event or by the next repaint.
 stub.bagSlots[1] = 16
 stub.fire("BAG_CONTAINER_UPDATE")
-assert(well(1, 16) and well(1, 16):IsShown() and calls.footer == 1, "the new bag's slots not laid out")
+assert(well(1, 16) and well(1, 16):IsShown() and laid() == 1, "the new bag's slots not laid out")
 assert(f.psFreeLine:GetText() == "60 free" and f.psUsed:GetText():match("14|r of 74 used$"), "free count: " .. tostring(f.psFreeLine:GetText()))
 stub.bagSlots[1] = 12
 stub.fire("BAG_UPDATE_DELAYED")
-assert(not well(1, 16):IsShown() and calls.footer == 2, "a changed slot count not laid out again")
+assert(not well(1, 16):IsShown() and laid() == 2, "a changed slot count not laid out again")
 stub.bagSlots[1] = 16
 stub.fire("BAG_UPDATE_DELAYED")
 assert(well(1, 16):IsShown(), "the bag's slots not back")
