@@ -9,7 +9,7 @@ if t and tostring(t):find(W) and r:IsShown() and (not layer or r:GetDrawLayer() 
 return n end local function fill(f) for _, r in ipairs({ f:GetRegions() }) do local t = r.GetTexture and r:GetTexture()
 if t and tostring(t):find(W) and r:GetDrawLayer() == "BACKGROUND" then return r end end end local function styled(id) local n = "ChatFrame" .. id
 local f, t = _G[n], _G[n .. "Tab"]
-return not _G[n .. "TopLeftTexture"]:IsShown() and not _G[n .. "ButtonFrameTopTexture"]:IsShown() and f.Background:GetTexture() == nil and f.buttonFrame.Background:GetTexture() == nil and ours(f) == 5 and ours(f.buttonFrame) == 0 and t.Left:GetAlpha() == 0 and t.ActiveMiddle:GetAlpha() == 0 and ours(t, "HIGHLIGHT") == 0 and ours(t, "BACKGROUND") == 0 and _G[n .. "EditBoxMid"]:GetAlpha() == 0 end
+return not _G[n .. "TopLeftTexture"]:IsShown() and not _G[n .. "ButtonFrameTopTexture"]:IsShown() and f.Background:GetTexture() == nil and f.buttonFrame.Background:GetTexture() == nil and ours(f) == 6 and ours(f.buttonFrame) == 0 and t.Left:GetAlpha() == 0 and t.ActiveMiddle:GetAlpha() == 0 and ours(t, "HIGHLIGHT") == 0 and ours(t, "BACKGROUND") == 0 and _G[n .. "EditBoxMid"]:GetAlpha() == 0 end
 ChatFrame_AddMessageEventFilter("CHAT_MSG_SAY", function(_, _, msg) return false, (msg:gsub("lfg", "looking for group")) end) stub.chatSample() assert(stub.messages[#stub.messages - 1]:find("looking for group"), "the filter did not run") assert(styled(1), "not restyled") assert(ours(ChatFrame1Tab, "ARTWORK") == 1 and ours(ChatFrame2Tab, "ARTWORK") == 0, "the selected bar") FCFTab_UpdateColors(ChatFrame2Tab, true)
 assert(ours(ChatFrame2Tab, "ARTWORK") == 1, "selected: no bar")
 FCFTab_UpdateColors(ChatFrame2Tab, false)
@@ -23,7 +23,7 @@ assert(ours(ChatFrame1EditBox) == 0 and ChatFrame1EditBox:IsShown(), "a footer a
 FCF_FadeInChatFrame(ChatFrame1) stub.advance(0.2) assert(near(fill(ChatFrame1):GetAlpha(), GA), "the ground not full warm") assert(ChatFrameChannelButton.Icon:GetAlpha() == 1, "the side icons hidden warm")
 FCF_FadeOutChatFrame(ChatFrame1) stub.advance(1.1) assert(near(fill(ChatFrame1):GetAlpha(), GA * 0.35), "the ground not back at rest")
 -- Fade switched off live: warm at once without the mouse (the default); on again, calm.
-PolestarUIDB.chatFade = nil stub.advance(0.2) assert(near(fill(ChatFrame1):GetAlpha(), GA) and ChatFrameChannelButton.Icon:GetAlpha() == 1 and near(ChatFrame2Tab.Text:GetAlpha(), 1), "fading with the option off")
+PolestarUIDB.chatFade = false stub.advance(0.2) assert(near(fill(ChatFrame1):GetAlpha(), GA) and ChatFrameChannelButton.Icon:GetAlpha() == 1 and near(ChatFrame2Tab.Text:GetAlpha(), 1), "fading with the option off")
 PolestarUIDB.chatFade = true stub.advance(1.1) assert(near(fill(ChatFrame1):GetAlpha(), GA * 0.35), "not calm with the option on again")
 -- The mouse on a tab, the game's fade-in not yet run (it waits for a still mouse): warm all the same; as the Character window's tabs, the label stays dim, out of the tab's fade, the wash under it (not over it).
 stub.mouseOver = ChatFrame2Tab stub.advance(0.2)
@@ -64,8 +64,8 @@ PolestarUI.Switch("social", true) stub.advance(0.1) PolestarUI.modules.social.To
 -- Nothing of ours on a window reaches above its ground (the window, level 5, draws over the docked tabs, the LOW dock's children); the header's ground is the dock's, under the tabs; the social icon takes no mouse.
 assert(ChatFrame1:GetFrameLevel() > ChatFrame1Tab:GetFrameLevel() and ChatFrame1Tab:GetParent() == GeneralDockManager, "the stub lost the client's stacking")
 for _, r in ipairs({ ChatFrame1:GetRegions() }) do if tostring(r.GetTexture and r:GetTexture()):find(W) then for i = 1, r:GetNumPoints() do local pt, rel, _, _, y = r:GetPoint(i) if pt:find("TOP") and (rel == ChatFrame1Background or rel == ChatFrame1ButtonFrameBackground) then assert(y <= 0, "ours on the window reaches over the tabs") end end end end
--- On the dock, under the tabs: the header ground, band (sky, stars, haze) and the 16 shadow parts; its 4 hairlines; the rim (4) and its light.
-assert(ours(GeneralDockManager, "BACKGROUND") == 20 and ours(GeneralDockManager, "BORDER") == 4 and ours(GeneralDockManager, "OVERLAY") == 5, "no header ground, head or shadow under the tabs")
+-- On the dock, under the tabs: the header ground and the 16 shadow parts; its 4 hairlines and the guide's divider along its foot; no band or rim (the guide window's plain head).
+assert(ours(GeneralDockManager, "BACKGROUND") == 17 and ours(GeneralDockManager, "BORDER") == 5 and ours(GeneralDockManager, "OVERLAY") == 0, "no header ground, divider or shadow under the tabs (or a band)")
 assert(not PolestarUIChatSocialIcon:IsMouseEnabled(), "the social icon takes the mouse")
 assert(select(1, PolestarUIChatSocialIcon:GetSize()) == ChatFrameChannelButton:GetWidth() and PolestarUIChatSocialIcon:GetHeight() == ChatFrameChannelButton:GetHeight() and select(5, PolestarUIChatSocialIcon:GetPoint()) == 2, "the social button not the strip's size and spacing")
 FCF_SetWindowAlpha(ChatFrame1, 0.25)
@@ -94,10 +94,11 @@ ChatFrameChannelButton:Enable()
 --@ panel
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrameToggleVoiceDeafenButton, ChatFrameToggleVoiceMuteButton, ChatFrame1EditBox, ChatFrame1Tab, ChatFrame2Tab, ChatFrame11Tab, QuickJoinToastButton, PolestarUIChatSocialIcon
 --@ stubs: stub_chat.lua
--- Fade off (the default): warm without the mouse: the full ground and its hairline, the tabs' labels full, the side icons shown; still no footer.
+--@ saved: PolestarUIDB = { chatFade = false }
+-- Fade off: warm without the mouse: the full ground and its hairline, the tabs' labels full, the side icons shown; still no footer.
 stub.chatSample()
 stub.advance(0.3)
-assert(PolestarUIDB.chatFade == nil and ChatFrameChannelButton.Icon:GetAlpha() == 1 and ChatFrame2Tab.Text:GetAlpha() == 1 and PolestarUIChatSocialIcon:GetAlpha() == 1, "the chat fades by default")
+assert(PolestarUIDB.chatFade == false and ChatFrameChannelButton.Icon:GetAlpha() == 1 and ChatFrame2Tab.Text:GetAlpha() == 1 and PolestarUIChatSocialIcon:GetAlpha() == 1, "the chat fades with the option off")
 FCF_FadeInChatFrame(ChatFrame1)
 stub.advance(0.3)
 assert(ChatFrameChannelButton.Icon:GetAlpha() == 1 and ChatFrame1Tab:GetAlpha() == 1 and PolestarUIChatSocialIcon:GetAlpha() == 1, "not warm")
@@ -107,15 +108,19 @@ preview.hover = ChatFrame2Tab
 --@ panel
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrameToggleVoiceDeafenButton, ChatFrameToggleVoiceMuteButton, ChatFrame1EditBox, ChatFrame1Tab, ChatFrame2Tab, ChatFrame11Tab, QuickJoinToastButton, PolestarUIChatSocialIcon
 --@ stubs: stub_chat.lua
--- Typing: the window warm, the footer below it (ground, input well, hairline, its top edge a faint accent).
+-- Typing: the window warm, the footer row below it as the guide panel's (the player's pick, 2026-12-17): the window's ground carried on, the guide's divider on top, the window's edge round the rest, the window's own foot edge open.
 stub.chatSample()
 stub.activateChat(ChatFrame1EditBox)
 ChatFrame1EditBox.header:SetText("Say:")
 stub.advance(0.3)
-local W = "Polestar" local r = { Polestar.Theme.Accent() } local lit, n = nil, 0
+local W = "Polestar" local d = { Polestar.Theme.Wash("divider") } local top, n = nil, 0
 for _, x in ipairs({ ChatFrame1EditBox:GetRegions() }) do local vc = { x:GetVertexColor() }
-if tostring(x:GetTexture()):find(W) and x:IsShown() then n = n + 1 if x:GetDrawLayer() == "BORDER" and vc[1] == r[1] and vc[2] == r[2] and vc[3] == r[3] then lit = x end end end
-assert(lit and n == 6, "no footer while typing")
+if tostring(x:GetTexture()):find(W) and x:IsShown() then n = n + 1 if x:GetDrawLayer() == "BORDER" and vc[1] == d[1] and vc[2] == d[2] and vc[3] == d[3] and vc[4] == d[4] then top = x end end end
+assert(top and n == 5, "no footer row while typing: " .. n)
+-- The window's foot edge open over it: its only edge drawn clear (the top, under the header, is open too).
+local clear = 0
+for _, x in ipairs({ ChatFrame1:GetRegions() }) do if tostring(x:GetTexture()):find(W) and x:GetDrawLayer() == "BORDER" and x:IsShown() and select(4, x:GetVertexColor()) == 0 then clear = clear + 1 end end
+assert(clear == 2, "the window's foot not open over the footer: " .. clear)
 assert(ChatFrameChannelButton.Icon:GetAlpha() == 1, "not warm while typing")
 --@ panel
 --@ roots: ChatFrame3Minimized, GeneralDockManager, GeneralDockManagerOverflowButtonList, StubMenu, StubBubble

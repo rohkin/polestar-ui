@@ -14,7 +14,7 @@ local WINDOWS, HUD, ICONS, LAYOUT = "Windows", "HUD", "Icons", "Layout"
 -- what the look's help calls them, what its band and rim are.
 local ELEMENTS = {
 	{ "unitframes", "Unit frames", "unit frames", "The header band's stars over the player's health bar (with Sparkle on).", "The accent line along the top of the player's frame, with its light." },
-	{ "chat", "Chat", "chat windows", "The starlit band behind the chat tabs.", "The accent line along the top of the chat's tab header, with its light." },
+	{ "chat", "Chat", "chat windows" }, -- no band or rim: its head is the guide window's plain row
 	{ "damagemeter", "Damage meter", "damage meter's windows" }, -- no band or rim: its head is the guide window's plain row
 }
 local OWN_TAB = {}
@@ -404,12 +404,12 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 	register({ tab = OWN_TAB.unitframes, section = "Unit frame places", controls = places })
 	register({ tab = OWN_TAB.chat, section = "Chat", controls = {
 		{ kind = "toggle", label = "Fade chat when idle", search = "chat fade, chat background, tabs",
-			help = "On: the chat's background, outline, tabs and side buttons fade back when the mouse leaves it. Off: they stay fully shown. Old messages still fade out as the game does them.",
-			get = function() return PolestarUIDB.chatFade and true or false end,
-			set = function(v) PolestarUIDB.chatFade = v or nil end },
+			help = "On (the default): at rest the chat is its messages on the world, the selected tab faint; the background, outline, tabs and side buttons come back with the mouse over it or typing. Off: they stay fully shown. Old messages still fade out as the game does them.",
+			get = function() return PolestarUIDB.chatFade ~= false end,
+			set = function(v) PolestarUIDB.chatFade = v end },
 		{ kind = "slider", label = "Faded chat opacity", min = 0, max = 100, step = 5, format = "%d%%", search = "chat fade, faded opacity, chat transparency",
 			help = "How much of the chat's background, outline and tabs stays while it is faded. 0: all of it goes; the messages stay.",
-			disabled = function() return not PolestarUIDB.chatFade end,
+			disabled = function() return PolestarUIDB.chatFade == false end,
 			get = function() return math.floor(ns.modules.chat.Option("chatRest") * 100 + 0.5) end,
 			set = function(v) ns.modules.chat.SetOption("chatRest", v and v / 100 or nil) end },
 		{ kind = "dropdown", label = "Chat hides", search = "chat hides, hide chat, combat, idle, floating",

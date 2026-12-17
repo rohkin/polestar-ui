@@ -8,14 +8,17 @@ window in `CHAT_FRAMES` (the whisper windows as they open), its button frame,
 tab, edit box, scroll bar and buttons, minimised windows, the side buttons,
 the dock's overflow list, the combat log's filter strip, the chat's own
 menus and chat bubbles.
-- **Calm and warm:** by default the chat is always warm (no fade). With
-  "Fade chat when idle" on (Settings, HUD, Chat; `PolestarUIDB.chatFade`,
-  account-wide, read by the driver each frame, so live) it is quiet at rest:
-  ground, outline, head and shadow at "Faded chat opacity"
-  (`PolestarUIDB.chatRest`, 0 to 100%, default 0: all of it gone; the
-  shadow's own +0.1 faded out below 35%), no footer, the side strip's icons
-  gone, the tabs' labels at 0.85/0.7 of that (`TAB_REST`, full from 35% up,
-  scaled down to 0 below), a whisper tab's conversation icon the same. The
+- **Calm and warm:** the player's pick (2026-12-17, "A, resting as B"):
+  in use the guide panel below, at rest the guide window's Transparent look.
+  "Fade chat when idle" (Settings, Chat; `PolestarUIDB.chatFade`: nil or
+  true, the default since then; false, always warm; account-wide, read by the
+  driver each frame, so live) keeps it quiet at rest: ground, outline,
+  divider and shadow at "Faded chat opacity" (`PolestarUIDB.chatRest`, 0 to
+  100%, default 0: all of it gone; the shadow's own +0.1 faded out below
+  35%), no footer, the side strip's icons gone, the selected tab's label at
+  `TAB_FAINT` (0.55) and the others gone at 0, rising to `TAB_REST`
+  (0.85/0.7) at 35% and up, a whisper tab's conversation icon with the
+  others. The
   messages stay. It turns warm while the game fades it in (the mouse over it, read from
   the window's `hasBeenFaded`), while the mouse is on a tab (any docked tab
   warms the docked windows), on its shown edit box or on the social button,
@@ -104,20 +107,22 @@ menus and chat bubbles.
   secure slash commands. Scene: `chat-head`.
 - **Its own look (`H.CHAT`, HUD.lua):** every edge, ground, head and shadow
   of the chat (windows, headers, the edit box, the channel list, bubbles) is
-  painted in the chat's look; its own tab on our settings page (`ns.ShowSettings("chat")`) holds "Chat look": off (the default), the Frames look (Polestar's Frames settings, or the Frames override); on (`PolestarUIDB.hudLook.chat.override`), its own band, rim, border, shadow and ground, started from what it wore (`H.Seed`), changed live (`Theme.Refresh`). Scene: `settings-looks`.
+  painted in the chat's look; its own tab on our settings page (`ns.ShowSettings("chat")`) holds "Chat look": off (the default), the Frames look (Polestar's Frames settings, or the Frames override); on (`PolestarUIDB.hudLook.chat.override`), its own border, shadow and ground (no band or rim rows: its head is the guide window's plain row), started from what it wore (`H.Seed`), changed live (`Theme.Refresh`). Scene: `settings-looks`.
   The chat's menus keep the shared Frames look (`ns.MenuLook`).
-- **Head and shadow:** each header wears the window head (`H.Head`,
-  HUD.lua): Polestar's header band (sky, stars, haze; cropped 1:1, never
-  stretched) just above the header's ground and the accent rim with its
-  thrown light along its top, as a shell window's, each following Polestar's
-  own setting live (Header band `ui.band`, Rim `ui.rim`, or the chat look's own band and rim, `H.Band`/`H.Rim`; haze and rim in the
-  house style only, the band in the skin's own art). Round header and window
+- **Head and shadow:** each header is the guide window's plain head row (the
+  player's pick, 2026-12-17, as the damage meter's): the header's ground
+  with the guide's divider along its foot (`rule`, `Theme.Wash("divider")`,
+  one pixel, BORDER 6 under the hairlines' 7), the selected tab's underline
+  on it; no starlit band and no rim, whatever Polestar's Header band and Rim
+  say. The docked window's side strip has the same divider along its inner
+  edge (`seam`, on the window; none on a floating window, whose strip keeps
+  no room). Round header and window
   together, Polestar's window shadow (`H.Shadow` on one hidden texture of
   ours spanning both; cut at the edge, so it never darkens the translucent
   ground; Polestar's Shadow setting, or the chat look's own). Textures of
   ours on the dock or the floating window, no key written; one frame of ours
-  under the host tells the head its width (`Polestar.CreateFrameUnder`).
-  Head and shadow rest and warm with the ground (`paintWarm`), so "Fade chat
+  on the header's rect (`sizer`) is the floating tabs' foot.
+  Divider and shadow rest and warm with the ground (`paintWarm`), so "Fade chat
   when idle" fades them too; switched off, all hidden. At rest the ground is
   "Faded chat opacity" of Polestar's (`chatRest`, default 0), warm all of it;
   its 1px `border` hairline likewise. The
@@ -156,9 +161,11 @@ menus and chat bubbles.
   selected, 0.2 others at rest; 1 and 0.6 on mouse-over; it still fades the
   icon, hover wash and the alerting tab) and the new-message glow stay the
   game's, the glow in the accent.
-- **Edit box:** only while typing, the window's footer, 24px under its
-  ground, in Polestar's input as a focused `ns.TextField`: the window's
-  ground under the `inputBg` well, a 1px accent ring at 0.8. Not typing
+- **Edit box:** only while typing, the window's footer row, 24px under its
+  ground, as the guide panel's footer (the player's pick, 2026-12-17): the
+  window's ground carried on under it, the guide's divider on its top, the
+  window's edge round the rest, and the window's own foot edge open over it
+  (`typing`, set by `paintFocus`, so the two read as one panel). Not typing
   there is no footer, whether the game hides the box (classic chat style) or
   leaves it shown at 0.35 (IM style, the default). Its letter limit stays
   the game's (`visibleBytes` 255); nothing of ours sets one.
@@ -169,7 +176,9 @@ menus and chat bubbles.
   matches (chat menu `icon-talk`, minimise `chevron-down`, restore
   `chevron-up`, grip `resize`, scroll to bottom `chevron-down`, dock overflow
   `chevron-right`), else the stock icon (channels, the voice states, speech)
-  desaturated and drawn in Polestar's `icon` colour. The side strip's icons
+  desaturated and drawn in Polestar's `icon` colour; the side strip's
+  (chat menu, channels, voice, speech, our social and copy buttons) in the
+  accent, as the damage meter's glyphs (2026-12-17). The side strip's icons
   show only while a shown window is warm. Pressed, the glyph nudges 1px;
   disabled, it dims to 35%. The alerts (the channel button's flash, the
   overflow pulse) stay the game's. Scroll to bottom's flash (a stock ADD arrow

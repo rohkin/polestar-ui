@@ -1,8 +1,8 @@
---@ title: Chat: the window head (band, rim) and shadow, docked and floating
+--@ title: Chat: the window head (the guide window's plain row) and shadow, docked and floating
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, ChatFrame3, ChatFrame3ButtonFrame, ChatFrame3Tab
 --@ stubs: stub_chat.lua
---@ saved: PolestarUIDB = { chatRest = 0.35, chatHides = "never" }
--- The chat as a Polestar window: over the docked tabs the header band (sky, stars, haze) and the accent rim with its light, round header and window the window shadow; each follows Polestar's own setting live (Header band, Rim, Shadow). A window pulled off the dock gets a header of its own under its tab, with the same head and shadow; docked again, it is gone. With "Fade chat when idle" the head and shadow rest with the ground. Switched off, nothing of ours is left.
+--@ saved: PolestarUIDB = { chatFade = false, chatRest = 0.35, chatHides = "never" }
+-- The chat as a guide panel (the player's pick, 2026-12-17, as the damage meter's head): over the docked tabs a plain head row, the window's ground with the guide's divider along its foot (the selected tab's underline on it), no starlit band and no rim, whatever Polestar's Header band and Rim say; round header and window the window shadow (Polestar's Shadow, live). The docked window's side strip has the divider along its inner edge. A window pulled off the dock gets a header of its own under its tab, with the same divider and shadow; docked again, it is gone. With "Fade chat when idle" the divider and shadow rest with the ground. Switched off, nothing of ours is left.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end
 -- Our shown textures on f whose file is `file`.
@@ -15,38 +15,34 @@ local function art(f, file)
 	return out
 end
 local function ours(f) local n = 0 for _, r in ipairs({ f:GetRegions() }) do if r.GetTexture and tostring(r:GetTexture()):find("Polestar") and r:IsShown() then n = n + 1 end end return n end
-local function rim(f) local n = 0 for _, r in ipairs(art(f, "white")) do if r:GetDrawLayer() == "OVERLAY" then n = n + 1 end end return n end
--- sky, stars, glows (the haze and the rim's light), the rim's lines, the shadow's parts.
-local function is(f, sky, stars, glow, lines, shadow)
-	return #art(f, "band") == sky and #art(f, "band-stars") == stars and #art(f, "glow") == glow and rim(f) == lines and #art(f, "shadow") == shadow
+-- The guide's dividers (white, BORDER 6, under the hairlines' 7): a header's foot, a docked window's strip seam.
+local function rules(f) local out = {} for _, r in ipairs(art(f, "white")) do local l, sub = r:GetDrawLayer() if l == "BORDER" and sub == 6 then out[#out + 1] = r end end return out end
+local function overlay(f) local n = 0 for _, r in ipairs(art(f, "white")) do if r:GetDrawLayer() == "OVERLAY" then n = n + 1 end end return n end
+-- No band, haze or rim ever; `rule` dividers and `shadow` shadow parts.
+local function is(f, rule, shadow)
+	return #art(f, "band") == 0 and #art(f, "band-stars") == 0 and #art(f, "glow") == 0 and overlay(f) == 0 and #rules(f) == rule and #art(f, "shadow") == shadow
 end
 local dock = GeneralDockManager
 stub.chatSample()
 stub.advance(0.3)
--- Docked (fade off: warm): the band, the rim and the shadow on the dock, under the tabs; none on the window.
-assert(is(dock, 1, 1, 2, 4, 16), "the docked header has no band, rim or shadow")
-assert(is(ChatFrame1, 0, 0, 0, 0, 0), "a docked window carries a head of its own")
-local sky = art(dock, "band")[1]
-local layer, sub = sky:GetDrawLayer()
-assert(near(select(4, sky:GetVertexColor()), 1) and layer == "BACKGROUND" and sub == -7, "the band not full, or not just above the header's ground")
--- Cropped 1:1 from the band's top left (Theme.BandCoords), never stretched.
-local _, x1, _, y1 = T.BandCoords(ChatFrame1:GetWidth() + ChatFrame1ButtonFrame:GetWidth(), 32)
-assert(near(sky.texCoord[2], x1) and near(sky.texCoord[4], y1) and x1 < 1 and y1 < 1, "the band stretched over the header")
--- Polestar's Header band off, live: the band and its haze go, the rim stays; on again.
-Polestar.Set("ui.band", false)
+-- Docked (fade off: warm): the divider and the shadow on the dock, under the tabs; on the window only its strip's seam.
+assert(is(dock, 1, 16), "the docked header is not a plain row with its divider and shadow")
+assert(is(ChatFrame1, 1, 0), "a docked window carries a head of its own, or its strip has no seam")
+local rule = rules(dock)[1]
+local dr, dg, db, da = T.Wash("divider")
+local rr, rg, rb, ra = rule:GetVertexColor()
+assert(near(rr, dr) and near(rg, dg) and near(rb, db) and near(ra, da), "the header's divider is not the guide's")
+assert(select(1, rule:GetPoint(1)) == "BOTTOMLEFT", "the divider not along the header's foot")
+-- Polestar's Header band and Rim never bring a band or rim back; the shadow follows Polestar's live.
+Polestar.Set("ui.band", true)
+Polestar.Set("ui.rim", true)
 stub.advance(0.3)
-assert(is(dock, 0, 0, 1, 4, 16), "the band shows with Polestar's header band off (or the rim went with it)")
+assert(is(dock, 1, 16), "Polestar's band or rim drew on the chat's plain head")
 Polestar.Set("ui.band", nil)
-stub.advance(0.3)
-assert(is(dock, 1, 1, 2, 4, 16), "the band not back")
--- The rim off, live; the shadow off, live.
-Polestar.Set("ui.rim", false)
-stub.advance(0.3)
-assert(is(dock, 1, 1, 1, 0, 16), "the rim shows with Polestar's rim off")
 Polestar.Set("ui.rim", nil)
 Polestar.Set("ui.shadow", false)
 stub.advance(0.3)
-assert(is(dock, 1, 1, 2, 4, 0), "the shadow shows with Polestar's shadow off")
+assert(is(dock, 1, 0), "the shadow shows with Polestar's shadow off")
 Polestar.Set("ui.shadow", nil)
 stub.advance(0.3)
 -- A second window, docked: no header of its own. Pulled off the dock: its own, 32 tall on its ground, under its tab (which sits on the ground's top), with the head and the shadow round both.
@@ -55,12 +51,12 @@ loot:Hide()
 stub.dockDynamic(ChatFrame3Tab, ChatFrame2Tab)
 PolestarUI.modules.chat.Apply()
 stub.advance(0.1)
-assert(is(loot, 0, 0, 0, 0, 0), "a docked second window has a header")
+assert(is(loot, 1, 0), "a docked second window has a header")
 stub.undockChat(loot, 620, 120)
 loot:AddMessage("You receive loot: [Runecloth]", 0.2, 0.9, 0.2)
 stub.advance(0.3)
-assert(is(loot, 1, 1, 2, 4, 16), "a floating window has no header band, rim or shadow")
-assert(is(dock, 1, 1, 2, 4, 16), "the dock lost its head to the floating window")
+assert(is(loot, 1, 16), "a floating window has no header divider or shadow (or keeps its strip seam)")
+assert(is(dock, 1, 16), "the dock lost its head to the floating window")
 local ground, strip
 for _, r in ipairs(art(loot, "white")) do
 	local l, s = r:GetDrawLayer()
@@ -109,19 +105,19 @@ local docked = ours(ChatFrame1)
 stub.dockChat(loot, ChatFrame2Tab)
 loot:Show()
 stub.advance(0.1)
-assert(is(loot, 0, 0, 0, 0, 0) and ours(loot) == docked, "the header stays on a window docked again")
+assert(is(loot, 1, 0) and ours(loot) == docked, "the header stays on a window docked again")
 stub.undockChat(loot, 620, 120)
 stub.advance(0.3)
-assert(is(loot, 1, 1, 2, 4, 16), "the header not back on a window pulled off again")
--- "Fade chat when idle": at rest the head and the shadow rest with the ground (0.35 of them).
+assert(is(loot, 1, 16), "the header not back on a window pulled off again")
+-- "Fade chat when idle": at rest the divider and the shadow rest with the ground (0.35 of them).
 PolestarUIDB.chatFade = true
 stub.advance(1.2)
 local _, _, _, sa = PolestarUI.HUD.ShadowColor()
-assert(near(select(4, sky:GetVertexColor()), 0.35) and near(select(4, art(loot, "band")[1]:GetVertexColor()), 0.35), "the band does not rest with the ground")
+assert(near(select(4, rule:GetVertexColor()), da * 0.35) and near(select(4, rules(loot)[1]:GetVertexColor()), da * 0.35), "the divider does not rest with the ground")
 assert(near(select(4, art(dock, "shadow")[1]:GetVertexColor()), sa * (T.GroundAlpha() * 0.35 + 0.1)), "the shadow does not rest with the ground")
-PolestarUIDB.chatFade = nil
+PolestarUIDB.chatFade = false
 stub.advance(0.3)
-assert(near(select(4, sky:GetVertexColor()), 1), "the band not warm again")
+assert(near(select(4, rule:GetVertexColor()), da), "the divider not warm again")
 -- Switched off: nothing of ours on the dock, the docked window or the floating one; on again, all back at once.
 PolestarUI.Switch("chat", false)
 local op, orel, orp, _, oy = fold:GetPoint(1)
@@ -130,6 +126,6 @@ assert(ours(dock) == 0 and ours(ChatFrame1) == 0 and ours(loot) == 0, "ours stil
 stub.advance(0.3)
 assert(ours(dock) == 0 and ours(loot) == 0, "ours came back while off")
 PolestarUI.Switch("chat", true)
-assert(is(dock, 1, 1, 2, 4, 16) and is(loot, 1, 1, 2, 4, 16), "not back when on again")
+assert(is(dock, 1, 16) and is(loot, 1, 16), "not back when on again")
 stub.advance(0.3)
 stub.assertNoErrors()

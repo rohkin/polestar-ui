@@ -2,7 +2,7 @@
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrameToggleVoiceDeafenButton, ChatFrameToggleVoiceMuteButton, ChatFrame1EditBox, ChatFrame1Tab, ChatFrame2Tab, ChatFrame11Tab, QuickJoinToastButton, PolestarUIChatSocialIcon
 --@ stubs: stub_chat.lua
 --@ saved: PolestarUIDB = { chatFade = true }
--- The defaults: messages stay 30 s on every window (a whisper window opened later too); "Fade chat when idle" fades the chrome to 0 ("Faded chat opacity" 0), the lines stay; the mouse over it shows faded lines again. "Chat hides" in fights and when idle: 10 s with no new line in the shown window hides all of it (loot or an unlisted channel does not count; a listed channel, typing, the mouse do bring it back; a secret edit box focus errors nothing); in a fight only the chrome goes, the lines float. Never, Always, In fights; Reduce motion snaps; switched off, the game's 120 s, fading and alpha are back. Drawn in a fight: the lines over the world, no panel.
+-- The defaults: messages stay 30 s on every window (a whisper window opened later too); "Fade chat when idle" (on by default) fades the chrome to 0 ("Faded chat opacity" 0), the selected tab faint, the lines stay; the mouse over it shows faded lines again. "Chat hides" in fights and when idle: 10 s with no new line in the shown window hides all of it (loot or an unlisted channel does not count; a listed channel, typing, the mouse do bring it back; a secret edit box focus errors nothing); in a fight only the chrome goes, the lines float. Never, Always, In fights; Reduce motion snaps; switched off, the game's 120 s, fading and alpha are back. Drawn in a fight: the lines over the world, no panel.
 local GA = Polestar.Theme.GroundAlpha() local function near(a, b) return math.abs(a - b) < 1e-6 end
 local function fill(f) for _, r in ipairs({ f:GetRegions() }) do local t = r.GetTexture and r:GetTexture()
 if t and tostring(t):find("Polestar") and r:GetDrawLayer() == "BACKGROUND" then return r end end end
@@ -16,9 +16,9 @@ stub.chatSample()
 FCF_OpenTemporaryWindow("WHISPER", "Thrall", ChatFrame1)
 assert(C.Option("chatLineTime") == 30 and times(30), "messages do not stay 30 s on every window")
 
--- At rest, faded to 0: no ground, tab labels, side icons or conversation icon; the lines stay.
+-- At rest, faded to 0 (the guide window's Transparent look): no ground, side icons or conversation icon, the selected tab's label faint (0.55), the others gone; the lines stay.
 stub.advance(1.1)
-assert(near(fill(ChatFrame1):GetAlpha(), 0) and ChatFrame1Tab.Text:GetAlpha() == 0 and ChatFrameChannelButton.Icon:GetAlpha() == 0 and ChatFrame11Tab.conversationIcon:GetAlpha() == 0, "not clear at rest")
+assert(near(fill(ChatFrame1):GetAlpha(), 0) and near(ChatFrame1Tab.Text:GetAlpha(), 0.55) and ChatFrame2Tab.Text:GetAlpha() == 0 and ChatFrameChannelButton.Icon:GetAlpha() == 0 and ChatFrame11Tab.conversationIcon:GetAlpha() == 0, "not clear at rest")
 assert(shown() == 1, "the lines went with the fade")
 -- Warm: all of it, and the faded lines back; cooled, every line its time again.
 FCF_FadeInChatFrame() stub.advance(0.2)
@@ -52,7 +52,7 @@ stub.deactivateChat(box) stub.advance(11)
 assert(shown() == 0, "not hidden after typing")
 
 -- In a fight only the chrome goes; the lines stay, idle or not; the mouse brings the chrome back.
-PolestarUIDB.chatFade = nil
+PolestarUIDB.chatFade = false
 stub.fire("CHAT_MSG_CHANNEL", unpack(trade)) stub.advance(0.4)
 stub.inCombat = true stub.fire("PLAYER_REGEN_DISABLED") stub.advance(0.7)
 assert(near(fill(ChatFrame1):GetAlpha(), 0) and ChatFrame1Tab.Text:GetAlpha() == 0 and shown() == 1, "a fight did not float the lines")

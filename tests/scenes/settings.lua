@@ -174,16 +174,16 @@ keep.set(false)
 assert(PolestarUICharDB.chatNoHistory == true, "history off not saved")
 keep.set(nil)
 assert(PolestarUICharDB.chatNoHistory == nil and keep.get(), "history reset")
--- Chat fade, account-wide: off by default.
+-- Chat fade, account-wide: on by default (at rest the guide window's Transparent look).
 local fade = controls["Fade chat when idle"]
-assert(fade.get() == false, "chat fades by default")
-fade.set(true)
-assert(PolestarUIDB.chatFade == true and fade.get(), "chat fade not saved")
+assert(fade.get() == true, "chat does not fade by default")
+fade.set(false)
+assert(PolestarUIDB.chatFade == false and not fade.get(), "chat fade off not saved")
 fade.set(nil)
-assert(PolestarUIDB.chatFade == nil and not fade.get(), "chat fade reset")
+assert(PolestarUIDB.chatFade == nil and fade.get(), "chat fade reset")
 local rest, hides, after, stay = controls["Faded chat opacity"], controls["Chat hides"], controls["Hide after"], controls["Messages stay"]
-assert(rest.get() == 0 and rest.disabled(), "faded opacity not 0 by default, or not greyed with the fade off")
-fade.set(true) assert(not rest.disabled(), "faded opacity greyed with the fade on") fade.set(nil)
+assert(rest.get() == 0 and not rest.disabled(), "faded opacity not 0 by default, or greyed with the fade on")
+fade.set(false) assert(rest.disabled(), "faded opacity not greyed with the fade off") fade.set(nil)
 rest.set(35) assert(math.abs(PolestarUIDB.chatRest - 0.35) < 1e-9 and rest.get() == 35, "faded opacity not saved")
 rest.set(nil) assert(PolestarUIDB.chatRest == nil and rest.get() == 0, "faded opacity reset")
 assert(hides.get() == "idle" and not after.disabled(), "chat hides not In fights and when idle by default")

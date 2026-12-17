@@ -7,7 +7,9 @@
 -- alpha. Calm at rest: a soft ground, no outline, the side icons gone; warm
 -- (the game's mouse-over fade-in, read from `hasBeenFaded`, or typing): the
 -- full ground and its hairline, the side icons back. Calm only with "Fade
--- chat when idle" on (PolestarUIDB.chatFade); off, the default, always warm.
+-- chat when idle" on (PolestarUIDB.chatFade: nil or true, the default since
+-- 2026-12-17, the player's pick: at rest the guide window's Transparent look,
+-- the lines on the world and the selected tab faint); false, always warm.
 -- "Chat hides" takes the chrome away in fights and the whole chat when idle
 -- (the windows' own alpha, which the game never writes); each message's time
 -- is ours through the game's secure fade setters (`lines`, `reveal`).
@@ -88,6 +90,7 @@ local function place(f, l)
 	local left = f.buttonSide ~= "right"
 	-- shortcut: the strip's room stays while the game hides the button frame (gamepad mode); follow its OnHide if players ask.
 	l.fill:ClearAllPoints()
+	if l.seam then l.seam:SetShown(ns.Enabled("chat") and (f.isDocked or f == _G.ChatFrame1)) end
 	if not f.isDocked and f ~= _G.ChatFrame1 then
 		-- Floating: its strip held only the fold button, now on its header, so
 		-- no room is kept for it; PAD each side, the scroll bar (8 past the
@@ -98,6 +101,13 @@ local function place(f, l)
 	end
 	l.fill:SetPoint("TOPLEFT", left and side or bg, "TOPLEFT", left and 0 or -PAD, 0)
 	l.fill:SetPoint("BOTTOMRIGHT", left and bg or side, "BOTTOMRIGHT", 0, 0)
+	-- The strip's own column: the guide's divider along its inner edge.
+	if l.seam then
+		l.seam:ClearAllPoints()
+		l.seam:SetPoint("TOP", l.fill, "TOP", 0, 0)
+		l.seam:SetPoint("BOTTOM", l.fill, "BOTTOM", 0, 0)
+		l.seam:SetPoint(left and "LEFT" or "RIGHT", side, left and "RIGHT" or "LEFT", 0, 0)
+	end
 end
 
 -- Our options (Settings.lua), flat in PolestarUIDB beside chatFade: nil is the default.
@@ -138,11 +148,15 @@ local function paintWarm(l, w)
 	l.fill:SetAlpha(ground)
 	local _, r, g, b, a = H.Edge(LOOK)
 	for i, t in ipairs(l.edges) do
-		local open = i == 1 and l.win or i == 2 and l.dock
+		-- Open: a window's top (its header's foot), a header's foot, a window's
+		-- foot while its edit box hangs under it (the footer's edges go on).
+		local open = i == 1 and l.win or i == 2 and (l.dock or l.typing)
 		t:SetVertexColor(r, g, b, open and 0 or (a or 1) * k)
 	end
-	if l.head then
-		H.PaintHead(l.head, true, k)
+	local dr, dg, db, da = Theme.Wash("divider")
+	if l.seam then l.seam:SetVertexColor(dr, dg, db, da * k) end
+	if l.rule then
+		l.rule:SetVertexColor(dr, dg, db, da * k)
 		H.PaintShadow(l.shadow, k > 0, ground, LOOK)
 		-- Its +0.1 would linger on a clear chat: faded out below the old rest.
 		if k < OLD_REST then
@@ -155,9 +169,11 @@ local function paintWarm(l, w)
 end
 
 -- A header: HEADER tall over a window's ground `foot`, as wide: our ground and
--- hairline, the window head (H.Head: Polestar's band and rim, as its
--- settings stand) and Polestar's window shadow round header and window
--- together (one hidden texture of ours spans both). Textures on `host`: the
+-- hairline, the guide window's plain head (the player's pick, 2026-12-17, as
+-- the damage meter's: no starlit band, no rim), the guide's divider along its
+-- foot (`rule`, the selected tab's underline on it), and Polestar's window
+-- shadow round header and window together (one hidden texture of ours spans
+-- both). `sizer`: a frame on the header's rect (the floating tabs' foot). Textures on `host`: the
 -- dock for the docked windows (under the tabs, its children), a floating
 -- window itself (its tab, MEDIUM strata, sits above it).
 local function headed(host, foot, f)
@@ -166,7 +182,12 @@ local function headed(host, foot, f)
 	l.fill:SetPoint("BOTTOMRIGHT", foot, "TOPRIGHT", 0, 0)
 	l.fill:SetHeight(HEADER)
 	l.edges = hairline(host, l.fill)
-	l.head = H.Head(host, l.fill, { size = function() return f:GetWidth() + f.buttonFrame:GetWidth(), HEADER end, look = LOOK })
+	l.rule = ns.Crisp(tex(host, "BORDER", 6)) -- under the hairlines (BORDER 7)
+	l.rule:SetPoint("BOTTOMLEFT", l.fill, "BOTTOMLEFT", 0, 0)
+	l.rule:SetPoint("BOTTOMRIGHT", l.fill, "BOTTOMRIGHT", 0, 0)
+	l.rule:SetHeight(Theme.Pixel(host))
+	l.sizer = CreateFrame("Frame", nil, host)
+	l.sizer:SetAllPoints(l.fill)
 	local span = host:CreateTexture()
 	span:SetPoint("TOPLEFT", l.fill, "TOPLEFT", 0, 0)
 	span:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", 0, 0)
@@ -180,8 +201,8 @@ local function paintHeader(l, on, w)
 	paintGround(l.fill, on)
 	edge(l.edges, on)
 	l.paint = nil
+	l.rule:SetShown(on)
 	if on then return paintWarm(l, w) end
-	H.PaintHead(l.head, false)
 	H.PaintShadow(l.shadow, false)
 end
 
@@ -208,6 +229,8 @@ local function panel(f)
 	local l = look(f, function()
 		local l = { win = f, warm = 0, fill = tex(f, "BACKGROUND", -8) }
 		l.edges = hairline(f, l.fill)
+		l.seam = ns.Crisp(tex(f, "BORDER", 6))
+		l.seam:SetWidth(Theme.Pixel(f))
 		return l
 	end)
 	if not l then return end
@@ -216,6 +239,7 @@ local function panel(f)
 	bare(f.buttonFrame, on)
 	paintGround(l.fill, on)
 	edge(l.edges, on)
+	if not on then l.seam:Hide() end
 	l.paint = nil -- the driver repaints the warmth
 	float(f, l)
 end
@@ -242,7 +266,11 @@ end
 -- left a label unreadable over the world); the driver fades them itself,
 -- legible at rest (TAB_REST, only with the fade on), full while the chat is
 -- warm or the tab hovered.
-local TAB_REST = { [true] = 0.85, [false] = 0.7 } -- the selected tab, the others
+-- At rest (Faded chat opacity 0, the default) the selected tab's label at
+-- TAB_FAINT and the others gone, as the guide window's Transparent rule; from
+-- OLD_REST up, TAB_REST (the selected tab, the others), between them scaled.
+local TAB_REST = { [true] = 0.85, [false] = 0.7 }
+local TAB_FAINT = 0.55
 local function paintTab(t, l, selected)
 	local on = ns.Enabled("chat")
 	l.sel = selected
@@ -325,9 +353,10 @@ local function tab(t)
 	paintTab(t, l, selectedTab(t))
 end
 
--- The edit box as the window's footer, in Polestar's input, only while
--- typing: the window's ground under the input well (inputBg), ringed as a
--- focused ns.TextField is (the accent at 0.8); its text stays the game's chat
+-- The edit box as the window's footer row, only while typing (the player's
+-- pick, 2026-12-17: the guide panel's footer): the window's ground carried on
+-- under it, the guide's divider between them (the window's foot edge opens,
+-- `typing`), the window's edge round the rest; its text stays the game's chat
 -- font. Its letter limit stays the game's (255 visible). Not typing, no
 -- footer, whether the game hides the box (classic style) or leaves it shown
 -- at 0.35 (IM style, the default). The driver follows the focus.
@@ -342,18 +371,21 @@ end
 local function paintFocus(e, l)
 	l.focus = focused(e)
 	l.fill:SetShown(l.focus)
-	l.well:SetShown(l.focus)
 	for _, t in ipairs(l.edges) do t:SetShown(l.focus) end
+	local w = l.owner
+	if w and w.typing ~= l.focus then
+		w.typing = l.focus
+		w.paint = nil -- the driver opens or closes the window's foot
+	end
 end
 
 local function input(e, f)
 	local w = looks[f]
 	local l = look(e, function()
-		local l = { fill = tex(e, "BACKGROUND", -8), well = tex(e, "BACKGROUND", -7) }
+		local l = { fill = tex(e, "BACKGROUND", -8), owner = w }
 		l.fill:SetPoint("TOPLEFT", w.fill, "BOTTOMLEFT", 0, 0)
 		l.fill:SetPoint("TOPRIGHT", w.fill, "BOTTOMRIGHT", 0, 0)
 		l.fill:SetHeight(FOOTER)
-		l.well:SetAllPoints(l.fill)
 		l.edges = hairline(e, l.fill)
 		return l
 	end)
@@ -365,11 +397,10 @@ local function input(e, f)
 		if p then p:SetAlpha(on and 0 or 1) end
 	end
 	paintGround(l.fill, on)
-	l.well:SetVertexColor(Theme.Color("inputBg"))
-	l.well:SetShown(on)
-	local r, g, b = Theme.Accent()
-	paintLine(l.edges, on, r, g, b, 0.8)
-	if on then paintFocus(e, l) end
+	edge(l.edges, on)
+	-- Its top: the guide's divider (the window's foot over it is open).
+	l.edges[1]:SetVertexColor(Theme.Wash("divider"))
+	if on then paintFocus(e, l) elseif l.owner then l.owner.typing = nil end
 end
 
 -- The combat log's filter strip (Blizzard_CombatLog, loaded on demand): its
@@ -424,16 +455,19 @@ local function iconButton(b, icon, size, keepLit, side)
 	fadeArt(on, b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture(), not keepLit and b:GetHighlightTexture())
 	l.hover:SetVertexColor(Theme.Wash("hover"))
 	l.hover:SetShown(on)
+	-- The side strip's icons in the accent, as the damage meter's glyphs (the
+	-- guide panel's gold); the window's own buttons in the icon colour.
+	local function tint(t) if side then t:SetVertexColor(Theme.Accent()) else t:SetVertexColor(Theme.Color("icon")) end end
 	if l.glyph then
 		l.glyph:SetTexture(Theme.Media(Theme.Icon(icon)))
-		l.glyph:SetVertexColor(Theme.Color("icon"))
+		tint(l.glyph)
 		l.glyph:SetShown(on)
 		l.state = nil
 	end
 	local i = not icon and b.Icon
 	if i then
 		i:SetDesaturated(on)
-		if on then i:SetVertexColor(Theme.Color("icon")) else i:SetVertexColor(1, 1, 1) end
+		if on then tint(i) else i:SetVertexColor(1, 1, 1) end
 		i:SetAlpha(1)
 	end
 	-- What the driver fades: the glyph, else the stock icon.
@@ -586,7 +620,7 @@ end
 -- ChatAlertFrame places it (an auto-anchored alert subsystem) and would put
 -- it back, and a move of ours would taint that layout. So ours is a copy, one
 -- more button of the strip: a voice button's size (27x26) and spacing (2), a
--- 15px friend icon (flat in Polestar's icon colour) centred as the voice
+-- 15px friend icon (flat in the accent, as the strip's other icons) centred as the voice
 -- icons are, the online count at its foot, faded with the strip.
 -- Its clicks go through a secure button of ours, placed over the icon out
 -- of combat (a secure frame anchored to a frame would protect it:
@@ -649,7 +683,7 @@ local function socialButton()
 	end
 	fadeArt(on, q:GetHighlightTexture())
 	social.glyph:SetDesaturated(true)
-	social.glyph:SetVertexColor(Theme.Color("icon"))
+	social.glyph:SetVertexColor(Theme.Accent())
 	social.hover:SetVertexColor(Theme.Wash("hover"))
 	Theme.SetFace(social.count, Theme.FontSpec("small"))
 	social.count:SetTextColor(Theme.Color("textMuted"))
@@ -916,6 +950,9 @@ local function copyStrip()
 		copyButton:SetPoint("BOTTOM", social and social.f or strip, "TOP", 0, 2)
 		copyButton.Button = W.IconButton(copyButton, "compact", SOCIAL_H, "Copy chat text", function() M.Copy() end, SOCIAL_ICON)
 		copyButton.Button:SetAllPoints(copyButton)
+		-- In the accent with the strip's other icons (W.IconButton's active colour).
+		copyButton.Button.psActive = true
+		W.Color(copyButton.Button.Icon, "accent")
 	end
 	if copyButton then copyButton:SetShown(ns.Enabled("chat") and strip:IsVisible()) end
 end
@@ -1045,8 +1082,8 @@ function M.Enable()
 	wake()
 	local anyHot = false -- a shown window warm last frame
 	driver:SetScript("OnUpdate", function(_, elapsed)
-		-- Off (the default): always warm; on, calm at rest (Settings, "Fade chat when idle").
-		local fading = PolestarUIDB.chatFade
+		-- On (the default): calm at rest; off, always warm (Settings, "Fade chat when idle").
+		local fading = PolestarUIDB.chatFade ~= false
 		if listen > 0 then
 			listen = listen - elapsed
 			scan = scan + elapsed
@@ -1144,13 +1181,13 @@ function M.Enable()
 				-- On the header: a docked tab's foot to the dock's, a floating
 				-- one's to its own header's (the head's frame is its rect).
 				local fl = win and not win.isDocked and looks[win] and looks[win].float
-				local foot = win and win.isDocked and _G.GeneralDockManager or fl and fl.head.sizer
+				local foot = win and win.isDocked and _G.GeneralDockManager or fl and fl.sizer
 				local bottom, base = f:GetBottom(), foot and foot:GetBottom()
 				local dy = bottom and base and math.floor((base - bottom) * 10 + 0.5) / 10 or 0
 				if dy ~= l.dy then placeTab(f, l, dy) end
 				-- Below the old rest (chatRest) the labels fade with the ground, to 0 at 0.
 				local q = math.min(1, opt("chatRest") / OLD_REST)
-				local rest = TAB_REST[l.sel and true or false] * q
+				local rest = l.sel and TAB_FAINT + (TAB_REST[true] - TAB_FAINT) * q or TAB_REST[false] * q
 				local w = over and 1 or wl and wl.paint or 0
 				local a = (rest + (1 - rest) * w) * (f:GetParent():GetEffectiveAlpha() or 1) * c
 				if a ~= l.alpha then
