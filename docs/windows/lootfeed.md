@@ -55,7 +55,7 @@ summed, rank replaced) and its timer restarts. Otherwise a new row, newest at
 the bottom (Grow down: at the top), right-aligned (Left side: left); past
 Max shown (6) the oldest leaves at once. Rows 30 high, 4 apart.
 
-**Timing.** One `C_Timer.NewTimer` per row (Line time, 5 s after its last
+**Timing.** One `C_Timer.NewTimer` per row (Rows stay, 5 s after its last
 loot); no ticker or OnUpdate. The mouse over a row cancels every timer; as
 it leaves, each row gets what it had left, at least 1.5 s.
 

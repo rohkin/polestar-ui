@@ -20,7 +20,7 @@ local chat, meter, units = in_["Chat/Chat look"], in_["Damage meter/Damage meter
 assert(chat and meter and units, "no look section on each element's tab")
 assert(in_["Chat/Chat"]["Fade chat when idle"] and in_["Unit frames/Unit frames"]["3D portraits"], "the elements' options are not on their tabs")
 assert(in_["HUD/HUD"]["Chat"] and in_["HUD/HUD"]["Damage meter"] and in_["HUD/Frames look"], "the HUD tab lost its toggles or the Frames look")
-local ROWS = { "Starlit band", "Accent rim", "Window border", "Border", "Border colour", "Accent border", "Hairlines", "Window shadow", "Shadow strength", "Background opacity" }
+local ROWS = { "Starlit band", "Accent rim", "Window border", "Border", "Border colour", "Accent border", "Hairlines", "Window shadow", "Shadow strength", "Background" }
 for _, s in ipairs({ chat, meter, units }) do
 	assert(s["Override Polestar's look"].get() == false, "an element overrides by default")
 	for _, k in ipairs(ROWS) do
@@ -28,7 +28,7 @@ for _, s in ipairs({ chat, meter, units }) do
 		if s ~= units and (k == "Starlit band" or k == "Accent rim") then assert(not s[k], "a plain head has a " .. k .. " row")
 		else assert(s[k] and s[k].disabled(), k .. ": missing, or not greyed while following") end
 	end
-	assert((s ~= units or s["Starlit band"].get() == true) and s["Background opacity"].get() == math.floor(T.GroundAlpha() * 100 + 0.5), "following does not show Polestar's values")
+	assert((s ~= units or s["Starlit band"].get() == true) and s["Background"].get() == math.floor(T.GroundAlpha() * 100 + 0.5), "following does not show Polestar's values")
 end
 -- The meter's own option: Rows, guide lines by default.
 assert(in_["Damage meter/Damage meter"] and in_["Damage meter/Damage meter"]["Rows"].get() == "lines", "the meter's Rows option is missing, or not guide lines by default")
@@ -68,8 +68,8 @@ chat["Override Polestar's look"].set(true)
 stub.advance(0.3)
 local o = PolestarUIDB.hudLook.chat
 assert(o.override and o.shadow == true and o.ground == ground and o.borderSize == 1, "the chat's override did not start from Polestar's look")
-assert(all() and not chat["Background opacity"].disabled(), "turning the override on changed the chat, or left its rows greyed")
-chat["Background opacity"].set(60)
+assert(all() and not chat["Background"].disabled(), "turning the override on changed the chat, or left its rows greyed")
+chat["Background"].set(60)
 stub.advance(0.3)
 assert(near(H.GroundAlpha(H.CHAT), 0.6) and shadow(dock) == 16, "the chat's ground is not its own (or its shadow went with it)")
 assert(near(H.GroundAlpha(H.METER), ground) and near(alpha(P.Ground.fill), ground), "the chat's ground reached the meter or the player's frame")
@@ -90,7 +90,7 @@ assert(mr == 1 and mg == 1 and mb == 1 and near(cr, (T.Color("windowBorder"))), 
 -- The unit frames: the rim off, the stars off, the ground at 30%, alone.
 units["Override Polestar's look"].set(true)
 units["Accent rim"].set(false)
-units["Background opacity"].set(30)
+units["Background"].set(30)
 stub.advance(0.3)
 assert(playerRim() == 0, "the player's rim stays")
 assert(near(alpha(P.Ground.fill), 0.3) and near(H.GroundAlpha(H.CHAT), 0.6) and near(H.GroundAlpha(H.FRAMES), ground), "the unit frames' ground is not their own, or the others took it")
@@ -110,7 +110,7 @@ stub.advance(0.3)
 -- Reset (the toggle's): each follows Polestar again, its own values kept for the next time.
 for _, s in ipairs({ chat, meter, units }) do s["Override Polestar's look"].set(nil) end
 stub.advance(0.3)
-assert(all() and near(alpha(P.Ground.fill), ground) and chat["Background opacity"].disabled() and near(H.GroundAlpha(H.CHAT), ground), "reset does not follow Polestar again")
+assert(all() and near(alpha(P.Ground.fill), ground) and chat["Background"].disabled() and near(H.GroundAlpha(H.CHAT), ground), "reset does not follow Polestar again")
 assert(PolestarUIDB.hudLook.chat.ground == 0.6 and not PolestarUIDB.hudLook.chat.override, "the chat's own values were lost while following")
 
 -- ns.ShowSettings(key) lands on the element's own tab (Polestar's UI is absent in the preview: a stand-in).
@@ -172,14 +172,14 @@ local er, eg, eb = P.Ground.edges[1]:GetVertexColor()
 assert(er == 1 and eg == 1 and eb == 1 and P.Ground.edges[1]:IsShown(), "the player's edge is not the Frames override's white")
 -- The element tabs show the Frames override while following, and start from it.
 local chat = in_["Chat look"]
-assert(chat["Override Polestar's look"].get() == false and chat["Border colour"].get() == "white" and chat["Window shadow"].get() == false and chat["Background opacity"].get() == 50, "the chat tab does not show the Frames override it follows")
+assert(chat["Override Polestar's look"].get() == false and chat["Border colour"].get() == "white" and chat["Window shadow"].get() == false and chat["Background"].get() == 50, "the chat tab does not show the Frames override it follows")
 chat["Override Polestar's look"].set(true)
 stub.advance(0.3)
 local o = d.chat
 assert(o ~= d.frames and o.borderColor == "white" and o.borderSize == 2 and o.shadow == false and o.ground == 0.5, "the chat's override did not start from the Frames override")
 assert(art(dock, "shadow") == 0 and art(dock, "band") == 0, "turning the chat's override on changed it")
 -- The Frames override changes: the meter and the unit frames follow, the chat keeps its own.
-in_["Frames look"]["Background opacity"].set(80)
+in_["Frames look"]["Background"].set(80)
 in_["Frames look"]["Window shadow"].set(true)
 stub.advance(0.3)
 assert(near(alpha(P.Ground.fill), 0.8) and art(P, "shadow") == 16 and art(box, "shadow") == 16, "the unit frames or the meter left the Frames override")

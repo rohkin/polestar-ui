@@ -12,7 +12,7 @@ Every piece is shown while the cursor is on it, while Edit Mode or our Move
 frames are open, and while its module is off. Each fades only while its module
 is on.
 
-Settings (HUD tab, "Fading"; the setup page's "Fade the HUD"):
+Settings (HUD tab, "Fading": "Fade the HUD", "Idle opacity", "Combat opacity", the guide window's words; the setup page's "Fade the HUD"):
 `PolestarUIDB.hudFade` (false: off; on by default), `fadeRest` and `fadeFight`
 (percent, 10-100; 40 by default).
 

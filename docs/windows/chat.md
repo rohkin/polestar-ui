@@ -13,7 +13,7 @@ menus and chat bubbles.
   "Fade chat when idle" (Settings, Chat; `PolestarUIDB.chatFade`: nil or
   true, the default since then; false, always warm; account-wide, read by the
   driver each frame, so live) keeps it quiet at rest: ground, outline,
-  divider and shadow at "Faded chat opacity" (`PolestarUIDB.chatRest`, 0 to
+  divider and shadow at "Idle opacity" (`PolestarUIDB.chatRest`, 0 to
   100%, default 0: all of it gone; the shadow's own +0.1 faded out below
   35%), no footer, the side strip's icons gone, the selected tab's label at
   `TAB_FAINT` (0.55) and the others gone at 0, rising to `TAB_REST`
@@ -33,7 +33,7 @@ menus and chat bubbles.
   `ChatFrameUtil.GetActiveWindow()`. Not done: the minimise, resize and
   scroll-to-bottom glyphs do not follow the rest opacity (only "Chat hides").
 - **Chat hides:** "Chat hides" (`PolestarUIDB.chatHides`: `never`, `combat`
-  "In fights", `idle` "In fights and when idle", the default, `always`).
+  "In combat", `idle` "In combat and when idle", the default, `always`).
   In a fight (`PLAYER_REGEN_DISABLED` to `_ENABLED`) or under Always only
   the chrome goes (ground, hairlines, head, shadow, tab labels and
   underline, conversation icons, side, social, copy and window button
@@ -124,7 +124,7 @@ menus and chat bubbles.
   on the header's rect (`sizer`) is the floating tabs' foot.
   Divider and shadow rest and warm with the ground (`paintWarm`), so "Fade chat
   when idle" fades them too; switched off, all hidden. At rest the ground is
-  "Faded chat opacity" of Polestar's (`chatRest`, default 0), warm all of it;
+  "Idle opacity" of Polestar's (`chatRest`, default 0), warm all of it;
   its 1px `border` hairline likewise. The
   player's chat opacity no longer scales it. All of it our textures on the
   window, anchored to the stock grounds (window and button frame), whose

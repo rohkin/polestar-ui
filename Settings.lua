@@ -118,7 +118,7 @@ local function lootFeed()
 			get = get("minQuality"), set = set("minQuality") },
 		toggle("money", "Money", "Money you loot, the moment it lands, and your share of a group's."),
 		toggle("skills", "Skill-ups", "A skill's new rank, with its cap."),
-		{ kind = "slider", label = "Line time", min = 2, max = 20, step = 1, format = "%d s", search = "loot feed, time, duration, fade",
+		{ kind = "slider", label = "Rows stay", min = 2, max = 20, step = 1, format = "%d s", search = "loot feed, time, duration, fade, line time",
 			help = "Seconds a row stays after its last loot. The mouse over the feed holds it.", get = get("time"), set = set("time") },
 		{ kind = "slider", label = "Rows shown", min = 1, max = 10, step = 1, format = "%d", search = "loot feed, rows, max",
 			help = "At most this many rows; the oldest leaves to make room.", get = get("max"), set = set("max") },
@@ -226,8 +226,8 @@ local function lookControls(group, what, el)
 	add({ kind = "slider", label = "Shadow strength", min = 0, max = 200, step = 5, format = "%d%%", search = "shadow strength, darker shadow",
 		help = "How dark the shadow falls, against the skin's.", disabled = shadowOff, get = get, set = set })
 	get, set = field("ground", pct, 100)
-	add({ kind = "slider", label = "Background opacity", min = 0, max = 100, step = 5, format = "%d%%", search = "background opacity, ground, transparency",
-		help = "The ground behind them.", get = get, set = set })
+	add({ kind = "slider", label = "Background", min = 0, max = 100, step = 5, format = "%d%%", search = "background opacity, ground, transparency, see through",
+		help = "Their background's opacity: how much of the world shows through.", get = get, set = set })
 	for _, c in ipairs(controls) do lookControl[c] = true end
 	return controls
 end
@@ -284,10 +284,35 @@ local function iconsPreview(host)
 	return f
 end
 
+-- Our page in the sidebar's Add-ons group (with Integrations, Community
+-- guides, Recorder). spec.group names only Guiding, Look, Setup or About, so
+-- the grouped layout (Polestar's default) takes it from its tree
+-- (Polestar.UI.Options.Grouped.TREE, whose comment invites edits followed by
+-- G.Invalidate), once Polestar_Options has loaded; the classic layout, which
+-- has no Add-ons group, keeps it under Setup (spec.group).
+local function intoAddons()
+	local O = Polestar.UI and Polestar.UI.Options
+	local G = O and O.Grouped
+	if type(G) ~= "table" or type(G.TREE) ~= "table" then return false end
+	for _, g in ipairs(G.TREE) do
+		if g.key == "addons" and type(g.pages) == "table" then
+			for _, k in ipairs(g.pages) do if k == KEY then return true end end
+			table.insert(g.pages, 1, KEY)
+			if G.Invalidate then G.Invalidate() end
+			return true
+		end
+	end
+	return false
+end
+ns.SettingsIntoAddons = intoAddons
+
 local function register(spec)
 	spec.page, spec.key, spec.icon, spec.order, spec.group = PAGE, KEY, "window", 66, "setup"
 	local ok, err = Polestar.RegisterOptions(spec)
 	if not ok then geterrorhandler()(err) end
+end
+if not intoAddons() then
+	Polestar.RegisterEvent("ADDON_LOADED", function(_, name) if name == "Polestar_Options" then intoAddons() end end)
 end
 
 -- At login, after the modules have enabled: an NPC window says it waits for
@@ -346,12 +371,12 @@ Polestar.OnLogin(function()
 	end
 	register({ tab = HUD, section = "Fading", controls = {
 		{ kind = "toggle", label = "Fade the HUD", search = "fade, hud, idle, combat, opacity, hide",
-			help = "On (the default): the unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in fights. Pointing at a piece brings it back. Off: all of it stays fully shown.",
+			help = "On (the default): the unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in combat. Pointing at a piece brings it back. Off: all of it stays fully shown.",
 			get = function() return ns.Fader.On() end, set = function(v) PolestarUIDB.hudFade = v; ns.Fader.Update(true) end },
-		fadeSlider("fadeRest", "rest", "Opacity at rest",
-			"The unit frames and action bars out of a fight with no target and no cast. 100%: they never fade."),
-		fadeSlider("fadeFight", "fight", "Opacity in fights",
-			"The minimap, experience bars, micro menu and bag bar during a fight. 100%: they never fade."),
+		fadeSlider("fadeRest", "rest", "Idle opacity",
+			"The unit frames and action bars fade to this out of combat with no target and no cast, and come back in full when you point at them. 100% keeps them as they are."),
+		fadeSlider("fadeFight", "fight", "Combat opacity",
+			"The minimap, experience bars, micro menu and bag bar fade to this while you fight, and come back in full when you point at them. 100% keeps them as they are."),
 	} })
 	-- Where our own pieces sit (Movers.lua): per Edit Mode layout, moved in Polestar's Move frames.
 	local function scale(key, label, what)
@@ -423,14 +448,14 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			help = "On (the default): at rest the chat is its messages on the world, the selected tab faint; the background, outline, tabs and side buttons come back with the mouse over it or typing. Off: they stay fully shown. Old messages still fade out as the game does them.",
 			get = function() return PolestarUIDB.chatFade ~= false end,
 			set = function(v) PolestarUIDB.chatFade = v end },
-		{ kind = "slider", label = "Faded chat opacity", min = 0, max = 100, step = 5, format = "%d%%", search = "chat fade, faded opacity, chat transparency",
+		{ kind = "slider", label = "Idle opacity", min = 0, max = 100, step = 5, format = "%d%%", search = "chat fade, faded opacity, chat transparency",
 			help = "How much of the chat's background, outline and tabs stays while it is faded. 0: all of it goes; the messages stay.",
 			disabled = function() return PolestarUIDB.chatFade == false end,
 			get = function() return math.floor(ns.modules.chat.Option("chatRest") * 100 + 0.5) end,
 			set = function(v) ns.modules.chat.SetOption("chatRest", v and v / 100 or nil) end },
 		{ kind = "dropdown", label = "Chat hides", search = "chat hides, hide chat, combat, idle, floating",
-			help = "When the chat's background, tabs and buttons go. In fights and Always: the messages stay, each for its time. When idle: all of it, after a while with no new message (loot, money, XP, reputation and skill lines don't count). The mouse over the chat or typing brings it back.",
-			choices = function() return { { value = "never", label = "Never" }, { value = "combat", label = "In fights" }, { value = "idle", label = "In fights and when idle" }, { value = "always", label = "Always" } } end,
+			help = "When the chat's background, tabs and buttons go. In combat and Always: the messages stay, each for its time. When idle: all of it, after a while with no new message (loot, money, XP, reputation and skill lines don't count). The mouse over the chat or typing brings it back.",
+			choices = function() return { { value = "never", label = "Never" }, { value = "combat", label = "In combat" }, { value = "idle", label = "In combat and when idle" }, { value = "always", label = "Always" } } end,
 			get = function() return ns.modules.chat.Option("chatHides") end,
 			set = function(v) ns.modules.chat.SetOption("chatHides", v) end },
 		{ kind = "slider", label = "Hide after", min = 3, max = 120, step = 1, format = "%d s", search = "chat idle, hide after",
@@ -488,7 +513,7 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		{ kind = "slider", label = "Text size", min = 50, max = 150, step = 5, format = "%d%%", search = "damage meter, text size, font",
 			get = function() return math.floor(ns.modules.damagemeter.Option("textScale") * 100 + 0.5) end,
 			set = function(v) ns.modules.damagemeter.SetOption("textScale", v / 100) end },
-		{ kind = "slider", label = "Opacity", min = 20, max = 100, step = 5, format = "%d%%", search = "damage meter, opacity, transparency, alpha",
+		{ kind = "slider", label = "Whole window opacity", min = 20, max = 100, step = 5, format = "%d%%", search = "damage meter, opacity, transparency, alpha",
 			help = "The whole meter, its text too.",
 			get = function() return math.floor(ns.modules.damagemeter.Option("alpha") * 100 + 0.5) end,
 			set = function(v) ns.modules.damagemeter.SetOption("alpha", v / 100) end },

@@ -78,7 +78,7 @@ local function build()
 	modules(false)
 	section("HUD")
 	modules(true)
-	row("Fade the HUD", "The unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in fights, each to 40%; pointing at one brings it back. The sliders are on the HUD tab.",
+	row("Fade the HUD", "The unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in combat, each to 40%; pointing at one brings it back. The sliders are on the HUD tab.",
 		ns.Fader.On, function(v) PolestarUIDB.hudFade = v; ns.Fader.Update(true) end)
 	section("Docking")
 	row("Dock windows", "On: the windows line up from the top left as the game's do. Off: drag each where you like.",

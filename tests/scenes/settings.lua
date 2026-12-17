@@ -69,16 +69,16 @@ assert(bdb.view == "grid", "categories not off")
 -- The HUD's look, per group: Polestar's by default (each value row greyed, showing Polestar's); "Override" seeds the group's own from Polestar's, which then rule it alone; reset follows again.
 local H, T, icons, frames = ns.HUD, Polestar.Theme, in_["Icons look"], in_["Frames look"]
 local override = icons["Override Polestar's look"]
-assert(override.get() == false and icons["Border"].disabled() and icons["Background opacity"].disabled() and icons["Window shadow"].disabled(), "the Icons rows are not greyed while following")
-assert(icons["Background opacity"].get() == math.floor(T.GroundAlpha() * 100 + 0.5) and H.GroundAlpha(H.ICONS) == T.GroundAlpha(), "following does not show Polestar's opacity")
-for _, k in ipairs({ "Window border", "Border", "Border colour", "Accent border", "Hairlines", "Window shadow", "Shadow strength", "Background opacity" }) do
+assert(override.get() == false and icons["Border"].disabled() and icons["Background"].disabled() and icons["Window shadow"].disabled(), "the Icons rows are not greyed while following")
+assert(icons["Background"].get() == math.floor(T.GroundAlpha() * 100 + 0.5) and H.GroundAlpha(H.ICONS) == T.GroundAlpha(), "following does not show Polestar's opacity")
+for _, k in ipairs({ "Window border", "Border", "Border colour", "Accent border", "Hairlines", "Window shadow", "Shadow strength", "Background" }) do
 	assert(icons[k] and frames[k] and in_["Plates look"][k], "no " .. k .. " row in every group")
 end
 override.set(true)
 local o = PolestarUIDB.hudLook.icons
 assert(o.override and o.borderSize == 1 and o.border == true and o.shadow == true and o.ground == T.GroundAlpha() and not icons["Border"].disabled(), "the override did not start from Polestar's look")
 icons["Border"].set(3)
-icons["Background opacity"].set(25)
+icons["Background"].set(25)
 icons["Border colour"].set("white")
 icons["Window shadow"].set(false)
 assert(o.borderSize == 3 and o.ground == 0.25 and o.borderColor == "white" and o.shadow == false and icons["Shadow strength"].disabled(), "the Icons rows did not save")
@@ -148,7 +148,7 @@ assert(fo.hairline == 0.5 and fo.ground == ground and select(5, H.Edge(H.FRAMES)
 local _, _, _, sa = H.ShadowColor(H.FRAMES)
 frames["Shadow strength"].set(50)
 assert(fo.shadowStrength == 0.5 and fo.ground == ground and select(4, H.ShadowColor(H.FRAMES)) < sa, "Shadow strength not painted, or written to another key")
-frames["Background opacity"].set(40)
+frames["Background"].set(40)
 assert(fo.ground == 0.4 and fo.hairline == 0.5 and fo.shadowStrength == 0.5 and H.GroundAlpha(H.FRAMES) == 0.4, "the ground not saved")
 assert(not PolestarUIDB.hudLook.plates or not PolestarUIDB.hudLook.plates.override, "the Plates look took the Frames override")
 frames["Override Polestar's look"].set(nil)
@@ -181,7 +181,7 @@ fade.set(false)
 assert(PolestarUIDB.chatFade == false and not fade.get(), "chat fade off not saved")
 fade.set(nil)
 assert(PolestarUIDB.chatFade == nil and fade.get(), "chat fade reset")
-local rest, hides, after, stay = controls["Faded chat opacity"], controls["Chat hides"], controls["Hide after"], controls["Messages stay"]
+local rest, hides, after, stay = controls["Idle opacity"], controls["Chat hides"], controls["Hide after"], controls["Messages stay"]
 assert(rest.get() == 0 and not rest.disabled(), "faded opacity not 0 by default, or greyed with the fade on")
 fade.set(false) assert(rest.disabled(), "faded opacity not greyed with the fade off") fade.set(nil)
 rest.set(35) assert(math.abs(PolestarUIDB.chatRest - 0.35) < 1e-9 and rest.get() == 35, "faded opacity not saved")

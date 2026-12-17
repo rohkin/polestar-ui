@@ -266,7 +266,7 @@ end
 -- left a label unreadable over the world); the driver fades them itself,
 -- legible at rest (TAB_REST, only with the fade on), full while the chat is
 -- warm or the tab hovered.
--- At rest (Faded chat opacity 0, the default) the selected tab's label at
+-- At rest (Idle opacity 0, the default) the selected tab's label at
 -- TAB_FAINT and the others gone, as the guide window's Transparent rule; from
 -- OLD_REST up, TAB_REST (the selected tab, the others), between them scaled.
 local TAB_REST = { [true] = 0.85, [false] = 0.7 }
