@@ -695,7 +695,7 @@ local function feedback(h, _, unit, event, flags, amount, school)
 	end
 	if not number and not text then return end
 	local fs = h.text
-	Theme.SetFace(fs, (Theme.FontSpec("number")), math.floor(f:GetHeight() / 2 * size + 0.5), "OUTLINE")
+	H.SetFace(fs, (Theme.FontSpec("number")), math.floor(f:GetHeight() / 2 * size + 0.5), "OUTLINE") -- a secret amount: never Polestar's retry (HUD.lua)
 	if number then
 		fs:SetFormattedText(flags == "BLOCK_REDUCED" and rawget(_G, "COMBAT_TEXT_BLOCK_REDUCED") or "%s", BreakUpLargeNumbers(amount))
 	else

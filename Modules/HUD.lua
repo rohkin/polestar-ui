@@ -777,6 +777,24 @@ ns.AfterLogin(function()
 	db.hudOwnGround = nil
 end)
 
+-- Theme.SetFace without its retry: Polestar sets a string's text again a
+-- frame after it first takes an addon face (a size not drawn yet), and that
+-- compares the text, which errors on a secret (Theme.lua Fonts.again; caught
+-- in game 2026-12-17: the buff timers' and counts' secret text, re-faced on
+-- each aura update, 22 a minute each). So a string that holds a secret (the
+-- game's aura timers, our countdowns, hit numbers, the meter's) takes the
+-- face here: as SetFace sets it (unchanged: nothing; a face that will not
+-- load: the game's), never queued. Its text changes often enough that the
+-- first-start blank the retry is for (a fresh client) does not stay.
+-- -> true when the font changed
+function H.SetFace(fs, path, size, flags)
+	local cur, height, outline = fs:GetFont()
+	if cur == path and height == size and (outline or "") == (flags or "") then return false end
+	local ok, loaded = pcall(fs.SetFont, fs, path, size, flags)
+	if not (ok and loaded) then fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, flags) end
+	return true
+end
+
 -- A stock font string in Polestar's face for `role`, outlined (`plain`: not,
 -- as the guide window's text on its ground), at the game's size (docs/CLIENT.md, rule 15: a widget call, no key written; what it was
 -- is kept here), or with `on` false the game's again. Safe to call again and
@@ -791,7 +809,7 @@ function H.Face(fs, role, on, plain)
 	local s = faces[fs]
 	local ours = s and cur == s.path and flags == s.flags
 	if not on then
-		if ours then Theme.SetFace(fs, s[1], s[2], s[3]) end
+		if ours then H.SetFace(fs, s[1], s[2], s[3]) end
 		faces[fs] = nil
 		return
 	end
@@ -799,7 +817,7 @@ function H.Face(fs, role, on, plain)
 		s = { cur, size, flags }
 		faces[fs] = s
 	end
-	Theme.SetFace(fs, (Theme.FontSpec(role)), s[2], plain and "" or "OUTLINE")
+	H.SetFace(fs, (Theme.FontSpec(role)), s[2], plain and "" or "OUTLINE")
 	local path, _, set = fs:GetFont()
 	s.path, s.flags = path, set or ""
 end

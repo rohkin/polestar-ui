@@ -854,6 +854,24 @@ their edges blur).
 `talents-stray` (each talent's border and its rank chip's) and `castbars`
 (the bars' hairlines) assert every edge is off the grid.
 
+## 22. A string that may hold a secret takes its face through `H.SetFace`, never `Theme.SetFace`
+
+Polestar's `Theme.SetFace` queues a string whose addon face (path, size,
+flags) it has not drawn yet, and a frame later sets its text again
+(`Fonts.again`: on a fresh client start some first strings drew blank).
+That reads the text and compares it (`text ~= ""`), which errors on a
+secret: "attempt to compare local 'text' (a secret string value, while
+execution tainted by 'Polestar')". The error stops it before it marks the
+face drawn, so every later string in that face queues it again: caught in
+game 2026-12-17 at 124 a session, the game's buff timers and counts (re-faced
+by `H.Face` on each aura update) holding their secret durations in combat,
+and the portrait's hit numbers (a new size per hit). So any string that can
+hold a secret (a stock aura's Duration or Count, a cooldown's countdown, the
+portrait's feedback, the damage meter's texts) takes its face through
+`H.SetFace` (HUD.lua): the same font, set directly, no retry. `H.Face` uses
+it. Polestar's own strings (`W.Text`) are its business; a window's
+`Theme.RetextLater` only reads strings made with `Theme.Font`.
+
 ## Reading errors from the game
 
 With !BugGrabber installed, every Lua error and blocked action is saved, with

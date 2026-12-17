@@ -245,7 +245,7 @@ local function paintRow(row)
 			local d = C_UnitAuras.GetAuraDuration and C_UnitAuras.GetAuraDuration(unit, a.id)
 			if d and b.cd.SetCooldownFromDurationObject then b.cd:SetCooldownFromDurationObject(d) else b.cd:Clear() end
 			local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
-			if fs then Theme.SetFace(fs, face, 9, "OUTLINE") end
+			if fs then H.SetFace(fs, face, 9, "OUTLINE") end -- secret in combat: never Polestar's retry (HUD.lua)
 			local count = C_UnitAuras.GetAuraApplicationDisplayCount and C_UnitAuras.GetAuraApplicationDisplayCount(unit, a.id, 2, 99)
 			b.count:SetFormattedText("%s", count or "")
 			local kind = a.harmful and types and (types[ns.Clean(aura.dispelName) or "None"] or types.None)
