@@ -1,0 +1,102 @@
+<h1>The whole game screen, in Polestar's look.</h1>
+<p><strong>Polestar: UI is a free, open-source companion to Polestar for World of Warcraft: Forever.</strong> It remakes the game's own windows and its HUD in Polestar's look, drawn with Polestar's own widgets, so everything follows your scheme, accent and font. Pick a screen layout for your role, and every window and piece of the HUD is placed for you.</p>
+<p><strong>Needs <a href="https://www.curseforge.com/wow/addons/polestar">Polestar</a>.</strong> Install both with the CurseForge app, restart the game completely, and a setup page opens on its own.</p>
+<p>&nbsp;</p>
+<h2>Five screen layouts, one setup</h2>
+<p>Start from a layout built for your role: <strong>Tank</strong>, <strong>Physical DPS</strong>, <strong>Caster DPS</strong>, <strong>Healer</strong> or <strong>Minimal</strong>. The setup marks the one that fits your class and specialization. A layout places the action bars, chat, loot window and loot feed, micro menu and bag bar, cast bar, cooldowns, resource bar, unit frames, damage meter, tooltips and Polestar's own guide window and arrow, switches the action bars you use on, and sets the UI scale. It lives in an Edit Mode layout named "Polestar: UI", so your other layouts stay as they are, and "Use layout" puts the one you used back.</p>
+<p><img src="https://raw.githubusercontent.com/rohkin/polestar-ui/main/docs/curseforge/media/setup.jpg" alt="The setup page: the five layouts to pick from, with the one for your class and specialization marked" width="555" height="488"></p>
+<p>The setup opens once on a new install, in six steps along the top: Layout, Game settings (locked action bars, abilities on key down, cooldown numbers, full tooltips and more), Chat, Windows (one switch per window, Polestar's or the game's), HUD and Finish. Open it again any time with <code>/pui setup</code>.</p>
+<p>&nbsp;</p>
+<h2>A HUD in one look</h2>
+<p>Unit frames, action bars, the minimap, buffs and debuffs, cast bars, experience and reputation bars, the cooldown viewer, the personal resource display and nameplates, all in the same quiet look as Polestar's guide window.</p>
+<ul>
+<li><strong>Unit frames:</strong> player, target, target of target, focus, pet, party and bosses, with a damage trail on the health, threat on the target and your own frame, and party members fading when out of range.</li>
+<li><strong>Action bars, bag bar and micro menu:</strong> the game's own buttons in Polestar's look, with short key names that fit.</li>
+<li><strong>Cast bars, buffs and debuffs:</strong> yours, your target's and your focus's, with a debuff's edge still showing its dispel type.</li>
+<li><strong>Experience and reputation:</strong> a thin gold progress line with one line of text under it.</li>
+<li><strong>Loot feed:</strong> what you loot, your money and skill-ups slide in at the bottom right; hover a row for the item's tooltip.</li>
+<li><strong>Chat:</strong> tabs, edit box and windows restyled, with every line other addons add, and a Chat hides setting for fights and idle time.</li>
+<li><strong>HUD fade:</strong> the unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in fights; point at one and it comes back.</li>
+</ul>
+<p>&nbsp;</p>
+<h2>Our own damage meter</h2>
+<p>Drawn from the game's combat data in the guide window's look: up to three windows, damage, healing and actions, current, overall and past fights, a spell breakdown on a click and a recap of a death. Show or hide it with a key binding or <code>/pui meter</code>.</p>
+<p>&nbsp;</p>
+<h2>Character</h2>
+<p>Gear around the model, a foldable stats drawer, gear sets and titles, and the Reputation, Currency, Player vs. Player, Skills and Statistics pages as tabs along the top.</p>
+<p><img src="https://raw.githubusercontent.com/rohkin/polestar-ui/main/docs/curseforge/media/character.jpg" alt="The Character window: gear around the model with the stats drawer open" width="823" height="454"></p>
+<p>&nbsp;</p>
+<h2>Spellbook</h2>
+<p>Every tab, search, cooldowns and pet autocast. Click to cast, or drag a spell to your bars.</p>
+<p><img src="https://raw.githubusercontent.com/rohkin/polestar-ui/main/docs/curseforge/media/spellbook.jpg" alt="The Spellbook with its tabs, search and cooldowns" width="605" height="505"></p>
+<p>&nbsp;</p>
+<h2>Talents</h2>
+<p>The trees on the class's art, with search, and points staged until you press Apply.</p>
+<p><img src="https://raw.githubusercontent.com/rohkin/polestar-ui/main/docs/curseforge/media/talents.jpg" alt="The talent trees on the class's art with staged points and an Apply button" width="656" height="547"></p>
+<p>&nbsp;</p>
+<h2>Bags and bank</h2>
+<p>All your bags in one grid, a guide panel with search, Clean up and a thin line for the space used. Bags can sort your items into categories (Recent, Quest items, Consumables, Weapons, Armor, Reagents, Trade goods, Junk and more) from the menu; make your own groups from a search, pin items to a heading, fold, rename, colour and reorder groups by dragging. The search understands <code>#kind</code>, <code>q&gt;rare</code>, <code>ilvl&gt;50</code>, <code>boe</code>, <code>bop</code>, <code>soulbound</code>, <code>!</code>, <code>&amp;</code>, <code>|</code> and brackets. Prefer a window per bag? "Separate bags" is in the menu.</p>
+<p><img src="https://raw.githubusercontent.com/rohkin/polestar-ui/main/docs/curseforge/media/bags.jpg" alt="The combined bags sorted into categories, with the search box and the space line" width="387" height="575"></p>
+<p>The bank and the Warband bank are the same panel, as head tabs beside the banker, in the same categories while the bags are, with a footer of links such as Deposit all.</p>
+<p>&nbsp;</p>
+<h2>World Map and quest log</h2>
+<p>The game's own map with zones in a sidebar, zoom steps and full screen, and the quest log beside it.</p>
+<p>&nbsp;</p>
+<h2>Collections</h2>
+<p>Mounts, toys, pets and appearances, each page counting what you have ("7 of 120 mounts collected"), with cards that list their facts.</p>
+<p><img src="https://raw.githubusercontent.com/rohkin/polestar-ui/main/docs/curseforge/media/collections.jpg" alt="Collections on the Appearances page, a grid of what you have collected" width="622" height="523"></p>
+<p>&nbsp;</p>
+<h2>Every other window too</h2>
+<table>
+<thead><tr><th>Window</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><strong>Professions and Crafting</strong></td><td>A card per profession with its rank and spells; recipes by category with Can make now, search, the game's filters, reagents, and Craft or Craft all.</td></tr>
+<tr><td><strong>Legacy</strong></td><td>The reward track, the challenges by category with search and objectives, and the legacy tree with points staged until you Apply.</td></tr>
+<tr><td><strong>Social, Guild</strong></td><td>Friends, ignore list and raid; the guild roster, news, perks and log.</td></tr>
+<tr><td><strong>Macros, Inspect</strong></td><td>The macro editor; other players' gear.</td></tr>
+<tr><td><strong>Group Finder</strong></td><td>List your group, browse listings and search Who.</td></tr>
+<tr><td><strong>Mail</strong></td><td>The mailbox and a send page, with Open all, attachments, money and COD, and warnings before a costly send.</td></tr>
+<tr><td><strong>Auction House</strong></td><td>The full auctioneer: browse, bid and buyout, commodities with their quantity and total, and a Sell form.</td></tr>
+<tr><td><strong>NPC windows</strong></td><td>Gossip, quest dialogs, merchant, trainer and the loot window, in the same look. The merchant can sell your greys when it opens.</td></tr>
+<tr><td><strong>Tooltips</strong></td><td>Units and items as cards, with a portrait, name, pills and a health bar, and every line other addons add.</td></tr>
+<tr><td><strong>Move frames</strong></td><td>Move any piece of the HUD with <code>/pui move</code>; each Edit Mode layout keeps its own places and <code>/pui lock</code> finishes.</td></tr>
+</tbody>
+</table>
+<p>&nbsp;</p>
+<h2>Your game, your choice</h2>
+<ul>
+<li><strong>Switch anything back.</strong> Open a window's "..." menu and pick <strong>Use game window</strong>, or type <code>/pui &lt;window&gt; off</code> (<code>on</code> returns). One window, one piece of the HUD at a time; nothing is all or nothing.</li>
+<li><strong>Other addons.</strong> If another addon draws the same part (a bar or unit frame addon, a chat or damage meter addon, a bag addon), one dialog at login asks whose to keep, once per addon. The other addon is never turned off by us.</li>
+<li><strong>Settings.</strong> <code>/pui</code> opens our page in Polestar's settings, one tab per area.</li>
+</ul>
+<p>&nbsp;</p>
+<h2>Getting started</h2>
+<ol>
+<li><strong>Install</strong> Polestar and Polestar: UI with the CurseForge app, then restart the game completely.</li>
+<li><strong>Pick a layout</strong> on the setup page that opens on a new install, and finish the steps.</li>
+<li><strong>Move what you like</strong> with <code>/pui move</code>.</li>
+</ol>
+<p>Installing by hand: unzip into <code>World of Warcraft/_forever_/Interface/AddOns/</code> so the <code>PolestarUI</code> folder sits directly inside it, and restart the game.</p>
+<p>&nbsp;</p>
+<h2>FAQ</h2>
+<p><strong>Which commands are there?</strong><br>
+<code>/pui</code> opens the settings, <code>/pui help</code> lists every window and its state, <code>/pui setup</code> opens the setup, <code>/pui move</code> and <code>/pui lock</code> move the HUD, and <code>/pui dock off</code> lets you drag windows anywhere instead of docking them from the top left.</p>
+<p><strong>Can I change a window in combat?</strong><br>
+No: the game does not allow it. Switching a window waits until the fight is over; crafting changes after <code>/reload</code>.</p>
+<p><strong>Does it work with the gamepad UI?</strong><br>
+With Forever's gamepad UI on, everything starts off and <code>/pui</code> is not available.</p>
+<p><strong>Some links still open the game's own window.</strong><br>
+Map and quest links in chat, the quest tracker and challenge links in chat still open the game's own map and Legacy window.</p>
+<p><strong>I found a bug or want a window done.</strong><br>
+Open an <a href="https://github.com/rohkin/polestar-ui/issues">issue on GitHub</a>.</p>
+<hr>
+<h2>Links</h2>
+<ul>
+<li><strong>Polestar:</strong> <a href="https://www.curseforge.com/wow/addons/polestar">the guide addon this needs</a></li>
+<li><strong>Source code:</strong> <a href="https://github.com/rohkin/polestar-ui">github.com/rohkin/polestar-ui</a></li>
+<li><strong>Issues:</strong> <a href="https://github.com/rohkin/polestar-ui/issues">report a bug or ask for a window</a></li>
+<li><strong>Changelog:</strong> <a href="https://github.com/rohkin/polestar-ui/blob/main/CHANGELOG.md">what changed in each version</a></li>
+</ul>
+<h2>Licence</h2>
+<p>Free and open source under the <a href="https://github.com/rohkin/polestar-ui/blob/main/LICENSE">GNU GPL, version 3 or later</a>. No game art ships with Polestar: UI; the pictures show the game (&copy; Blizzard Entertainment).</p>
+<p><em>World of Warcraft is a trademark of Blizzard Entertainment. Polestar: UI is a community project, not affiliated with or endorsed by Blizzard.</em></p>
