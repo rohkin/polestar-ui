@@ -9,6 +9,7 @@ is the game itself.
 | Lua in the game now | `npm run live eval "return GetBuildInfo()"`, or `npm run live run <file.lua> [args]` |
 | Every window Polestar: UI opens on its own, cut to the window, text audited | `npm run live run tools/live/windows.lua [key\|all] timeout=180` |
 | The same plus every widget's tooltip, the filter dropdowns and the "..." menus | `npm run live run tools/live/windows.lua all deep timeout=400` |
+| Every HUD piece at once, no Move frames boxes (unit frames standing in, the loot samples, the meter, the fade lifted): one full-screen picture and every shown piece's rect, then all put back and checked | `npm run live run tools/live/hud.lua [all\|meter\|nometer] [keep\|off] timeout=60` (`keep` leaves it up, `off` puts it back) |
 | Polestar's own windows to compare against: every settings page and tab, every guides section | `npm run live run tools/live/polestar.lua [settings\|guides\|all] [deep] timeout=600` |
 | A command for the next login while the game is shut | `npm run live boot <file.lua> [args] later`, then after the login `npm run live collect` |
 | A changed `Live.lua` into the running game | `npm run live upgrade` |
@@ -37,8 +38,14 @@ Nothing is typed, clicked or sent into the game, and no game memory is read.
   window manager would); the addon hears `DISPLAY_SIZE_CHANGED` and pulls half a second after the last change.
   `/puilive` in game does the same by hand (`nosignal`).
 - Out: the only thing an addon can put on disk before a reload is a screenshot. The report is JSON (deflated when
-  the client has `C_EncodingUtil`) drawn as a grid of 4 px cells, 3 bits a cell, on a black screen for one frame;
-  the tool reads it back with a checksum. A picture carries a 224 px strip in the top-left corner naming it. The
+  the client has `C_EncodingUtil`) drawn as a grid of 4 px cells, 3 bits a cell, in a black band across the top of
+  the screen for one frame (8 rows of cells at most, 32 px; the rest of the screen stays visible); the tool reads it
+  back with a checksum. A band holds 1,260 bytes at 1920 px wide (7 payload rows of 480 cells; a report too long
+  for one takes several frames, one a second: most reports are 0.2 to 2 KB deflated, one or two frames). A report
+  that would take more than 8 bands (about 10 KB deflated at 1920x1080) is drawn over the whole screen instead,
+  30,000 bytes a frame, as before: the black screen then flashes once a frame. The tool reads the cells row by row
+  from the header either way (no band height in the header, protocol version 1 unchanged). A picture carries a
+  224 px strip in the top-left corner naming it. The
   tool deletes its own screenshots from the game's folder (`keep` leaves them); anyone else's are left alone.
 - A command is run once (its id) and only while fresh (`ttl`, 120 s; boot: as long as the tool waits, 900 s at least): a stale file does nothing.
 - `Boot.lua` (gitignored, written by `boot`) holds one command the addon runs 3 s after the next login or reload,
@@ -87,4 +94,5 @@ actions and Lua warnings; the report lists those logged during the command.
 - The window must not be minimised (behind other windows is fine).
 
 Tested without the game by `tests/live.test.js` (the addon under `tests/lua/live_harness.lua`), and in the client on
-2026-12-14 (1920x1080, borderless): a command answers in about 2.5 s, the 36 self-opening pages in about 70 s.
+2026-12-14 (1920x1080, borderless): a command answers in about 2.5 s, the 36 self-opening pages in about 70 s
+(then over a black screen; since 2026-12-20 a band: each 1,260 bytes past the first band adds about 1 s).

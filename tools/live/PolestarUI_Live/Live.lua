@@ -3,7 +3,8 @@
 -- disk when it is loaded, not at login: a signal (the game window resized and put back, DISPLAY_SIZE_CHANGED, or
 -- /puilive) loads the next one, once each per UI load. Boot.lua holds a command run once after a reload.
 -- Out: an addon can write nothing to disk before a reload except a screenshot, so the answer is one: a grid of
--- 4 px cells, 3 bits a cell (red, green, blue each on or off), which the tool reads back. A picture taken for a
+-- 4 px cells, 3 bits a cell (red, green, blue each on or off), which the tool reads back, in a black band across
+-- the top of the screen (8 rows at most, 32 px; the rest of the screen stays as it is). A picture taken for a
 -- command carries the same header in 56 cells at the top-left corner.
 -- Only reads and calls what the command asks for; nothing runs unless a fresh command (id, expiry) is waiting.
 
@@ -15,6 +16,8 @@ PolestarUILive = L
 local CELL = 4 -- physical pixels a cell
 local MAGIC = { 7, 0, 7, 0, 1, 2, 4, 7 } -- white black white black red green blue white
 local FRAME_BYTES = 30000 -- a screenshot's payload at most (80,000 cells)
+local BAND = 8 -- rows a data frame's band is high at most (the header's and 7 of payload: 1,260 bytes at 1920 px)
+local BAND_FRAMES = 8 -- a longer answer is drawn over the whole screen in fewer frames (one a second)
 local P8 = { 1, 8, 64, 512, 4096, 32768, 262144, 2097152 }
 
 local ev = CreateFrame("Frame")
@@ -94,8 +97,9 @@ local function grid()
 	return math.floor(w / CELL), math.floor(h / CELL)
 end
 
--- values[1..n]: 0..7, row by row from the top-left; full: over a black screen (a data frame).
-local function paint(values, n, full)
+-- values[1..n]: 0..7, row by row from the top-left; rows: a data frame, over a black band that many rows high
+-- across the top; nil: a picture's header strip, as long as its cells.
+local function paint(values, n, rows)
 	local c = grid()
 	for i = 1, n do
 		local t = cells[i]
@@ -116,12 +120,8 @@ local function paint(values, n, full)
 	end
 	for i = n + 1, #cells do cells[i]:Hide() end
 	back:ClearAllPoints()
-	if full then
-		back:SetAllPoints(matrix)
-	else
-		back:SetPoint("TOPLEFT", matrix, "TOPLEFT")
-		back:SetSize(n * CELL, CELL)
-	end
+	back:SetPoint("TOPLEFT", matrix, "TOPLEFT")
+	if rows then back:SetSize(c * CELL, rows * CELL) else back:SetSize(n * CELL, CELL) end
 	matrix:Show()
 end
 
@@ -178,7 +178,10 @@ local function snap()
 	return ok
 end
 
--- A string out, in as many data frames as it takes.
+-- A string out, in as many data frames as it takes: each a band across the top of the screen, as high as its
+-- cells need (BAND rows at most), the header's row first. An answer that would take more than BAND_FRAMES bands
+-- (about 10 KB deflated at 1920x1080) is drawn over the whole screen instead, as before (30,000 bytes a frame).
+-- The tool reads the cells row by row either way: it needs no band height.
 local function send(body)
 	local flags = 0
 	if C_EncodingUtil and C_EncodingUtil.CompressString then
@@ -186,7 +189,8 @@ local function send(body)
 		if ok and type(z) == "string" and #z < #body then body, flags = z, 1 end
 	end
 	local cols, rows = grid()
-	local cap = math.min(FRAME_BYTES, math.floor((rows - 1) * cols / 8) * 3)
+	local cap = math.floor((math.min(BAND, rows) - 1) * cols / 8) * 3
+	if math.ceil(#body / cap) > BAND_FRAMES then cap = math.min(FRAME_BYTES, math.floor((rows - 1) * cols / 8) * 3) end
 	local frames = math.max(1, math.ceil(#body / cap))
 	stream = stream + 1
 	for f = 1, frames do
@@ -195,7 +199,7 @@ local function send(body)
 		for i = n + 1, cols do values[i] = 0 end
 		n = pack(values, cols, part)
 		for try = 1, 3 do
-			paint(values, n, true)
+			paint(values, n, math.ceil(n / cols))
 			if snap() then break end
 		end
 	end
