@@ -36,3 +36,15 @@ instead of `frame:SetAlpha(k)`), `ns.Fader.K(frame)`, `ns.Fader.On()`,
 
 Tests: `tests/scenes/hud-fade.lua`. Scenes that review a HUD piece's look save
 `hudFade = false`, so their goldens draw it at full.
+
+## On hover only (the micro menu and bag bar)
+
+`PolestarUIDB.hoverBars` (nil: on; "Micro menu and bag bar on hover only",
+the HUD tab's Fading section and the setup page): the two pieces marked
+`hover` in `STOCK` go to alpha 0 whatever the fade, and come back while the
+cursor is on them (the same OnEnter hooks and leave watcher). Our secure doors
+over the micro buttons (Core.lua `ns.Doors`) take those buttons' mouse, so
+each is linked to the micro menu's piece (`F.Link(frame, key)`). Edit Mode and
+Move frames show them. ElvUI keeps its micro bar off by default; Bartender4
+and Dominos show both always (looked up 2026-12-18): hidden until pointed at is
+the middle way, nothing taken away.

@@ -19,8 +19,9 @@ local pet = m1.PetFrame
 assert(P1:IsShown() and P1:GetParent() == M1 and select(2, P1:GetPoint(1)) == M1, "party pet under its member")
 assert(P1:GetAttribute("unit") == "partypet1" and P1:GetAttribute("*type1") == "target", "a secure button on partypet1")
 assert(P1.Name:GetText() == "Wolf" and not P2:IsShown(), "pet bar: " .. tostring(P1.Name:GetText()))
--- The party stacks 26 apart with pets shown, as PartyFrame's spacing.
-assert(select(5, M2:GetPoint(1)) == -(53 + 26), "party spaced for its pets: " .. tostring(select(5, M2:GetPoint(1))))
+-- The party stacks 62 apart with pets shown: a pet hangs 4 under its member, 16 high, and 8 under it to the next.
+assert(select(5, M2:GetPoint(1)) == -(34 + 4 + 16 + 8), "party spaced for its pets: " .. tostring(select(5, M2:GetPoint(1))))
+assert(select(5, P1:GetPoint(1)) == -4 and P1:GetHeight() == 16, "pet not 4 under its member")
 -- The stock pet veiled: its art faded, its mouse off, the frame kept.
 assert(pet:IsShown() and pet.Portrait:GetAlpha() == 0 and pet.HealthBar:GetAlpha() == 0 and not pet:IsMouseEnabled()
 	and not pet.HealthBar:IsMouseMotionEnabled(), "stock party pet veiled")
@@ -31,7 +32,10 @@ assert(select(2, pet.AuraFrameContainer:GetPoint(1)) == P1, "pet auras on ours")
 -- The option off: ours hide, the party closes up.
 stub.cvars.showPartyPets = "0"
 stub.fire("CVAR_UPDATE", "showPartyPets")
-assert(not P1:IsShown() and select(5, M2:GetPoint(1)) == -(53 + 10), "pets off")
+assert(not P1:IsShown() and select(5, M2:GetPoint(1)) == -(34 + 10), "pets off")
+-- Show-all (dev, the live bridge) stands the pets in without the option: the party makes room for them, and closes up after.
+assert(PolestarUI.ShowAll(true) and select(5, M2:GetPoint(1)) == -(34 + 4 + 16 + 8), "show-all: party not spaced for its pets")
+assert(PolestarUI.ShowAll(false) and select(5, M2:GetPoint(1)) == -(34 + 10), "show-all off: party not closed up")
 stub.cvars.showPartyPets = "1"
 stub.fire("CVAR_UPDATE", "showPartyPets")
 stub.unitWatch()

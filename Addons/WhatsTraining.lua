@@ -135,7 +135,7 @@ table.insert(book.pages, {
 	key = "training", label = "Training", icon = "Interface\\Icons\\INV_Misc_Book_09",
 	subtitle = function()
 		local _, now = trainingGroups()
-		return (now == 1 and "1 spell" or now .. " spells") .. " to train now."
+		return (now == 1 and "1 spell" or now .. " spells") .. " to train now"
 	end,
 	paint = paintTraining,
 	hide = function()

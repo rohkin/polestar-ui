@@ -50,7 +50,7 @@ details).
   - *Stats*: one scrolling column: a Heading per stock category
     (`PAPERDOLL_STATCATEGORIES`) and Resistance (the stock pane's five
     schools, `UnitResistance`) over a panel of 28px stat rows, 24px in, every
-    row alike (no highlights). A chevron in the gutter beside each heading
+    row alike (no highlights). The drawer's scroll areas stop `floor(psPad/2) - 2` short of its right edge (Polestar's bar is 6 wide, 2 in) and a pad above its foot. A chevron beside each heading
     folds it; the folds are kept for every character
     (`PolestarUIDB.statsFolded`, by category name). Numbers, the stats shown
     and their tooltips are the stock sheet's own: each row is filled by
@@ -87,7 +87,7 @@ details).
     along its bottom edge (each gem's icon, or the empty socket). Beside each
     column's slot, on the inside (over the model well): the item's name in
     Label in its quality colour, 220px wide, and under it a permanent enchant
-    (its tooltip line, "Enchanted: " dropped) in Small success; the lines
+    (its tooltip line, "Enchanted: " dropped) in Note success, one line cut with an ellipsis; the lines
     centred on the slot (no item stats: those are the drawer's). The weapons'
     text sits on the row's outer sides, Main Hand's left and Ranged's right,
     and Off Hand's centred under its slot; empty, the slot's name in
@@ -105,7 +105,7 @@ details).
     and worn elsewhere that fit (`GetInventoryItemsForSlot`). A click wears
     one; in combat only the weapons change, as the client allows.
 The other sections share one grouped list: the client's top headers as
-Headings with their hairline, a chevron in the gutter that folds them (the
+Headings with their hairline, a chevron on the page's left pad with the heading after it (clear of the border) that folds them (the
 client's own collapse state), over a row panel. They are painted out of combat
 only and read in the background like the stats (CLIENT.md, rule 3). A click
 on a row chooses it for the drawer's details (the selection wash), and opens
@@ -118,7 +118,7 @@ the drawer if it was put away, as the stock right pane.
   standing and its points, the bar, the description, "Account-wide" when it
   is, and the stock checkboxes At War (danger; only where the faction allows
   it), Inactive (the client's Inactive group) and Show as Experience Bar.
-- **Currency:** 28px rows: the icon in an 18px item well at 15, the name in
+- **Currency:** with none, one muted line "No currencies yet" and the drawer has no "Choose a currency" prompt. 28px rows: the icon in an 18px item well at 15, the name in
   Label, the amount (and its cap) in Number at the right; the game's currency
   tooltip. Shift-click links it while typing in chat, else shows it on the
   backpack (or stops). Details: the description, the amount, total and

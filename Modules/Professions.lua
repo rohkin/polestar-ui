@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local W = Polestar.Widgets
 
 local NAME = "PolestarUIProfessions"
-local PAD, ICON, ROW_H, GAP = 16, 40, 44, 24
+local PAD, ICON, ROW_H, GAP, BAR_H = 16, 40, 44, 24, 6
 -- As the stock page lays them out: a primary is a wide, short card, its two
 -- spells side by side; a secondary a narrow, tall one, its spells stacked.
 -- Their art is drawn for those shapes.
@@ -123,8 +123,10 @@ local overTab = ns.Overlay("PolestarUIProfessionTab", {
 function ns.ProfessionTabs(win, onOverview)
 	return function(current)
 		local items = { { key = "overview", label = "Overview", icon = OVERVIEW_ICON } }
+		-- GetProfessions() answers primary, primary, first aid, fishing, cooking;
+		-- the page lists cooking, fishing, first aid: the rail does too.
 		local slots = { GetProfessions() }
-		for k = 1, 5 do
+		for _, k in ipairs({ 1, 2, 5, 4, 3 }) do
 			local i = slots[k]
 			if i then
 				local name, icon, _, _, _, offset, skillLine = GetProfessionInfo(i)
@@ -204,24 +206,35 @@ local function newCard()
 	local well
 	well, c.Icon = ns.ItemWell(c, ICON)
 	well:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -PAD)
-	c.Unlearn = W.IconButton(c, "cross", 24, UNLEARN_SKILL_TOOLTIP or "Unlearn", function() unlearn(c) end, 12)
-	c.Unlearn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -10, -10)
+	-- A 24px button in the card's corner; a primary's name and bar stop short of it.
+	c.Unlearn = W.IconButton(c, "cross", 24, UNLEARN_SKILL_TOOLTIP or "Unlearn", function() unlearn(c) end, 14)
+	c.Unlearn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -6, -6)
 	c.Name = W.Text(c, "title", "text")
 	c.Name:SetPoint("TOPLEFT", well, "TOPRIGHT", 12, 0)
-	c.Name:SetPoint("RIGHT", c, "RIGHT", -(PAD + 24), 0)
+	c.Name:SetHeight(18) -- one line: cut with an ellipsis, never down over the rank
 	c.Name:SetJustifyH("LEFT")
-	-- The skill bar: the rank above its right end (docs/DESIGN.md, "Skill Bar").
-	c.Bar = W.ProgressLine(c, 2)
+	-- The skill bar: a track and the accent fill, the rank above its right end
+	-- (docs/DESIGN.md, "Skill Bar"); thicker than the 2px line, being the card's only gauge.
+	c.Bar = W.ProgressLine(c, BAR_H)
 	c.Bar:SetPoint("BOTTOMLEFT", well, "BOTTOMRIGHT", 12, 0)
-	c.Bar:SetPoint("RIGHT", c, "RIGHT", -PAD, 0)
 	c.Rank = W.Text(c, "number", "textDim")
-	c.Rank:SetPoint("BOTTOMRIGHT", c.Bar, "TOPRIGHT", 0, 6)
+	c.Rank:SetPoint("BOTTOMRIGHT", c.Bar, "TOPRIGHT", 0, 4)
 	c.Missing = W.Text(c, "small", "textDim")
 	c.Missing:SetSpacing(2)
 	c.Missing:SetPoint("TOPLEFT", well, "BOTTOMLEFT", 0, -12)
 	c.Missing:SetPoint("RIGHT", c, "RIGHT", -PAD, 0)
 	c.Missing:SetJustifyH("LEFT")
 	c.Missing:SetWordWrap(true)
+	-- The full text in the card's tooltip while the line is cut short.
+	c:EnableMouse(true)
+	c:SetScript("OnEnter", function(self)
+		if not self.psMissing then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(self.Name:GetText() or "")
+		GameTooltip:AddLine(self.psMissing, nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	c:SetScript("OnLeave", W.HideTooltip)
 	c.rows = {}
 	return c
 end
@@ -238,11 +251,21 @@ local function paintCard(c, slot, width, group)
 	c.Rank:SetShown(known)
 	c.Missing:SetShown(not known)
 	W.Color(c.Name, known and "text" or "textMuted")
+	-- The name stops short of the unlearn button (a primary's), the bar too.
+	local right = (known and slot.primary) and -(PAD + 24) or -PAD
+	c.Name:SetPoint("RIGHT", c, "RIGHT", right, 0)
+	c.Bar:SetPoint("RIGHT", c, "RIGHT", right, 0)
+	c.psMissing = nil
 	if not known then
 		c.Icon:SetTexture("Interface\\Icons\\INV_Scroll_04")
 		c.Icon:SetDesaturated(true)
 		c.Name:SetText(slot.label)
-		c.Missing:SetText((slot.text:gsub("|n", " "):gsub("%s+", " ")))
+		-- At most the lines that fit under the icon (2 on a primary's short card, 3 on
+		-- a secondary's), so the text never reaches the border or the next heading.
+		local text = (slot.text:gsub("|n", " "):gsub("%s+", " "))
+		c.Missing:SetMaxLines(slot.primary and 2 or 3)
+		c.Missing:SetText(text)
+		c.psMissing = text
 		return
 	end
 	local name, texture, rank, maxRank, numSpells, offset, skillLine, modifier = GetProfessionInfo(slot.index)
@@ -253,7 +276,7 @@ local function paintCard(c, slot, width, group)
 	rank, maxRank, modifier = clean(rank), clean(maxRank), clean(modifier)
 	if rank and maxRank then
 		c.Rank:SetText(modifier and modifier > 0 and ("%d/%d (+%d)"):format(rank, maxRank, modifier) or ("%d/%d"):format(rank, maxRank))
-		W.SetProgress(c.Bar, maxRank > 0 and rank / maxRank or 0, width - PAD * 2 - ICON - 12)
+		W.SetProgress(c.Bar, maxRank > 0 and rank / maxRank or 0, width - PAD - ICON - 12 + right)
 	end
 	local bank = Enum.SpellBookSpellBank.Player
 	local colW = (width - PAD * 2 - GAP * (group.spellCols - 1)) / group.spellCols
@@ -267,6 +290,13 @@ local function paintCard(c, slot, width, group)
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + col * (colW + GAP), -(PAD + ICON + 12 + line * ROW_H))
 			r:SetWidth(colW)
 			ns.SpellRow.Paint(r, { slot = offset + i, bank = bank, info = info })
+			-- The second line drops its cast time ("· Instant", "· 2 sec") when it
+			-- does not fit beside the icon, rather than being cut mid-word.
+			local sub = r.Sub:GetText()
+			if sub and sub ~= "" and r.Sub:GetStringWidth() > colW - ICON - 12 - 8 then
+				local short = sub:gsub(" · Instant$", ""):gsub(" · [%d%.]+ sec$", "")
+				if short ~= sub then r.Sub:SetText(short) end
+			end
 			r:Show()
 		end
 	end

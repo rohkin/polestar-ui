@@ -13,12 +13,12 @@ local function shown()
 end
 local n, names = shown()
 assert(f.Title:GetText() == "Training", "not the Training page: " .. tostring(f.Title:GetText()))
-assert(f.Subtitle:GetText() == "Level 24 Mage · 3 spells to train now.", "subtitle: " .. f.Subtitle:GetText())
+assert(f.Subtitle:GetText() == "Level 24 " .. PolestarUI.ClassText("MAGE", "Mage") .. " · 3 spells to train now", "subtitle: " .. f.Subtitle:GetText())
 assert(n == 8 and not names["Frost Armor"], "rows: " .. n)
 -- Its SpellsChanged callback redraws the open page.
 stub.wtSpells[1][6] = "known"
 stub.wtFire("SpellsChanged", { 8413 })
-assert(f.Subtitle:GetText() == "Level 24 Mage · 2 spells to train now.", "no redraw: " .. f.Subtitle:GetText())
+assert(f.Subtitle:GetText() == "Level 24 " .. PolestarUI.ClassText("MAGE", "Mage") .. " · 2 spells to train now", "no redraw: " .. f.Subtitle:GetText())
 stub.wtSpells[1][6] = "available"
 stub.wtFire("SpellsChanged", { 8413 })
 -- The book's tabs still work, and its rows are not left behind.

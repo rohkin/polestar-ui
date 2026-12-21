@@ -1,7 +1,7 @@
 --@ title: Experience and reputation bars: reputation (renown, friendship, paragon, none, combat, max level, the click)
 --@ roots: MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
 --@ stubs: stub_statusbars.lua
--- The reputation bar's fill and its track's tint take the watched faction's meaning, as ReputationStatusBarMixin:Update picks its atlas: renown and a major faction's paragon in the game's blue (npc, its rested blue), a friendship green whatever its reaction, a normal faction's paragon by its reaction (exalted: green). Watching none hides the bar (the game's container); watching one again shows it dressed at once, in its colour, the game's art faded. In combat the standing comes secret: the last colour stays, no error. At the maximum level the experience bar goes and the reputation bar takes the main container. A left-click on it opens our Character window on Reputation (not with our Character window off, nor a right-click). Shown: the main container at the maximum level, a renown faction.
+-- The reputation bar is the guide line as the experience bar is; its fill takes the watched faction's meaning, as ReputationStatusBarMixin:Update picks its atlas: renown and a major faction's paragon in the game's blue (npc, its rested blue), a friendship green whatever its reaction, a normal faction's paragon by its reaction (exalted: green). Watching none hides the bar (the game's container); watching one again shows it dressed at once, in its colour, the game's art faded. In combat the standing comes secret: the last colour stays, no error. At the maximum level the experience bar goes and the reputation bar takes the main container. A left-click on it opens our Character window on Reputation (not with our Character window off, nor a right-click). Shown: the main container at the maximum level, a renown faction.
 -- Every region (and frame) of f and its descendants: ours are spread over a few frames.
 local function regionsOf(f, out)
 	out = out or {}
@@ -34,12 +34,11 @@ local function tintOf(bar)
 	end
 end
 local function near(a, b) return math.abs(a - b) < 0.01 end
+-- The guide line's fill: lit toward its end, from the standing's colour at 0.8 (its gradient's start).
 local function is(bar, token)
-	local r, g, b = fillOf(bar):GetVertexColor()
+	local g = fillOf(bar).gradient
 	local tr, tg, tb = T.Color(token)
-	local t = tintOf(bar)
-	local ar, ag, ab = t:GetVertexColor()
-	return near(r, tr) and near(g, tg) and near(b, tb) and near(ar, tr) and near(ag, tg) and near(ab, tb) and t:IsShown()
+	return g and near(g.min[1], tr * 0.8) and near(g.min[2], tg * 0.8) and near(g.min[3], tb * 0.8)
 end
 stub.finishStatusFade()
 local rep = Second.bars[REP]

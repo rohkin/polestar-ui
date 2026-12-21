@@ -564,13 +564,13 @@ local function build(frame)
 	ui.cat:Hide()
 	f.psListingCat = ui.cat -- for the scenes
 	-- Stock's "Ignore level ranges" (its options menu and the activity view's
-	-- check), on the tab row's right end: the client's CVar.
-	ui.levels = newToggle(f.TabRow, nil, function()
+	-- check), in the preferences group beside New Player Friendly (paintPrefs): the client's CVar.
+	ui.levels = newToggle(root, nil, function()
 		SetCVar(LEVEL_CVAR, GetCVarBool(LEVEL_CVAR) and "0" or "1")
 		filtersChanged()
 	end)
-	ui.levels:SetPoint("RIGHT", f.TabRow, "RIGHT", -f.psPad, 0)
 	ui.levels:Hide()
+	f.psListingLevels = ui.levels -- for the scenes
 	-- As the stock frame's OnShow: lockouts asked for, a new listing's voice mode.
 	f:HookScript("OnShow", function()
 		if not listed() and not s.dirty then s.voice = defaultVoice() end
@@ -616,12 +616,18 @@ local function paintPrefs(width, y)
 	sizeToggle(ui.npf, LFG_LIST_NEW_PLAYER_FRIENDLY or "New Player Friendly")
 	ui.npf.Check:SetChecked(npf())
 	ns.SetEnabled(ui.npf.Check, canEdit(), "Only the leader can change this.")
-	ui.npf:ClearAllPoints()
-	-- At the row's right end, or on a line of its own when the roles reach it.
-	local used = group and (ui.role:GetWidth() + 8 + ui.poll:GetWidth() + 20) or x
-	local wrap = used + ui.npf:GetWidth() > width
-	ui.npf:SetPoint("TOPRIGHT", ui.root, "TOPLEFT", width, -(y + 2 + (wrap and 28 or 0)))
-	return wrap and 56 or 28
+	sizeToggle(ui.levels, LFG_LIST_IGNORE_SUGGESTED_LEVEL or "Ignore level ranges")
+	-- The two toggles follow the roles from the left, one group; a line of its own when the row is full.
+	local cx, row = group and (ui.role:GetWidth() + 8 + ui.poll:GetWidth() + 20) or x, 0
+	for _, t in ipairs({ ui.npf, ui.levels }) do
+		if t ~= ui.levels or canEdit() then
+			if cx > 0 and cx + t:GetWidth() > width then cx, row = 0, row + 1 end
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", ui.root, "TOPLEFT", cx, -(y + 2 + row * 28))
+			cx = cx + t:GetWidth() + 20
+		end
+	end
+	return 28 * (row + 1)
 end
 
 local function paintCategories(width, y)
@@ -841,7 +847,6 @@ local function paint(frame)
 	if up then ui.cat:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad, 0) else ui.cat:SetPoint("LEFT", ui.back, "RIGHT", 4, 0) end
 	ui.cat:SetShown(view == "activities")
 	ui.levels:SetShown(view ~= "locked")
-	sizeToggle(ui.levels, LFG_LIST_IGNORE_SUGGESTED_LEVEL or "Ignore level ranges")
 	ui.levels.Check:SetChecked(GetCVarBool(LEVEL_CVAR))
 	f.psKeepTabRow = view ~= "locked" or nil
 	ui.root:SetHeight(math.max(1, y))

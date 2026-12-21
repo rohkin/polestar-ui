@@ -690,10 +690,11 @@ local function layoutCats(wells, cols, size, free)
 		if list then
 			placed[k] = true
 			local head = heads[k] or makeHead(k)
-			local folded = db.collapsed[k]
+			local folded = db.collapsed[k] or false
 			W.SetSection(head, Cat.Name(k))
-			W.Color(head.Text, folded and "textMuted" or Cat.Color(k) or (k == "empty" and "text" or "accent"))
-			local textW = head.Text:GetStringWidth()
+			local tone = folded and "textMuted" or Cat.Color(k) or (k == "empty" and "text" or "accent")
+			W.Color(head.Text, tone)
+			local textW = head.Text:GetStringWidth() + Cat.Caret(head, folded, tone)
 			local n = folded and 0 or #list
 			local bw, bh, c
 			if k == "empty" then

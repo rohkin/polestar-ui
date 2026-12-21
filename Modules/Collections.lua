@@ -173,7 +173,7 @@ local function newRow()
 	r.New = W.Chip(r)
 	r.Name = W.Text(r, "body", "text")
 	r.Name:SetJustifyH("LEFT")
-	r.Name:SetWordWrap(true)
+	r.Name:SetWordWrap(false)
 	r.Sub = W.Text(r, "small", "textMuted")
 	r.Sub:SetPoint("LEFT", r.Well, "RIGHT", 10, -8)
 	r.Sub:SetJustifyH("LEFT")
@@ -184,14 +184,14 @@ local function newRow()
 end
 
 -- The parts every list row shows alike: selection, star, "New", name (with a
--- second line under it, or two lines of name at most: the Recipe Row).
+-- second line under it; the name is one line, cut with an ellipsis).
 local function paintBase(r, o)
 	r.Sel:SetShown(o.on)
 	r.Bar:SetShown(o.on)
 	r.Name:SetText(o.name)
 	W.Color(r.Name, o.color)
-	r.Name:SetMaxLines(o.sub and 1 or 2)
-	r.Name:SetPoint("LEFT", r.Well, "RIGHT", 10, o.sub and 7 or 0)
+	r.Name:SetMaxLines(1)
+	r.Name:SetPoint("LEFT", r.Well, "RIGHT", 10, (o.sub or o.new) and 7 or 0)
 	r.Sub:SetShown(o.sub and true or false)
 	r.Sub:SetText(o.sub or "")
 	r.Star:SetShown(o.favorite and true or false)
@@ -202,9 +202,14 @@ local function paintBase(r, o)
 	if o.new then
 		W.SetChip(r.New, "New", "accent")
 		r.New:ClearAllPoints()
-		r.New:SetPoint("RIGHT", r.Faction, "LEFT", -6, 0)
+		-- With no second line, "New" takes it (under the name), so the name keeps the row's width.
+		if o.sub then r.New:SetPoint("RIGHT", r.Faction, "LEFT", -6, 0) else r.New:SetPoint("LEFT", r.Well, "RIGHT", 10, -9) end
 	end
-	r.Name:SetPoint("RIGHT", o.new and r.New or r.Faction, "LEFT", -6, o.sub and 7 or 0)
+	-- The name ends at the nearest mark on the right (the star and faction hide, their room goes to the name).
+	if o.new and o.sub then r.Name:SetPoint("RIGHT", r.New, "LEFT", -6, 7)
+	elseif fac then r.Name:SetPoint("RIGHT", r.Faction, "LEFT", -6, o.sub and 7 or o.new and 7 or 0)
+	elseif o.favorite then r.Name:SetPoint("RIGHT", r.Star, "LEFT", -6, o.sub and 7 or o.new and 7 or 0)
+	else r.Name:SetPoint("RIGHT", r, "RIGHT", -SIDE, o.sub and 7 or o.new and 7 or 0) end
 	r.Sub:SetPoint("RIGHT", r.Faction, "LEFT", -6, -8)
 	r.Well.Icon:SetAlpha(o.receding and 0.5 or 1)
 	if o.active then local cr, cg, cb = Theme.Color("accent"); ns.Crisp(Theme.Border(r.Well, cr, cg, cb, 1)) end
@@ -490,10 +495,11 @@ local function paintMounts()
 			if favorite then favs = favs + 1 end
 		end
 	end
-	local sub = owned == 1 and "1 mount collected" or ("%d mounts collected"):format(owned)
+	local total = math.max(C_MountJournal.GetNumMounts(), owned)
+	local sub = ("%d of %d %s collected"):format(owned, total, total == 1 and "mount" or "mounts")
 	local filtered = query.mounts ~= "" or not C_MountJournal.IsUsingDefaultFilters()
 	if filtered then sub = sub .. (n == 1 and " · 1 shown" or (" · %d shown"):format(n)) end
-	local stats = { { tostring(owned), owned == 1 and "mount collected" or "mounts collected" },
+	local stats = { { tostring(owned), ("of %d %s collected"):format(total, total == 1 and "mount" or "mounts") },
 		{ tostring(usableHere), "usable here", "success" }, { tostring(favs), favs == 1 and "favourite" or "favourites" } }
 	local label = fanfare and (UNWRAP or "Unwrap") or active and (BINDING_NAME_DISMOUNT or "Dismount") or (MOUNT or "Mount")
 	local why
@@ -677,8 +683,11 @@ local function paintPets()
 	else
 		paintDetail(nil)
 	end
-	local sub = owned == 1 and "1 pet collected" or ("%d pets collected"):format(owned or 0)
 	local filtered = query.pets ~= "" or not petsDefault()
+	-- The whole list is every pet the client knows only while nothing narrows it: else no total.
+	local totalPets = not filtered and math.max(n, owned or 0) or nil
+	local sub = totalPets and ("%d of %d %s collected"):format(owned or 0, totalPets, totalPets == 1 and "pet" or "pets")
+		or (owned == 1 and "1 pet collected" or ("%d pets collected"):format(owned or 0))
 	if filtered then sub = sub .. (n == 1 and " · 1 shown" or (" · %d shown"):format(n)) end
 	-- The summary strip: species and favourites read off the list, so only while it holds every pet owned
 	-- (a filter that keeps them all, as the collected-only one, still counts; "–" else).
@@ -691,7 +700,8 @@ local function paintPets()
 		end
 	end
 	local whole = listed >= (owned or 0)
-	local petStats = { { tostring(owned or 0), owned == 1 and "pet collected" or "pets collected" },
+	local petStats = { { tostring(owned or 0), totalPets and ("of %d %s collected"):format(totalPets, totalPets == 1 and "pet" or "pets")
+			or (owned == 1 and "pet collected" or "pets collected") },
 		{ whole and tostring(species) or "–", "species" },
 		{ whole and tostring(favs) or "–", favs == 1 and whole and "favourite" or "favourites" } }
 	local petShown = filtered and (n == 1 and "1 shown" or ("%d shown"):format(n)) or ""
@@ -892,11 +902,16 @@ local function paintToys()
 			if id and id ~= -1 and C_ToyBox.GetIsFavorite(id) then favs = favs + 1 end
 		end
 	end
-	local stats = { { tostring(learnt), learnt == 1 and "toy learnt" or "toys learnt", "success" },
-		{ tostring(total), (total == 1 and "toy" or "toys") .. (filtered and " shown" or " in all") },
+	local noun = total == 1 and "toy" or "toys"
+	local stats = { { tostring(learnt), ("of %d %s collected"):format(total, noun), "success" },
 		{ query.toys == "" and tostring(favs) or "–", favs == 1 and query.toys == "" and "favourite" or "favourites" } }
-	return pager(toyAt, max, turn), TOY_BOX or "Toy Box", ("%d of %d toys collected · Page %d of %d"):format(learnt, total, toyAt, max),
-		stats, ("Page %d of %d"):format(toyAt, max)
+	-- The tab row: what a filter shows, then the page while there is more than one (the pager hides with one).
+	local note = {}
+	local nShown = C_ToyBox.GetNumFilteredToys()
+	if filtered then note[#note + 1] = nShown == 1 and "1 shown" or ("%d shown"):format(nShown) end
+	if max > 1 then note[#note + 1] = ("Page %d of %d"):format(toyAt, max) end
+	return max > 1 and pager(toyAt, max, turn) or {}, TOY_BOX or "Toy Box", ("%d of %d %s collected"):format(learnt, total, noun),
+		stats, table.concat(note, " · ")
 end
 
 ---------------------------------------------------------------------------
@@ -1244,6 +1259,12 @@ local function paintSlots()
 		b:SetPoint("TOPLEFT", looks, "TOPLEFT", x, 0)
 		x = x + SLOT + 4
 		ns.PaintItem(b, { icon = loc.icon })
+		-- The paper doll's empty-slot art is dark grey: a muted lift under it keeps the unselected ones readable on the navy.
+		if not b.psLift then
+			b.psLift = W.Fill(b, "textMuted", "BACKGROUND", -4)
+			b.psLift:SetAlpha(0.3)
+		end
+		b.psLift:SetShown(loc ~= slotSel)
 		if loc == slotSel then local r, g, bl = Theme.Color("accent"); ns.Crisp(Theme.Border(b, r, g, bl, 1)) end
 	end
 	local weapon = category and select(2, C_TransmogCollection.GetCategoryInfo(category))
@@ -1326,10 +1347,12 @@ local function paintItems()
 	if C_TransmogCollection.IsSearchInProgress(searchType()) then
 		sub = "Searching…"
 	else
-		sub = ("%d of %d collected · Page %d of %d"):format(C_TransmogCollection.GetFilteredCategoryCollectedCount(category or 0),
-			C_TransmogCollection.GetFilteredCategoryTotal(category or 0), lookAt, max)
+		local got, all = C_TransmogCollection.GetFilteredCategoryCollectedCount(category or 0), C_TransmogCollection.GetFilteredCategoryTotal(category or 0)
+		sub = ("%d of %d %s collected"):format(got, all, all == 1 and "appearance" or "appearances")
+		if query.items ~= "" or not C_TransmogCollection.IsUsingDefaultFilters() then sub = sub .. (#list == 1 and " · 1 shown" or (" · %d shown"):format(#list)) end
+		if max > 1 then sub = sub .. (" · Page %d of %d"):format(lookAt, max) end
 	end
-	return pager(lookAt, max, turnLooks), WARDROBE or "Appearances", sub
+	return max > 1 and pager(lookAt, max, turnLooks) or {}, WARDROBE or "Appearances", sub
 end
 
 -- Sets: the base sets (favorites first: WardrobeSetsDataProviderMixin), each
@@ -1635,7 +1658,9 @@ local function paintSets()
 	if C_TransmogCollection.IsSearchInProgress(searchType()) then
 		sub = "Searching…"
 	else
-		sub = ("%d of %d sets collected"):format(C_TransmogSets.GetFilteredBaseSetsCounts())
+		local got, all = C_TransmogSets.GetFilteredBaseSetsCounts()
+		sub = ("%d of %d %s collected"):format(got, all, all == 1 and "set" or "sets")
+		if query.sets ~= "" or not C_TransmogSets.IsUsingDefaultBaseSetsFilters() then sub = sub .. (#list == 1 and " · 1 shown" or (" · %d shown"):format(#list)) end
 	end
 	return {}, WARDROBE or "Appearances", sub
 end

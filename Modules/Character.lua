@@ -290,7 +290,9 @@ local function newSlot(parent, name, layer, side, size)
 		s.psSide = { p, rel, x }
 		s.psName = W.Text(layer, "label", "text")
 		s.psName:SetPoint(p, s, rel, x, p == "TOP" and -4 or 0)
-		s.psEnchant = W.Text(layer, "small", "success")
+		-- One step up from "small" (11): green on the model's navy read too small. One line, cut with an ellipsis (the item's tooltip has it whole).
+		s.psEnchant = W.Text(layer, "note", "success")
+		s.psEnchant:SetMaxLines(1)
 		s.psEnchant:SetPoint("TOP", s.psName, "BOTTOM", 0, -2)
 		for _, t in ipairs({ s.psName, s.psEnchant }) do
 			t:SetWidth(TEXT_W)
@@ -545,7 +547,8 @@ end
 -- A scrolling column of stat categories, filling `parent`.
 local function statsView(parent)
 	local sf = W.Scroll(parent)
-	sf:SetAllPoints(parent)
+	sf:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+	sf:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 12) -- a pad above the drawer's foot
 	local v = sf.Child
 	v:SetWidth(STATS_W - 4)
 	v.colW = STATS_W - 48
@@ -568,11 +571,13 @@ local function statSection(sf)
 	local s = { Head = W.SectionHeader(v), Panel = W.RowPanel(v), rows = {} }
 	s.Head:SetWidth(v.colW)
 	s.Panel:SetWidth(v.colW)
+	-- The chevron stands on the column's left pad, the heading after it (12 + 6).
+	s.Head.Text:SetPoint("BOTTOMLEFT", s.Head, "BOTTOMLEFT", 18, 10)
 	s.Chevron = W.Tex(s.Head, "ARTWORK", "chevron-down", "textDim")
 	s.Chevron:SetSize(12, 12)
 	s.Chevron:SetPoint("RIGHT", s.Head.Text, "LEFT", -6, 0)
 	s.Hit = CreateFrame("Button", nil, s.Head)
-	s.Hit:SetPoint("TOPLEFT", s.Head, "TOPLEFT", -24, 0)
+	s.Hit:SetPoint("TOPLEFT", s.Head, "TOPLEFT", 0, 0)
 	s.Hit:SetPoint("BOTTOMRIGHT", s.Head, "BOTTOMRIGHT", 0, 0)
 	s.Hit:SetScript("OnClick", function()
 		folded()[s.name] = not folded()[s.name] or nil
@@ -618,7 +623,7 @@ function paintStats(sf, unit, top)
 		v.sections[i].Head:Hide()
 		v.sections[i].Panel:Hide()
 	end
-	W.SetScrollContent(sf, y, f:GetHeight() - STATS_TOP - 4)
+	W.SetScrollContent(sf, y + 24, f:GetHeight() - STATS_TOP - 16) -- a foot pad: the last row scrolls fully into view
 end
 
 ---------------------------------------------------------------------------
@@ -713,7 +718,8 @@ local function buildDrawer()
 	for key, p in pairs(ns.CharacterPanes) do
 		local holder = CreateFrame("Frame", nil, d)
 		holder:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -STATS_TOP)
-		holder:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -4, 4)
+		-- Polestar's bar is 6 wide, drawn 2 in: stop short of the edge so it clears the border.
+		holder:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -math.max(4, math.floor((f.psPad or 24) / 2) - 2), 4)
 		holder:SetSize(STATS_W - 4, f:GetHeight() - STATS_TOP - 4)
 		local v = p.build(holder)
 		holder.psView, holder.psPaint = v, p.paint

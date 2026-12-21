@@ -6,7 +6,7 @@
 ShowMacroFrame()
 local f = PolestarUIMacros
 f.tabButtons[2]:Click()
-assert(tostring(f.Title:GetText()) == "Testchar Specific Macros", "not on the character tab: " .. tostring(f.Title:GetText()))
+assert(tostring(f.Title:GetText()) == "Macros", "not on the character tab: " .. tostring(f.Title:GetText()))
 assert(f.psName:GetText() == "Bandage" and f.psKind:GetText() == "Character macro", "the first character macro")
 f.psIcon:Click()
 assert(stub.pickedMacro == 121, "the pickup's index: " .. tostring(stub.pickedMacro))
@@ -22,4 +22,4 @@ while #stub.macros.character < 30 do table.insert(stub.macros.character, { "Z" .
 stub.fire("UPDATE_MACROS")
 local new = f.footerButtons.right[1]
 assert(not new:IsEnabled() and new.psReason == "All 30 character macro slots are used.", "New on with no slot: " .. tostring(new.psReason))
-assert(tostring(f.Subtitle:GetText()) == "Full: 30 of 30 macros.", "the full count")
+assert(tostring(f.Subtitle:GetText()) == "No free slots", "the full count")

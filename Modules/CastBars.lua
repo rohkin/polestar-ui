@@ -214,7 +214,8 @@ end
 -- `o.look` its HUD look group (H.Edge: a nameplate's, H.PLATES).
 local function sized(fs, role, size)
 	Polestar.Widgets.Painter(fs, function(s)
-		Theme.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
+		-- A nameplate's name and cast are secret in combat: never Polestar's retry (CLIENT.md rule 22).
+		ns.HUD.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
 		s:SetShadowOffset(1, -1)
 		s:SetShadowColor(0, 0, 0, 1)
 	end)

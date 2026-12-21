@@ -2,7 +2,7 @@
 --@ roots: PolestarUIBags
 --@ stubs: stub_bags.lua
 --@ saved: PolestarUIDB = { bags = { view = "categories" } }
--- The combined window sorted into categories (docs/windows/bags.md): a plain heading per group in the guide window's gold, no count, in order (Recent, Quest items, Consumables, Weapons, Armor, Reagents, Trade goods, Keys, Other, Junk, Empty), each group's slots in bag order; small groups pack side by side on a row, each as wide as its wells or its heading. Empty slots show as one free entry per kind (bags, reagent bag: "59 bags", words over the slot's unseen well, which still takes a dropped item), the other empty slots hidden. The keyring shows only with its toggle, under a Keyring heading of its own, last: its keys only, its empty slots neither shown nor counted. Each slot stays the stock template (a right-click still uses it). Quest and equipment-set greys never land in Junk. While the window shows, an item sold leaves a gap where it was (nothing slides under the cursor) and an item looted lands in its group; closing it ends the gaps and Recent. The "..." menu's "Sort into categories" switches back to the bags' grid and again; the columns setting (11 to 20) widens the window. Shown last: the categories at 14 columns, the keyring shown.
+-- The combined window sorted into categories (docs/windows/bags.md): a plain heading per group in the guide window's gold, no count, in order (Recent, Quest items, Consumables, Weapons, Armor, Reagents, Trade goods, Keys, Other, Junk, Empty), each group's slots in bag order; small groups pack side by side on a row, each as wide as its wells or its heading. Empty slots show as one free entry per kind (bags, reagent bag: "59 free in bags · 6 in the reagent bag", words over the slot's unseen well, which still takes a dropped item), the other empty slots hidden. The keyring shows only with its toggle, under a Keyring heading of its own, last: its keys only, its empty slots neither shown nor counted. Each slot stays the stock template (a right-click still uses it). Quest and equipment-set greys never land in Junk. While the window shows, an item sold leaves a gap where it was (nothing slides under the cursor) and an item looted lands in its group; closing it ends the gaps and Recent. The "..." menu's "Sort into categories" switches back to the bags' grid and again; the columns setting (11 to 20) widens the window. Shown last: the categories at 14 columns, the keyring shown.
 stub.items = {
 	[100] = { 0 }, [101] = { 4, "INVTYPE_CHEST", 58 }, [102] = { 15 }, [103] = { 4, "INVTYPE_FEET", 12 }, [104] = { 15 },
 	[105] = { 2, "INVTYPE_WEAPON", 60 }, [106] = { 5 }, [107] = { 7 }, [108] = { 13 }, [109] = { 15 }, [110] = { 7 }, [111] = { 13 },
@@ -43,10 +43,12 @@ local function under(w, h) return top(w) > top(h) and w.points[1].x >= h.points[
 assert(under(well(0, 5), H.junk), "the junk well not under Junk")
 -- Empty slots: one free entry per kind (bags, reagent bag), the rest hidden: words, the slot's well under them unseen.
 local t = well(0, 11)
-assert(t:IsShown() and t.psFree == 1 and t.psFreeN:GetText() == "59" and t.psFreeWord:GetText() == "bags" and t.psFreeText:IsShown(), "the bags' free entry: " .. tostring(t.psFreeN and t.psFreeN:GetText()))
+assert(t:IsShown() and t.psFree == 1 and t.psFreeN:GetText() == "59" and t.psFreeWord:GetText() == "free in bags" and not t.psFreeDot:IsShown() and t.psFreeText:IsShown(), "the bags' free entry: " .. tostring(t.psFreeN and t.psFreeN:GetText()))
 assert(t:GetAlpha() == 0 and t:GetHeight() == 20, "the free entry's well not unseen under its words: " .. t:GetAlpha() .. " " .. t:GetHeight())
 assert(not well(0, 12):IsShown() and not well(1, 1):IsShown(), "another empty slot shown")
-assert(well(5, 1):IsShown() and well(5, 1).psFree == 2 and well(5, 1).psFreeWord:GetText() == "reagent bag", "the reagent bag's entry")
+assert(well(5, 1):IsShown() and well(5, 1).psFree == 2 and well(5, 1).psFreeWord:GetText() == "in the reagent bag" and well(5, 1).psFreeDot:IsShown(), "the reagent bag's entry")
+-- Free space said once: the Empty group's words, not the space line's "n free" too.
+assert(f.psUsed:IsShown() and not f.psFreeLine:IsShown(), "free space shown twice in categories")
 assert(not H.empty.Count:IsShown(), "Empty's count shown")
 -- Still the template: a right-click uses the item where it now sits.
 stub.mouseClick(well(0, 6), {}, "RightButton")

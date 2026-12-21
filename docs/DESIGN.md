@@ -136,7 +136,7 @@ the band's middle (the game's looks put the close button on the frame's
 corner).
 
 - **Size.** The smallest that fits the content at the compact grid: no
-  sidebar, a width that fits (Talents 780×650, Spellbook 720×600, Merchant 640×560, Trainer 560×560, Social 580×560, Bank 560×560, Bags 484 wide (its grid) and as tall as its bags (600 at most), Macros 640×560, Mail 560×560, Gossip 520×400, Quest dialog 520×540, Character 700×540, Inspect 640×540, Guild 740×520, Professions and Crafting 792×600, Legacy 760×560, Collections 780×540, Group Finder 620×560, Auction House 880×600, World Map 900×600 map), height
+  sidebar, a width that fits (Talents 780×650, Spellbook 720×600, Merchant 640×560, Trainer 560×560, Social 580×560, Bank 560×560, Bags 484 wide (its grid) and as tall as its bags (600 at most), Macros 640×590, Mail 560×560, Gossip 520×400, Quest dialog 520×540, Character 700×540, Inspect 640×540, Guild 740×520, Professions and Crafting 792×600, Legacy 760×560, Collections 780×540, Group Finder 620×560, Auction House 880×600, World Map 900×600 map), height
   600 or so at most so it never covers the guide window at default scale.
 - **Page nav (no sidebar).** Where the stock window has **text tabs** (top or
   bottom: Talents, Spellbook, Character, Inspect, Social, Bank, Macros, Mail,
@@ -160,8 +160,13 @@ corner).
   hint in textMuted after a blank line (`ns.TooltipHint`), saying what it
   does now ("Shown on your experience bar. Click to stop.", "Drag an item
   here to equip it."). Filters are a sliders icon button after the search
-  (`W.IconButton(..., "sliders")` on the editbox skin), its glyph lit while
-  a filter is on.
+  (`W.IconButton(..., "sliders")`) at tab weight (`ns.FilterLook`, given by
+  `ns.SearchInFilter` and `ns.TopNav`): its glyph alone, no box, in the tab
+  labels' resting colour, lit in the accent while a filter or search is on
+  (`W.SetIconState`) or its menu is open. A page with nothing to filter
+  hides it or disables it (`ns.SetEnabled` after `W.SetIconState`, which
+  enables it again). A disabled primary button wears the secondary look
+  (`ns.SetEnabled`).
 - **Older windows** still on the sidebar shell (a subject block, nav rows,
   Polestar's grid) move to the compact grid and the rule above one by one.
 - **Footer.** Only when a page has actions (Reset, Craft, Learn). Never "Close":
@@ -179,7 +184,14 @@ corner).
   With its window it reads as one window, at every border size and with
   the border off: one outer border (the window's top and bottom run on
   round the flyout), none at the seam but a 1 px divider, one shadow round
-  both; put away, the window's own right border is back.
+  both; put away, the window's own right border is back. A look that frames
+  windows in its own art (the game's looks' metal, Celestial's ornate frame)
+  has that frame held round both, the flyout's own hidden.
+- **Scroll bars** of the body (`f.Scroll`) stand in the pad's gutter, clear
+  of the border (`ns.Compact`). A scroll area of a window's own keeps its
+  bar the same: its right edge `f.psPad / 2` in from the window's or
+  drawer's edge (the bar is drawn 2 in from the scroll frame's right, 6
+  wide, its thumb 2 at its right), never nearer than 6.
 - **Escape** closes it through `Polestar.CloseOnEscape`, which already skips
   `UISpecialFrames` under the gamepad UI.
 
@@ -352,7 +364,7 @@ right: text when enough, danger when not.
 ### Skill Bar
 A 2px track wash with a fill (the accent for professions and skills, the standing
 colour for reputation), the rank "145/150" in Number textDim above its right
-end. Never thicker: it is Polestar's progress line.
+end. Never thicker: it is Polestar's progress line. Except a profession card's bar (Professions): its only gauge, 6px on a track, so it does not read as an underline.
 
 ### Subject Block
 The sidebar's head in a game window: a 36px game icon on an inset well with a

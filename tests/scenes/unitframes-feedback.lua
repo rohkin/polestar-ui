@@ -1,6 +1,6 @@
---@ title: Unit frames: damage and heal text on the player's and pet's portraits
+--@ title: Unit frames: damage and heal text on the player's and pet's portraits (portraits on)
 --@ roots: PolestarUIPlayerFrame, PolestarUIPetFrame
---@ saved: PolestarUIDB = { hudFade = false }
+--@ saved: PolestarUIDB = { hudFade = false, unitframes = { portrait = true } }
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 1800, max = 2400, power = 80, powerMax = 100, powerType = 1, reaction = 5 }
 stub.units.pet = { name = "Wolf", level = 23, health = 700, max = 900, power = 60, powerMax = 100, powerType = 3, reaction = 5 }
 stub.secure(function() PetFrame:Show() end)
@@ -14,7 +14,7 @@ assert(PetHitIndicator:GetParent():GetAlpha() == 0, "the stock pet's hit text ve
 stub.inCombat = true
 stub.combat("player", "WOUND", "CRITICAL", 12345)
 assert(P.feedback:IsShown() and P.feedback.text:GetText() == "12,345", "crit: " .. tostring(P.feedback.text:GetText()))
-assert(select(2, P.feedback.text:GetFont()) == 30, "crit 1.5 times: " .. tostring(select(2, P.feedback.text:GetFont())))
+assert(select(2, P.feedback.text:GetFont()) == 24, "crit 1.5 times half the frame (32): " .. tostring(select(2, P.feedback.text:GetFont())))
 stub.advance(0.1)
 assert(P.feedback:GetAlpha() > 0 and P.feedback:GetAlpha() < 1, "fading in")
 stub.advance(1.3)

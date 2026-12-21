@@ -16,7 +16,8 @@ local function on(f, stock)
 	local _, x, y = stub.placeOf(f)
 	local s = stock.Selection
 	local k = s:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	return near(x, s:GetLeft() * k) and near(y, (s:GetTop() - (s:GetHeight() - 40) / 2) * k) and near(f:GetScale(), k) and f:GetWidth() == s:GetWidth() and f:GetHeight() == 40
+	local w, h = PolestarUI.modules.unitframes.Size(f.spec.group) -- centred in the box at its own size
+	return near(x, (s:GetLeft() + (s:GetWidth() - w) / 2) * k) and near(y, (s:GetTop() - (s:GetHeight() - h) / 2) * k) and near(f:GetScale(), k) and f:GetWidth() == w and f:GetHeight() == h
 end
 assert(PolestarUIDB.places.Modern.PolestarUIPlayerFrame.early, "the login read not marked early")
 -- Edit Mode applies the player's layout, then says it: read again, for good.

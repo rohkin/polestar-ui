@@ -8,7 +8,9 @@ Made with the `stock-to-polestar` skill.
   damage meter's and the chat's pass; the window's border kept):**
   `PolestarUIBags`, no `W.Shell` but a plain frame of ours as the separate
   bags' (`plainWindow`: `Theme.Skin(f, "window")`, its ground and edge, the
-  skin's border; the Menu scale), 11 columns of 36 wells plus `MAIN_PAD`
+  skin's border; the ground opaque whatever `ui.bgOpacity`, `psBgAlpha = 1`
+  as `W.Shell` makes every window: below it text behind read through, UI
+  review 2026-12-17; the Menu scale), 11 columns of 36 wells plus `MAIN_PAD`
   (12) each side: 460. `ns.Float` (never docked; first at the stock bags'
   place, bottom right clear of the right bars; dragged by its head while
   unlocked, kept per Edit Mode layout in `PolestarUIDB.places`, `ns.Place`;
@@ -26,7 +28,9 @@ Made with the `stock-to-polestar` skill.
   left, the title comes back; every open starts with the title.
 - **Row under the head (`ROW_H` 40, a divider under it):** two toggles at
   the left (`W.IconButton`, 24, glyphs `icon-collect` "Bag slots" and `key`
-  "Keyring"; gold while on; `PolestarUIDB.bags.slots` / `.keys`, both off
+  "Keyring"; gold while on, `textMuted` while off (`paintToggle`: the
+  `icon` colour `W.SetIconState` gives off is gold in some schemes, so on and
+  off looked alike); `PolestarUIDB.bags.slots` / `.keys`, both off
   at first, as other bag addons keep them): the equipped bags (backpack,
   bags 1-4, reagent bag; 28px wells, icon and `SetInventoryItem` tooltip
   only) show right of them only while "Bag slots" is on; "Keyring" puts the
@@ -37,7 +41,8 @@ Made with the `stock-to-polestar` skill.
   (`f.psUsed`, `f.psFreeLine`, `f.psLine`; its fill from clean layout
   numbers): free and total over the backpack and bags 1-4, counted from
   empty slots, so no secret free count is read; the reagent bag and the
-  keyring are not in it.
+  keyring are not in it. In categories "n free" is left out: the Empty
+  group says what is free (bags and reagent bag), so it shows once.
 - **Grid:** `MAIN_GAP` (12) under the row's divider.
 - **Footer row (`FOOT_H` 32, the divider on its top):** "Clean up ›" at
   its left, a gold `W.Link` as the guide window's links (`f.psClean`), the
@@ -72,9 +77,12 @@ Made with the `stock-to-polestar` skill.
   `PolestarUIBagsKeyring`. Each is `ns.Float`ed (its own place per layout
   and Move frames label: "Backpack", "Bag 1".."Bag 4", "Reagent bag",
   "Keyring"); the shown ones stack as `UpdateContainerFrameAnchors`: in open
-  order, up from the bottom right (`-(right bars + 10)`, 85), 14 apart (stock 8; the player asked for room, 2026-12-17), a new
-  column 11 to the left when the screen height runs out; a closed one leaves
-  no gap. A bag's holder frame is moved to
+  order, up from the bottom right (`-(right bars + 10)`, 85), apart by
+  `stackGap`: about 10 pixels on screen clear of an ornate skin's corners
+  (which reach 3 past the edge), never under 14 (stock 8; the player asked
+  for room, 2026-12-17; at 8 the corners met), `f.psGap`; a new column the
+  same gap (at least 11) to the left when the next window would pass the
+  screen's top, as stock; a closed one leaves no gap. A bag's holder frame is moved to
   the grid of the window showing it (one set of wells per bag, whatever the
   look). Each slot is the stock
   `ContainerFrameItemButtonTemplate`, named `PolestarUIBagsItem<n>`, on a
@@ -200,8 +208,10 @@ Made with the `stock-to-polestar` skill.
   one entry per kind of bag (bags 0-4, the reagent bag; the keyring has
   none), each the first empty slot of its kind (a real template well: an
   item dropped or clicked on it goes in that slot) drawn as words on one
-  line, 12 apart: the count in `text`, then "bags" / "reagent bag" muted
-  (`psFreeN`, `psFreeWord`, on a frame of ours on the holder). The well
+  line, 12 apart: the count in `text`, then the words muted, "28 free in
+  bags · 4 in the reagent bag" (an entry after another has a dot in the gap
+  and leaves "free" out: `psFreeAfter`, `psFreeDot`; alone, "free in the
+  reagent bag") (`psFreeN`, `psFreeWord`, on a frame of ours on the holder). The well
   stays under the words, alpha 0 (`psFreeShown`; `paintSearch` keeps it
   so) and sized to them (20 high, on the wells' middle); the other empty
   slots are hidden. Tooltip: "n free", which bag; the word lights on hover.
@@ -211,10 +221,14 @@ Made with the `stock-to-polestar` skill.
   Slots emptied while the window shows stay gaps in their group (as phase 1).
 - **Headings (2026-12-17):** in the accent, as the guide window's section
   heads (a group's own colour if set, muted while folded; Empty in `text`),
-  with no count.
+  with no count. Every foldable heading carries a caret left of its text
+  (`Cat.Caret`, BagCategories.lua: Polestar's `chevron-right` folded,
+  `chevron-down` open, 10 px, the text 14 px over, in the heading's own tone),
+  so a folded group reads as folded; the keyring's heading has none.
 - **The keyring in categories:** shown only with its toggle, no category's:
   its keys under a plain "Keyring" heading of their own, last (`keyHead`,
-  no menu; with no keys on it, the heading alone, muted), its empty slots
+  no menu; with no keys on it, one muted line "No keys on your keyring" in
+  its place, not a bare heading), its empty slots
   hidden and counted nowhere. The bag bar's
   keyring button (combined) is that toggle: it shows the keys and opens the
   window, or hides them if they show; switching to combined with the

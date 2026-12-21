@@ -5,7 +5,7 @@
 stub.pressKey("I")
 local f = PolestarUIGroupFinder
 assert(f:IsShown() and not LFGParentFrame:IsShown(), "key")
-assert(f.Title:GetText() == "Group Finder" and f.Subtitle:GetText():find("^Level %d+ "), "band: " .. tostring(f.Subtitle:GetText()))
+assert(f.Title:GetText() == "Create a Listing" and f.Subtitle:GetText():find("^Level %d+ "), "band: " .. tostring(f.Subtitle:GetText()))
 assert(f.railButtons[1].psTip == "Create a Listing" and f.railButtons[2].psTip == "Browse Groups" and f.railButtons[3].psTip == "Who", "rail labels")
 stub.pressKey("I")
 assert(not f:IsShown(), "no toggle")

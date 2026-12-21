@@ -75,8 +75,10 @@ stub.RunScript(H.tradegoods, "OnMouseUp", "LeftButton")
 -- Fold and show.
 stub.RunScript(H.consumable, "OnMouseUp", "LeftButton")
 assert(db.collapsed.consumable and H.consumable:IsShown() and not well(6):IsShown(), "not folded")
+assert(H.consumable.psCaret:IsShown() and H.consumable.psCaret.psFolded and H.consumable.psCaret:GetTexture():find("chevron%-right"), "no right caret on a folded group")
 stub.RunScript(H.consumable, "OnMouseUp", "LeftButton")
 assert(not db.collapsed.consumable and well(6):IsShown(), "not shown again")
+assert(H.consumable.psCaret:IsShown() and not H.consumable.psCaret.psFolded and H.consumable.psCaret:GetTexture():find("chevron%-down"), "no down caret on an open group")
 -- Move: Gear later, then back first.
 stub.RunScript(H.c1, "OnMouseUp", "RightButton")
 assert(row("Move earlier").psItem.disabled, "the first group can move earlier")

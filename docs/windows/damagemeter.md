@@ -54,7 +54,48 @@ under that, a thumb when it scrolls, a resize grip (min 180x80). Head drag
 moves it (not while locked or non-interactive); `ns.Place(NAME..i, …)` keeps
 its place per Edit Mode layout (window 1 seeded from where the game's meter
 stood), placed on its first show. Visibility (Always, In combat, In a group,
-Hidden) and Opacity are per meter.
+Swap with the loot window, Hidden) and Opacity are per meter.
+
+**Swap with the loot window** (the player's pick, 2026-12-17: ElvUI's
+right-hand Loot / Trade chat with the meter over it in fights, as
+AddOnSkins' embed does; `SWAP`, a value of ours, no game counterpart): the
+meter shows from `PLAYER_REGEN_DISABLED` until `SWAP_DELAY` (4 s) after
+`PLAYER_REGEN_ENABLED` (a new fight inside the delay keeps it; AddOnSkins'
+`EmbedOoCDelay`). Meanwhile the first window sits on the loot window's box
+(`ns.LootChat`, Chat.lua: anchored to our ground's sides and foot, lifted
+to our floating header's top, so exactly its rect and no jump; with Chat
+off, the stock ground's, up to the stock tab's top; minimised: the head
+only), a frame level over its tab, not dragged or resized (`w.covering`),
+and the loot window hides (`ns.ChatCover`: its own alpha 0 and its tab's
+label). After it, the window goes back to its own place (`w.place`) and the
+chat wakes from its idle hide, so the loot window shows at once. Without a loot window (none made, closed or docked) it is
+In combat at its own place. The loot window is made in Chat (docs/windows/chat.md).
+Scene: `damagemeter-swap`.
+
+**The toggle** (`M.Toggle`, also `M.Show`; the player's ask, 2026-12-19: "a
+way to toggle the damage meters"): the first window shown or hidden whatever
+Visibility says (`forced`), until the next fight starts or ends; then
+Visibility again. Hidden through a fight, it is not back for the swap's
+delay after. With Swap it comes in over the loot window as in a fight. Ways
+in: the key binding (`Bindings.xml`, Key Bindings > AddOns > Polestar: UI,
+"Show or hide the damage meter"), `/pui meter` (`/pui damagemeter`), a gold
+bolt glyph at the right end of the loot window's header (the stock tab's
+right with Chat off; on the loot window, so gone while the meter covers it),
+and a layers glyph on the meter's head while it covers the loot window
+(left of the gear: back to the loot window). In a raid (`raiding`, `IsInRaid` on the
+group events; the player's ask, 2026-12-19) Swap keeps the meter in out of fights
+too, and a toggle holds through fights until toggled again or the raid is left.
+Scene: `damagemeter-swap`.
+
+**Empty:** a window with no rows says so in one muted line under its head
+("No damage yet", "No healing yet", "No interrupts yet" ... in its type's
+words; Avoidable Damage Taken keeps the game's "not active" line), set by the
+same refresh that fills the rows (the list's length is clean in combat).
+Scene: `damagemeter-menus` (after Reset Data).
+
+Text over the bar: a row's rank, name, amount and your-row mark sit on a
+frame one level over its bar (a child frame draws over its parent's
+regions: slim bars' fill hid the names).
 
 **Rows** (`PolestarUIDB.damagemeter.rows`, the damage meter tab's "Rows"):
 "lines" (the default), drawn to the mock-up the player picked (2026-12-17: "I
@@ -121,5 +162,6 @@ band), started from what it wore (`H.Seed`), changed live. Repainted on
 
 `damagemeter` (lines, out of combat), `damagemeter-classcolour`,
 `damagemeter-combat` (secret values), `damagemeter-menus` (type, session,
-settings), `damagemeter-window2`, `damagemeter-off` (switch off: the CVar
-back, the game's meter shown).
+settings, the empty line), `damagemeter-window2`, `damagemeter-off` (switch
+off: the CVar back, the game's meter shown), `damagemeter-swap` (the swap,
+its box, the toggle, handed back to an idle chat).

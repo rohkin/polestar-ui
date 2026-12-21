@@ -97,6 +97,8 @@ function M.GetMaxLetters(self) return self.maxLetters or 0 end
 -- The mouse's motion half (OnEnter/OnLeave) apart from its clicks: a stock
 -- TextStatusBar (enableMouseMotion) or a header button. EnableMouse sets both.
 function M.SetMouseMotionEnabled(self, v) self.mouseMotion = v and true or false end
+function M.SetMouseClickEnabled(self, v) self.mouseClick = v and true or false end
+function M.IsMouseClickEnabled(self) return self.mouseClick ~= false end
 function M.IsMouseMotionEnabled(self)
 	if self.mouseMotion == nil then return self.mouse == true end
 	return self.mouseMotion

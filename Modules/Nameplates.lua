@@ -111,7 +111,8 @@ end
 -- A HUD text at our own size (the plate's scale), repainted with the theme.
 local function sized(fs, role, size)
 	Polestar.Widgets.Painter(fs, function(s)
-		Theme.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
+		-- A nameplate's name and cast are secret in combat: never Polestar's retry (CLIENT.md rule 22).
+		ns.HUD.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
 		s:SetShadowOffset(1, -1)
 		s:SetShadowColor(0, 0, 0, 1)
 	end)
@@ -500,7 +501,7 @@ local function paintAura(l, shown)
 	if l.timer then
 		l.timerFont = l.timerFont or { l.timer:GetFont() }
 		local f = l.timerFont
-		if shown then Theme.SetFace(l.timer, (Theme.FontSpec("number")), 11, "OUTLINE") elseif f[1] then Theme.SetFace(l.timer, f[1], f[2], f[3] or "") end
+		if shown then ns.HUD.SetFace(l.timer, (Theme.FontSpec("number")), 11, "OUTLINE") elseif f[1] then ns.HUD.SetFace(l.timer, f[1], f[2], f[3] or "") end
 	end
 	H.PaintEdge(l.edges, shown, LOOK)
 end

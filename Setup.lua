@@ -1,9 +1,17 @@
--- The first-run setup page: one window of switches, which windows and HUD
--- parts are Polestar's, plus docking. On a first install (no saved data,
--- ns.fresh) it opens once, 4 s after login, when nothing else is in the way
--- (combat, Polestar's Welcome or What's new, the clash prompt); /pui setup
--- and the settings' "Set Polestar: UI up again" open it any time.
+-- The setup: a stepped window on the compact grid, its steps as top tabs
+-- (ns.TopNav, a check on each one done): 1 Layout, 2 Game settings, 3 Chat,
+-- 4 Windows, 5 HUD, 6 Finish (docking and a summary). Back and Next in the
+-- footer, Finish on the last step (Finish and reload while a switch waits for
+-- one); any tab can be clicked. On a first install (no saved data, ns.fresh)
+-- it opens once, 4 s after login, when nothing else is in the way (combat,
+-- Polestar's Welcome or What's new, the clash prompt); /pui setup and the
+-- settings' "Set Polestar: UI up again" open it any time.
 -- PolestarUIDB.setupSeen: below SEEN, it is still due.
+-- PolestarUIDB.setupStep: the step to carry on at, stored just before a reload
+-- the setup asks for (a layout: the step after it; the loot window: the one
+-- after Chat). The next login opens it there, waiting as a first run does, the
+-- steps before it checked; opening takes it (a setup closed half way does not
+-- come back unasked), Finish clears it.
 
 local ADDON, ns = ...
 if ns.tooOld then return end
@@ -11,6 +19,29 @@ if ns.tooOld then return end
 local W = Polestar.Widgets
 local NAME, SEEN = "PolestarUISetup", 1
 local f, switches, due
+-- The step shown (or to show again: /pui setup carries on a setup closed half way), the steps done.
+local step, done = 1, {}
+
+local STEPS = {
+	{ key = "layout", label = "Layout", title = "Screen layout", sub = "Start from a layout made for your role, or keep yours." },
+	{ key = "game", label = "Game settings", title = "Game settings", sub = "A few of the game's options that suit this UI." },
+	{ key = "chat", label = "Chat", title = "Chat", sub = "Polestar's chat, and a window of its own for your loot." },
+	{ key = "windows", label = "Windows", title = "Windows", sub = "Which of the game's windows Polestar draws." },
+	{ key = "hud", label = "HUD", title = "HUD", sub = "Which parts of the HUD Polestar draws, and how they fade." },
+	{ key = "finish", label = "Finish", title = "All set", sub = "Docking, then what you chose." },
+}
+local LAYOUT, CHAT, LAST = 1, 3, #STEPS
+-- On the Chat step (in this order), not the HUD's.
+local CHAT_ORDER, CHAT_KEYS = { "chat", "lootfeed" }, { chat = true, lootfeed = true }
+
+-- What each layout gives, short enough to read at a glance (its full help, Layouts.lua, is in the question after).
+local PICK = {
+	tank = "Your frame wide in the middle, debuffs over it and defensives under it; the target and its target beside it.",
+	physical = "For melee and hunters: your frame and the target's either side of you, cooldowns between, swing timers in fights.",
+	caster = "For spellcasters: as Physical DPS, with a larger cast bar under the cooldowns and no swing timers.",
+	healer = "The game's raid-style party and raid frames in a row under you; your frame and the target's out to the sides.",
+	minimal = "One action bar (two more in fights), slim frames close to you, nothing else in the middle. The least on screen.",
+}
 
 -- A switch flipped off a reloadOff module that had started: only /reload gives it back to the game.
 local function needsReload()
@@ -21,84 +52,290 @@ local function needsReload()
 	return false
 end
 
-local function footer()
-	local reload = needsReload()
-	ns.Footer(f, { { label = "All settings…", onClick = function() f:Hide(); ns.ShowSettings() end } },
-		{ { label = reload and "Reload" or "Done", onClick = function() if reload then ReloadUI() else f:Hide() end end, opts = { primary = true } } })
+-- Before a reload the setup asks for: carry on at step `n` after it.
+local function resumeAt(n)
+	done[step] = true
+	PolestarUIDB.setupStep = n
 end
 
-local function build()
-	f = ns.Shell(NAME, { width = 620, height = 560, sidebar = 0 })
-	ns.Plain(f)
-	Polestar.CloseOnEscape(NAME)
-	W.ShellTitle(f, "Welcome to Polestar: UI", "Choose which windows and HUD parts are Polestar's. Change any later with /pui.")
-	W.ShellTabs(f, nil)
-	switches = {}
-	footer()
-	local body, pad, w = f.Body, W.SHELL.pad, f.BodyWidth
-	local y = 0
-	local function section(title)
-		local h = W.SectionHeader(body)
-		h.Text:SetText(title)
-		h:SetPoint("TOPLEFT", body, "TOPLEFT", pad, -y)
-		h:SetWidth(w)
-		y = y + h:GetHeight() + 8
+local show
+
+local function finish()
+	PolestarUIDB.setupStep = nil
+	PolestarUIDB.setupSeen = SEEN
+	local reload = needsReload()
+	step, done = 1, {}
+	if reload then ReloadUI() else f:Hide() end
+end
+
+local function footer()
+	local right
+	if step < LAST then
+		right = { { label = "Next", onClick = function() done[step] = true; show(step + 1) end, opts = { primary = true } } }
+	else
+		right = { { label = needsReload() and "Finish and reload" or "Finish", onClick = finish, opts = { primary = true } } }
 	end
-	local function row(label, help, get, set)
-		local text = W.Text(body, "label", "text")
-		text:SetPoint("TOPLEFT", body, "TOPLEFT", pad, -y)
-		text:SetWidth(w - 60)
-		text:SetJustifyH("LEFT")
-		text:SetWordWrap(true)
-		text:SetText(label)
-		local note = W.Text(body, "small", "textMuted")
-		note:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -2)
-		note:SetWidth(w - 60)
+	if step > 1 then right[2] = { label = "Back", onClick = function() show(step - 1) end } end
+	ns.Footer(f, { { label = "All settings…", onClick = function() f:Hide(); ns.ShowSettings() end } }, right)
+	f.psNext, f.psBack = f.footerButtons.right[1], step > 1 and f.footerButtons.right[2] or nil
+end
+
+local function nav()
+	local items = {}
+	for i, s in ipairs(STEPS) do
+		items[i] = { key = i, label = i .. " " .. s.label, glyph = done[i] and "check" or nil, glyphColor = "success" }
+	end
+	ns.TopNav(f, items, step, function(k) show(k) end)
+end
+
+-- A page per step on the body, its rows laid down from the top; returns the page and its helpers.
+local function page()
+	local body, pad, w = f.Body, f.psPad, f.BodyWidth
+	local p = CreateFrame("Frame", nil, body)
+	p:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
+	p:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, 0)
+	p:Hide()
+	p.y = 16
+	local function text(role, color, x, width, s)
+		local t = W.Text(p, role, color)
+		t:SetPoint("TOPLEFT", p, "TOPLEFT", pad + x, -p.y)
+		t:SetWidth(width)
+		t:SetJustifyH("LEFT")
+		t:SetWordWrap(true)
+		t:SetText(s)
+		return t
+	end
+	local h = {}
+	function h.intro(s)
+		local t = text("small", "textMuted", 0, w, s)
+		p.y = p.y + math.ceil(t:GetStringHeight()) + 16
+		return t
+	end
+	function h.section(title)
+		local s = W.SectionHeader(p)
+		s.Text:SetText(title)
+		s:SetPoint("TOPLEFT", p, "TOPLEFT", pad, -(p.y - 16))
+		s:SetWidth(w)
+		p.y = p.y - 16 + s:GetHeight() + 8
+	end
+	-- A label, its note under it, and `widget` (made by `make(page)`) at the right, `ww` wide.
+	local function line(label, help, ww, make)
+		local name = text("label", "text", 0, w - ww - 20, label)
+		local note = W.Text(p, "small", "textMuted")
+		note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
+		note:SetWidth(w - ww - 20)
 		note:SetJustifyH("LEFT")
 		note:SetWordWrap(true)
 		note:SetText(help)
-		local sw = W.Switch(body, get, function(v) set(v); footer() end)
-		sw:SetPoint("TOPRIGHT", body, "TOPLEFT", pad + w, -y)
+		local widget = make(p)
+		widget:SetPoint("TOPRIGHT", p, "TOPLEFT", pad + w, -p.y)
+		p.y = p.y + math.max(28, math.ceil(name:GetStringHeight()) + 2 + math.ceil(note:GetStringHeight())) + 14
+		return widget, name, note
+	end
+	function h.row(label, help, get, set)
+		local sw = line(label, help, 44, function(parent) return W.Switch(parent, get, function(v) set(v); footer() end) end)
 		switches[#switches + 1] = sw
-		y = y + math.ceil(text:GetStringHeight()) + 2 + math.ceil(note:GetStringHeight()) + 14
 		return sw
 	end
-	f.psSwitch = {}
-	local function modules(hud)
-		for _, key in ipairs(ns.order) do
-			if (ns.ModuleTab(key) == "HUD") == hud then
-				local sw = row(ns.LABELS[key] or key, ns.ModuleHelp(key),
-					function() return ns.Enabled(key) end, function(v) ns.SetModule(key, v, true) end)
-				if ns.modules[key].blockedBy then ns.SetEnabled(sw, false, ns.ModuleHelp(key)) end
-				f.psSwitch[key] = sw
-			end
-		end
+	-- A row with its button at the right (as ElvUI's installer: game settings, chat).
+	function h.action(label, help, button, onClick, opts)
+		local o = { width = 120 }
+		for k, v in pairs(opts or {}) do o[k] = v end
+		return line(label, help, 120, function(parent)
+			local b = W.Button(parent, button, onClick, o)
+			b:SetWidth(120)
+			return b
+		end)
 	end
-	section("Windows")
-	modules(false)
-	section("HUD")
-	modules(true)
-	row("Fade the HUD", "The unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in combat, each to 40%; pointing at one brings it back. The sliders are on the HUD tab.",
-		ns.Fader.On, function(v) PolestarUIDB.hudFade = v; ns.Fader.Update(true) end)
-	section("Docking")
-	row("Dock windows", "On: the windows line up from the top left as the game's do. Off: drag each where you like.",
+	function h.module(key)
+		local sw = h.row(ns.LABELS[key] or key, ns.ModuleHelp(key),
+			function() return ns.Enabled(key) end, function(v) ns.SetModule(key, v, true) end)
+		if ns.modules[key].blockedBy then ns.SetEnabled(sw, false, ns.ModuleHelp(key)) end
+		f.psSwitch[key] = sw
+	end
+	-- One plain line with a small dot before it (a list item).
+	function h.item(s)
+		local t = text("label", "text", 14, w - 14, s)
+		local dot = W.Tex(p, "ARTWORK", "circle", "textMuted")
+		dot:SetSize(5, 5)
+		dot:SetPoint("RIGHT", t, "TOPLEFT", -8, -7)
+		p.y = p.y + math.ceil(t:GetStringHeight()) + 6
+		return t, dot
+	end
+	function h.gap(n) p.y = p.y + n end
+	return p, h
+end
+
+-- 1: a choice per screen layout (Layouts.lua), the one for the player's class and specialization marked.
+local function layoutPage()
+	local p, h = page()
+	h.intro("Each lays out the whole screen for a role: unit frames, bars, chat, minimap and the rest. It goes into an Edit Mode layout of its own at UI scale "
+		.. ns.LAYOUT_SCALE .. ", then the game reloads and the setup carries on here.")
+	local suggested = ns.SuggestedLayout()
+	f.psSuggested = suggested
+	f.psLayout, f.psChoice = {}, {}
+	for _, l in ipairs(ns.LAYOUTS) do
+		local b, name, note = h.action(l.label, PICK[l.key] or l.help, "Use",
+			function() ns.AskLayout(l.key, function() resumeAt(LAYOUT + 1) end) end, { primary = l.key == suggested })
+		local tag
+		if l.key == suggested then
+			tag = W.Text(p, "small", "accent")
+			tag:SetPoint("LEFT", name, "LEFT", math.ceil(name:GetStringWidth()) + 8, 0)
+			tag:SetText("Suggested for you")
+		end
+		f.psLayout[l.key] = b
+		f.psChoice[l.key] = { button = b, name = name, note = note, tag = tag }
+	end
+	h.gap(4)
+	f.psKeepLayout = h.action("Keep my current layout", "Nothing moves. The Layout tab in the settings has these any time.", "Keep mine",
+		function() done[LAYOUT] = true; show(LAYOUT + 1) end)
+	return p
+end
+
+-- 2: the game's options that suit this UI (Layouts.lua's ns.GAME_CVARS), one per line, set live.
+local function gamePage()
+	local p, h = page()
+	h.intro("Apply sets these at once, no reload. Each stays the game's own option: change it back in the game's settings.")
+	for _, c in ipairs(ns.GAME_CVARS) do
+		if c[3] and GetCVar(c[1]) ~= nil then h.item(c[3]) end
+	end
+	h.gap(10)
+	f.psGameSettings = h.action("Set the game up for this UI", "Only the options this client has.", "Apply", function()
+		if ns.ApplyGameSettings() > 0 then done[2] = true; nav() end
+	end)
+	return p
+end
+
+-- 3: Polestar's chat and loot feed, and a chat window for loot (Chat.lua; it reloads).
+local function chatPage()
+	local p, h = page()
+	for _, key in ipairs(CHAT_ORDER) do
+		if ns.modules[key] then h.module(key) end
+	end
+	h.gap(4)
+	f.psLootChat = h.action("A chat window for loot, money, XP and reputation",
+		"At the bottom right, the main chat's mirror; the damage meter swaps in over it during fights. A reload finishes it.",
+		"Make it", function()
+			W.Modal({ title = "Make a loot window?",
+				text = "A chat window at the bottom right takes your loot, money, currency, skill, experience, honour and reputation lines; your other windows stop showing them. A reload finishes it, then the setup carries on.",
+				action = "Make it and reload",
+				onAccept = function()
+					if ns.modules.chat.MakeLootWindow() then resumeAt(CHAT + 1); ReloadUI() end
+				end })
+		end)
+	return p
+end
+
+local function modulesPage(hud)
+	local p, h = page()
+	h.intro(hud and "On: Polestar draws it, in its look. Off: the game's own." or "On: Polestar's window. Off: the game's own.")
+	for _, key in ipairs(ns.order) do
+		if (ns.ModuleTab(key) == "HUD") == hud and not CHAT_KEYS[key] then h.module(key) end
+	end
+	if hud then
+		h.section("Fading")
+		h.row("Fade the HUD", "The unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in combat, each to 40%; pointing at one brings it back. The sliders are on the HUD tab.",
+			ns.Fader.On, function(v) PolestarUIDB.hudFade = v; ns.Fader.Update(true) end)
+		h.row("Micro menu and bag bar on hover only", "Both stay hidden until you point at their corner (under the chat in the layouts).",
+			ns.Fader.HoverOnly, function(v) PolestarUIDB.hoverBars = v; ns.Fader.Update(true) end)
+	end
+	return p
+end
+
+-- 6: docking, then a summary of the choices (painted on each show) and where to change them.
+local function finishPage()
+	local p, h = page()
+	h.row("Dock windows", "On: the windows line up from the top left as the game's do. Off: drag each where you like.",
 		ns.Docked, function(v) ns.SetDocked(v) end)
-	W.ShellBody(f, y + 12)
+	h.section("Your setup")
+	f.psSummary = {}
+	-- Measured on a stand-in line: summary() writes them.
+	for i = 1, 5 do f.psSummary[i] = h.item("-") end
+	h.gap(10)
+	h.intro("Change any of it later: /pui opens the settings, /pui setup brings this back.")
+	f.psReloadNote = h.intro("Some windows go back to the game's after a reload: Finish reloads.")
+	return p
+end
+
+local function summary()
+	local preset = PolestarUIDB.layoutPreset and ns.LayoutPreset(PolestarUIDB.layoutPreset)
+	local chat = ns.modules.chat
+	local loot = chat and chat.LootWindow and chat.LootWindow()
+	local n = { [true] = { 0, 0 }, [false] = { 0, 0 } }
+	for _, key in ipairs(ns.order) do
+		local c = n[ns.ModuleTab(key) == "HUD"]
+		c[2] = c[2] + 1
+		if ns.Enabled(key) then c[1] = c[1] + 1 end
+	end
+	local lines = {
+		"Screen layout: " .. (preset and preset.label or "your own"),
+		"Game settings: " .. (PolestarUIDB.gameSettings and "set for this UI" or "as they were"),
+		"Loot window: " .. (loot and "yes, at the bottom right" or "none"),
+		("Windows: %d of %d Polestar's"):format(n[false][1], n[false][2]),
+		("HUD: %d of %d parts Polestar's"):format(n[true][1], n[true][2]),
+	}
+	for i, t in ipairs(f.psSummary) do t:SetText(lines[i]) end
+	f.psReloadNote:SetShown(needsReload())
+end
+
+local BUILD = { layoutPage, gamePage, chatPage, function() return modulesPage(false) end, function() return modulesPage(true) end, finishPage }
+
+local function build()
+	f = ns.Shell(NAME, { width = 660, height = 580, sidebar = 0 })
+	-- Off Polestar's layer (W.Shell's parent), which hiding Polestar hides: the addon opens it (first run,
+	-- /pui setup), so it shows while Polestar is hidden too. Before CloseOnEscape, which skips a window under
+	-- the hidden layer.
+	ns.OffLayer(f)
+	ns.Plain(f)
+	ns.Compact(f)
+	Polestar.CloseOnEscape(NAME)
+	f.Search:Hide()
+	switches, f.psSwitch, f.psPages = {}, {}, {}
+	W.ShellTitle(f, STEPS[1].title, "")
+	nav()
+	footer()
+	for i, make in ipairs(BUILD) do f.psPages[i] = make() end
 	return f
 end
 
-function ns.ShowSetup()
+-- Step `n`: its page, title, tabs and footer.
+function show(n)
+	step = math.max(1, math.min(LAST, n))
+	local s = STEPS[step]
+	for i, p in ipairs(f.psPages) do p:SetShown(i == step) end
+	f.psStep = step
+	W.ShellTitle(f, s.title, ("Step %d of %d. %s"):format(step, LAST, s.sub))
+	nav()
+	footer()
+	for _, sw in ipairs(switches) do sw:Refresh() end
+	if step == LAST then summary() end
+	local p = f.psPages[step]
+	p:SetHeight(p.y)
+	W.ShellBody(f, p.y + 12)
+	W.ScrollTo(f.Scroll, 0)
+end
+
+-- Opens it at step `at`, else where a reload left it (PolestarUIDB.setupStep, the steps before it done),
+-- else where it was closed, else the first.
+function ns.ShowSetup(at)
 	PolestarUIDB.setupSeen = SEEN
 	f = f or build()
-	for _, sw in ipairs(switches) do sw:Refresh() end
-	footer()
+	local saved = PolestarUIDB.setupStep
+	PolestarUIDB.setupStep = nil
+	if saved then for i = 1, saved - 1 do done[i] = true end end
+	show(at or saved or step)
 	f:Show()
+end
+
+-- Due: a first run, or a setup a reload interrupted.
+local function wanted()
+	return PolestarUIDB.setupSeen < SEEN or PolestarUIDB.setupStep ~= nil
 end
 
 -- Opens it if due and nothing is in the way; else the next try is the end of
 -- what blocks it (the fight, the Welcome, What's new, the clash prompt).
 local function try()
-	if not due or PolestarUIDB.setupSeen >= SEEN or InCombatLockdown() then return end
+	if not due or not wanted() or InCombatLockdown() then return end
 	local UI = Polestar.UI
 	if UI and UI.Welcome and UI.Welcome.Busy and UI.Welcome.Busy() then return end
 	if UI and UI.WhatsNew and UI.WhatsNew.IsShown and UI.WhatsNew.IsShown() then return end
@@ -115,7 +352,7 @@ Polestar.OnLogin(function()
 	-- Accounts from before the setup page never get it unasked.
 	if PolestarUIDB.setupSeen == nil then PolestarUIDB.setupSeen = ns.fresh and 0 or SEEN end
 	-- Under the gamepad UI every module starts off: nothing to choose unasked.
-	if PolestarUIDB.setupSeen >= SEEN or Polestar.GamepadUI() then return end
+	if not wanted() or Polestar.GamepadUI() then return end
 	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", try)
 	Polestar.On("WELCOME_CLOSED", try)
 	Polestar.On("WHATSNEW_CLOSED", try)

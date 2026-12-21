@@ -57,6 +57,37 @@ menus and chat bubbles.
   over 0.35 s, at once under Reduce motion). A minimised window and chat
   bubbles are not hidden. Scene: `chat-fade` (the `chat` and `chat-head`
   scenes pin `chatRest = 0.35` and `chatHides = "never"`, their old look).
+- **Loot window** (the player's pick, 2026-12-17, after ElvUI's installer,
+  which opens a "Loot / Trade" window on the right): "Make loot window" on
+  the Chat tab (a confirm, then a reload) makes a game chat window of the
+  player's (`FCF_OpenNewWindow(LOOT, true)`: no default channels) or takes
+  the one made before (`PolestarUIDB.lootChat`, its id) or one of the
+  player's own (any window but the first taking LOOT, a floating one first:
+  the player's "Loot / Rep" window seen in game 2026-12-17; found without the
+  button too, so the swap works with it as it is; kept where they put it),
+  gives it what it lacks of the LOOT,
+  MONEY, CURRENCY, SKILL, COMBAT_XP_GAIN, COMBAT_HONOR_GAIN and
+  COMBAT_FACTION_CHANGE groups and takes them from every other window
+  (`AddMessageGroup`, `RemoveMessageGroup`), undocks it
+  (`FCF_UnDockFrame`) and mirrors it on `ChatFrame1` at the bottom right,
+  its size (`FCF_SetTabPosition`, `FCF_SavePositionAndDimensions`), when it
+  is new or was docked. Nothing to change: a chat line says so, no reload. All of
+  it is the client's own chat settings, kept by the client: the window stays
+  the player's, closed or changed in the game's tab menu; it is ours only
+  while it still takes loot lines (`M.LootWindow`). Refused in combat. The
+  reload is part of it: those calls write the chat frames' tables and the
+  game's last active edit box from addon code, and the edit box runs secure
+  commands; the reload builds them again from the saved settings, untainted.
+  The damage meter's "Swap with the loot window" covers it in fights
+  (`ns.ChatCover(on)`: its alpha 0, kept through the idle hide's alpha
+  writes, its tab's label at 0). Handed back, the chat wakes (the idle clock
+  starts again): an idle chat kept the window, its lines and its tab hidden
+  after the swap. Docked, closed or floating again while covered, the meter
+  follows at once (`ns.LootChatChanged`, from the driver). Its box for the
+  meter (`ns.LootChat`): our ground's sides and foot up to our header's top
+  (with Chat off, the stock ground's up to the stock tab's top). Its lines are
+  loot, money and the rest, so they do not wake an idle chat (Chat hides).
+  Scenes: `damagemeter-swap`.
 - **Messages:** each line stays "Messages stay" (`PolestarUIDB.chatLineTime`,
   3 to 120 s, default 30; the game's 120) on every chat window, a whisper
   window as it opens too, then fades over the game's 3 s. While a window is
@@ -81,8 +112,11 @@ menus and chat bubbles.
   sits above it), hidden again when it is docked: the driver sees `isDocked`
   change. Its tab's label, wash and underline are moved onto that header as a
   dynamic docked tab's are (in game the tab sat some 2px above the ground).
-  The first window never floats (the dock's header is its own). With the strip on the right,
-  6px of room left of the text.
+  The first window never floats (the dock's header is its own). On a side with no strip the
+  ground reaches past the text as a floating window's does (`PAD`, 6 past the stock ground: 8
+  from the text on the left; on the right 10, the scroll bar's 8 inside it), docked too: the
+  ground grows outward, the window is never sized. Its foot is the stock ground's, 6 under the
+  text.
   Its fold (minimise) button sits on that header's right end, not at its
   stock place atop the button strip (inside our ground): the one stock frame
   moved (`SetPoint`; the game never anchors it again, only shows it

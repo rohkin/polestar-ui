@@ -35,6 +35,6 @@ PolestarUI.Show("guild")
 local n = GetNumGuildChallenges
 GetNumGuildChallenges = function() return 0 end
 PolestarUI.Show("guild")
-assert(f.psOnline:GetText() == "6 online" and f.TabRow:IsShown(), "no-challenges row")
+assert(f.psOnline:GetText() == "" and f.TabRow:IsShown(), "no-challenges row")
 GetNumGuildChallenges = n
 PolestarUI.Show("guild")

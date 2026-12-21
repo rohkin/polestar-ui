@@ -156,16 +156,18 @@ assert(not rowOf["Accent border"]:IsEnabled(), "the rows are not greyed again wh
 host:Hide()
 -- Unit frames' options, in PolestarUIDB.unitframes.
 local portrait = controls["3D portraits"]
-portrait.set(false)
-assert(PolestarUIDB.unitframes.portrait == false and portrait.get() == false, "portrait not saved")
+assert(portrait.get() == false, "portraits on by default")
+portrait.set(true)
+assert(PolestarUIDB.unitframes.portrait == true and portrait.get() == true, "portrait not saved")
 portrait.set(nil)
-assert(portrait.get() == true, "portrait reset")
+assert(portrait.get() == false, "portrait reset")
 -- Applied live through the module, and round-trips with it.
 local uf = ns.modules.unitframes
-portrait.set(false)
-assert(uf.Option("portrait") == false, "module did not see the page's change")
-uf.SetOption("portrait", true)
-assert(portrait.get() == true, "page did not see the module's change")
+portrait.set(true)
+assert(uf.Option("portrait") == true, "module did not see the page's change")
+uf.SetOption("portrait", false)
+assert(portrait.get() == false, "page did not see the module's change")
+uf.SetOption("portrait", nil)
 
 -- Chat history, per character.
 local keep = controls["Keep chat across sessions"]

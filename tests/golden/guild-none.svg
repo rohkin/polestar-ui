@@ -30,7 +30,7 @@
 <path id="gInter-Mediumttf-1459" d="M805 -724L805 -533L143 -533L143 -724Z"/>
 <path id="gInter-Mediumttf-727" d="M148 0L148 -1490L368 -1490L368 -646L388 -646L829 -1118L1093 -1118L643 -636L1124 0L852 0L475 -501L368 -394L368 0Z"/>
 <path id="gInter-Mediumttf-578" d="M703 22Q601 22 537 -12.5Q473 -47 436.5 -93Q400 -139 380 -175L362 -175L362 0L148 0L148 -1490L368 -1490L368 -936L380 -936Q399 -970 434.5 -1016.5Q470 -1063 534 -1097.5Q598 -1132 703 -1132Q837 -1132 942.5 -1064Q1048 -996 1109 -867Q1170 -738 1170 -556Q1170 -376 1110 -246Q1050 -116 944.5 -47Q839 22 703 22ZM654 -165Q750 -165 814.5 -217Q879 -269 912 -358Q945 -447 945 -558Q945 -668 912.5 -755.5Q880 -843 815.5 -894Q751 -945 654 -945Q512 -945 438 -838.5Q364 -732 364 -558Q364 -383 439 -274Q514 -165 654 -165Z"/>
-<clipPath id="p0c0"><rect x="73.08" y="120.92" width="631.12" height="445.28"/></clipPath>
+<clipPath id="p0c0"><rect x="73.08" y="120.92" width="625.6" height="445.28"/></clipPath>
 <linearGradient id="p0g0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(230,186,102)" stop-opacity="0"/><stop offset="1" stop-color="rgb(230,186,102)" stop-opacity="0.18"/></linearGradient>
 <linearGradient id="p0g1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(230,186,102)" stop-opacity="0.18"/><stop offset="1" stop-color="rgb(240,214,163)" stop-opacity="0.9"/></linearGradient>
 <linearGradient id="p0g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(240,214,163)" stop-opacity="0.9"/><stop offset="1" stop-color="rgb(230,186,102)" stop-opacity="0.18"/></linearGradient>

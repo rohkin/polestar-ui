@@ -1,6 +1,7 @@
 --@ title: Bag bar: Edit Mode
 --@ roots: BagsBar
 --@ stubs: stub_bagbar.lua
+--@ saved: PolestarUIDB = { hoverBars = false }
 -- Edit Mode's bag bar settings stay the game's: Size 80%, vertical, slot padding 6. Our textures hang on the buttons, so they follow; leaving Edit Mode repaints the hairlines one pixel at the new scale. Nothing of ours moved, scaled, hid or wrote a key on the bar, a button or its art (the stub's guards).
 stub.editBagsBar({ size = 80, vertical = true, padding = 6 })
 stub.advance(0.1)

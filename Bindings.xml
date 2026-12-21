@@ -1,0 +1,6 @@
+<Bindings>
+	<!-- Modules/DamageMeter.lua (M.Toggle): the meter shown or hidden until the next fight starts or ends. -->
+	<Binding name="POLESTARUI_DAMAGEMETER" header="POLESTARUI" category="ADDONS">
+		PolestarUI.Show("damagemeter")
+	</Binding>
+</Bindings>

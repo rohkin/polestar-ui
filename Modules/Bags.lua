@@ -28,6 +28,10 @@ local MAIN_HEAD, ROW_H, MAIN_GAP, FOOT_H, MAIN_PAD = 32, 40, 12, 32, 12
 local LINE_H, LINE_TEXT = 3, 5
 local SIZES, SCREEN_MARGIN = { SIZE, 32, 28 }, 60 -- the well sizes the combined window shrinks through to fit the screen, the room kept clear of its edges
 local SPACING, COLUMN_GAP, OFFSET_Y = 14, 11, 85 -- UpdateContainerFrameAnchors' stack (its 8 apart widened to 14: the player asked for room, 2026-12-17)
+-- The stack's gaps at least GAP_PX pixels on screen clear of an ornate skin's
+-- corners, which reach CORNER_REACH past a window's edge (Celestial's 3): at
+-- 8 the corners met (UI review, 2026-12-17). restack's stackGap.
+local GAP_PX, CORNER_REACH = 10, 3
 local HEAD_H, SECTION_GAP = W.PLAIN_SECTION_H or 30, 8 -- a category's heading, the room under its wells
 local MIN_COLS, MAX_COLS = COLS, 20 -- narrower cuts the band's subtitle
 local Cat = ns.BagCategories
@@ -317,14 +321,18 @@ local function putWell(w, h, grid, x, y, size)
 end
 
 -- The free entry: an empty slot of its kind standing for all of them (the
--- rest hidden), as words in the guide window's look ("13 bags": the count,
--- then the kind muted), the player's pick (2026-12-17). The slot's well stays
+-- rest hidden), as words in the guide window's look ("28 free in bags · 4 in
+-- the reagent bag": the count, then the words muted), the player's pick
+-- (2026-12-17). The slot's well stays
 -- under the words, unseen and as wide as them, so an item dropped or clicked
 -- there goes in that slot; one that lands in it (in combat, before the next
 -- grouping) shows as a well again, the words hidden. The keyring has none.
-local FREE_WORD = { "bags", "reagent bag" }
+-- An entry after another (`w.psFreeAfter`, set by layoutGroups) has a dot in
+-- the gap before it and leaves "free" out.
+local FREE_WORD = { "free in bags", "free in the reagent bag" }
+local FREE_AFTER = { "in bags", "in the reagent bag" }
 local FREE_TIP = { "Free slots in your bags.", "Free slots in the reagent bag." }
-local FREE_H = 20
+local FREE_H, HGAP = 20, 12 -- HGAP: between groups side by side, and between the free entries
 local function paintFree(w, n, size)
 	if not w.psFreeText then
 		-- A frame of ours on the grid (the well's own alpha is 0): count and word together.
@@ -334,6 +342,9 @@ local function paintFree(w, n, size)
 		w.psFreeN:SetPoint("LEFT", t, "LEFT", 0, 0)
 		w.psFreeWord = W.Text(t, "label", "textMuted")
 		w.psFreeWord:SetPoint("LEFT", w.psFreeN, "RIGHT", 4, 0)
+		w.psFreeDot = W.Text(t, "label", "textMuted")
+		w.psFreeDot:SetPoint("CENTER", t, "LEFT", -HGAP / 2, 0)
+		w.psFreeDot:SetText("\194\183")
 		w:HookScript("OnEnter", function(self)
 			if not self.psFreeShown then return end
 			W.Color(self.psFreeWord, "text")
@@ -353,7 +364,9 @@ local function paintFree(w, n, size)
 	t:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
 	w.psFreeCount = n
 	w.psFreeN:SetText(n)
-	w.psFreeWord:SetText(FREE_WORD[w.psFree] or FREE_WORD[1])
+	local words = w.psFreeAfter and FREE_AFTER or FREE_WORD
+	w.psFreeWord:SetText(words[w.psFree] or words[1])
+	w.psFreeDot:SetShown(w.psFreeAfter or false)
 	local held = C_Container.GetContainerItemInfo(w.psBag, w.psSlot)
 	w.psFreeShown = not held or nil
 	t:SetShown(not held)
@@ -368,7 +381,6 @@ local function paintFree(w, n, size)
 end
 
 local rethink, headMenu, pinTo
-local HGAP = 12 -- between groups side by side
 
 -- A group's heading: a click folds it, a right-click opens its menu, an item
 -- dropped on it is pinned there.
@@ -486,15 +498,16 @@ local function layoutGroups(v)
 	local function place(head, list, text, color, folded, wordy)
 		head:SetHeight(HEAD_H)
 		W.SetSection(head, text)
-		W.Color(head.Text, folded and "textMuted" or color)
+		local tone = folded and "textMuted" or color
+		W.Color(head.Text, tone)
 		local n = folded and 0 or #list
-		local textW = head.Text:GetStringWidth()
+		local textW = head.Text:GetStringWidth() + Cat.Caret(head, folded, tone) -- foldable headings only (the keyring's passes nil)
 		local bw, bh, c
 		if wordy then -- the free entries: words on one line, HGAP apart
 			bw = 0
 			for i = 1, n do
 				local w = list[i]
-				w.psFree = w.psKind
+				w.psFree, w.psFreeAfter = w.psKind, i > 1 or nil
 				bw = bw + (i > 1 and HGAP or 0) + paintFree(w, freeBy[w.psKind], size)
 			end
 			bw = math.max(bw, math.ceil(textW))
@@ -531,15 +544,15 @@ local function layoutGroups(v)
 	for _, k in ipairs(Cat.Order()) do
 		local list = lists[k]
 		if list then
-			place(heads[k] or makeHead(grid, k), list, Cat.Name(k), Cat.Color(k) or (k == "empty" and "text" or "accent"), db.collapsed[k], k == "empty")
+			place(heads[k] or makeHead(grid, k), list, Cat.Name(k), Cat.Color(k) or (k == "empty" and "text" or "accent"), db.collapsed[k] or false, k == "empty")
 			placed[k] = true
 		end
 	end
 	for k, head in pairs(heads) do if not placed[k] then head:Hide() end end
-	if keysShown() then -- an empty keyring: its heading alone, muted, so the toggle shows it took
+	if keysShown() then -- an empty keyring: one muted line saying so (no bare heading), so the toggle shows it took
 		if not keyHead then keyHead = W.SectionHeader(grid, { plain = true }) end
 		keyHead:SetParent(grid)
-		place(keyHead, keys, KEYRING or "Keyring", #keys > 0 and "accent" or "textMuted")
+		place(keyHead, keys, #keys > 0 and (KEYRING or "Keyring") or "No keys on your keyring", #keys > 0 and "accent" or "textMuted")
 	elseif keyHead then
 		keyHead:Hide()
 	end
@@ -1016,6 +1029,18 @@ local function mainWidth(cols, size) return cols * ((size or SIZE) + GAP) - GAP 
 
 local rule = ns.Rule
 
+-- The row's toggles (bag slots, keyring): lit (accent) while on, muted while
+-- off. W.SetIconState's own off colour ("icon") is gold in some schemes, so
+-- on and off looked the same; the hover's leave gives the muted back too.
+local function mutedOff(b)
+	if not b.psActive then W.Color(b.Icon, "textMuted", b:IsEnabled() and 1 or 0.35) end
+end
+local function paintToggle(b, on, enabled)
+	W.SetIconState(b, on, enabled)
+	b.psOnLeave = mutedOff
+	mutedOff(b)
+end
+
 -- Our bag windows: a plain frame of ours in the window's skin (its ground and
 -- edge, the border the player keeps, 2026-12-17), on the Menu scale, with the
 -- guide window's plain head (the player's pick, 2026-12-17, as the meter's and
@@ -1030,6 +1055,10 @@ local function plainWindow(name, width, headH)
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
 	f:SetWidth(width)
+	-- Opaque whatever the windows' opacity (ui.bgOpacity), as W.Shell makes
+	-- every window: below it the text of frames behind (the zone text, a
+	-- money line) read through the bags' ground.
+	f.psBgAlpha = 1
 	Theme.Skin(f, "window")
 	local function scale() f:SetScale(W.ScaleSetting("ui.menuScale") * W.SETTINGS_SCALE_BASE) end
 	scale()
@@ -1143,7 +1172,7 @@ local function buildMain()
 	rule(f, row)
 	-- The toggles (the player's pick, 2026-12-17, as other bag addons do): the
 	-- equipped bags and the keyring show only while theirs is on, the glyph
-	-- gold then (W.SetIconState).
+	-- gold then, muted while off (paintToggle).
 	local function toggle(icon, field, tip)
 		return W.IconButton(row, icon, TOGGLE, tip, function()
 			local db = ns.BagsDB()
@@ -1291,6 +1320,8 @@ local function title(v, free, total)
 	local used = total - free
 	v.used:SetText(("|c%s%d|r of %d used"):format(Theme.Hex("text"), used, total))
 	v.free:SetText(("%d free"):format(free))
+	-- In categories the Empty group says what is free (bags and reagent bag): not twice.
+	v.free:SetShown(not catView(v))
 	-- The line's width from clean layout numbers (its anchors may not have resolved yet).
 	local left = MAIN_PAD - 4 + 2 * TOGGLE + 2 + (ns.BagsDB().slots and 8 + strip:GetWidth() or 0) + 12
 	W.SetProgress(v.line, total > 0 and used / total or 0, v.f:GetWidth() - MAIN_PAD - left)
@@ -1345,8 +1376,8 @@ function relayout(v)
 	if v.key == "main" then
 		local db = ns.BagsDB()
 		strip:SetShown(db.slots)
-		W.SetIconState(f.psSlots, db.slots)
-		W.SetIconState(f.psKeys, db.keys and keyring(), keyring())
+		paintToggle(f.psSlots, db.slots)
+		paintToggle(f.psKeys, db.keys and keyring(), keyring())
 		f.psKeys.psTip = keyring() and (KEYRING or "Keyring") or "Keyring: you have no keys yet."
 		-- The space line takes the row right of the toggles, or of the equipped bags while shown.
 		v.line:SetPoint("LEFT", db.slots and strip or f.psKeys, "RIGHT", 12, -(LINE_TEXT + 6) / 2)
@@ -1383,6 +1414,12 @@ end
 -- closed leaves no gap. Unlocked (not ns.BagsDocked), one the player dragged
 -- (or placed with Move frames) goes where the Edit Mode layout keeps it
 -- (ns.Place); docked, its place is kept for when they unlock.
+-- The gap, in the window's own units (`least`: SPACING or COLUMN_GAP).
+local function stackGap(f, least)
+	local ppu = Theme.PixelsPerUnit and Theme.PixelsPerUnit(f) or 1
+	if not ppu or ppu <= 0 then ppu = 1 end
+	return math.max(least, math.ceil(GAP_PX / ppu) + 2 * CORNER_REACH)
+end
 function restack()
 	local x, y, colW
 	local docked = ns.BagsDocked()
@@ -1392,14 +1429,15 @@ function restack()
 			v.place()
 		else
 			local screenH = UIParent:GetHeight() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+			f.psGap = stackGap(f, SPACING)
 			if not x then
 				x, y, colW = -(EditModeUtil:GetRightActionBarWidth() + 10), OFFSET_Y, 0
 			elseif y + f:GetHeight() > screenH then
-				x, y, colW = x - colW - COLUMN_GAP, OFFSET_Y, 0
+				x, y, colW = x - colW - stackGap(f, COLUMN_GAP), OFFSET_Y, 0
 			end
 			f:ClearAllPoints()
 			f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", x, y)
-			y, colW = y + f:GetHeight() + SPACING, math.max(colW, f:GetWidth())
+			y, colW = y + f:GetHeight() + f.psGap, math.max(colW, f:GetWidth())
 		end
 	end
 end

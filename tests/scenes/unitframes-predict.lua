@@ -1,4 +1,4 @@
---@ title: Unit frames: incoming heals, shields past the missing health, a heal absorb, the cast's power cost, the sparkle
+--@ title: Unit frames: incoming heals, shields past the missing health, a heal absorb, the cast's power cost
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame, PolestarUIFocusFrame
 stub.cvars.statusText = "1"
 stub.cvars.statusTextDisplay = "BOTH"
@@ -21,20 +21,17 @@ assert(P.Health.interpolation == Enum.StatusBarInterpolation.ExponentialEaseOut,
 assert(P.Power.interpolation == Enum.StatusBarInterpolation.ExponentialEaseOut, "power eased")
 stub.fire("PLAYER_TARGET_CHANGED")
 assert(T.Health.interpolation == Enum.StatusBarInterpolation.Immediate, "a new target snaps")
--- The sparkle: by default Celestial's four-pointed stars (Media/star4), static at the health bar's right end, added, in the star token.
-local S = P.Health.Sparkle
-assert(not T.Health.psSpark and not F.Health.psSpark, "stars on the player frame only")
-local lit = 0
-for _, t in ipairs(S.stars) do
-	if t:IsShown() then lit = lit + 1; assert(t.texture:find("star4") and not t.animGroups, "a star is not the four-pointed one, or moves") end
-end
-assert(lit >= 3 and not S:IsShown(), "the default sparkle is not the four-pointed stars: " .. lit)
--- "Band constellation": Polestar's band stars instead.
-PolestarUI.modules.unitframes.SetOption("sparkle", "band")
-assert(S:IsShown() and S.texture:find("band%-stars") and not S.mask and not S.animGroups and not S.stars[1]:IsShown(), "static band stars on the bar")
--- A save from when it was a switch: on is the default.
-PolestarUI.modules.unitframes.SetOption("sparkle", true)
-assert(S.stars[1]:IsShown() and not S:IsShown(), "a saved 'on' is not the default stars")
+-- No stars on the health bar any more; the heal a lighter success over the
+-- tinted missing health, the shield in the text tone, the heal absorb in danger.
+assert(rawget(P.Health, "Sparkle") == nil and not T.Health.psSpark, "stars on a health bar")
+local Theme = Polestar.Theme
+local function same(c, r, g, b, a) return math.abs(c[1] - r) < 1e-6 and math.abs(c[2] - g) < 1e-6 and math.abs(c[3] - b) < 1e-6 and math.abs(c[4] - a) < 1e-6 end
+local sr, sg, sb = Theme.Color("success")
+assert(same(P.Heal.barColor, PolestarUI.HUD.HealColor(sr, sg, sb, 0.6)), "heal colour")
+local tr, tg, tb = Theme.Color("text")
+assert(same(P.Absorb.barColor, tr, tg, tb, 0.45), "shield colour")
+local dr, dg, db = Theme.Color("danger")
+assert(same(T.HealAbsorb.barColor, dr, dg, db, 0.4), "heal absorb colour")
 -- The power cost of a cast, from its start till it ends.
 stub.spellCosts = { [2061] = { { type = 0, cost = 600 } } }
 stub.casting = { spellID = 2061 }

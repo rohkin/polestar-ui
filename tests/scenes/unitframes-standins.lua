@@ -23,6 +23,18 @@ uf.SetPlacement("party", "editmode")
 SlashCmdList.POLESTARUI("move")
 assert(not PolestarUIPartyFrame1:IsShown() and standing("PolestarUIBossFrame1"), "the party stood in while placed by Edit Mode")
 SlashCmdList.POLESTARUI("lock")
+-- Show-all (ns.ShowAll, the live bridge's tools/live/hud.lua): every frame stands in with the mode closed, the
+-- party too while placed by Edit Mode and raid-style; off gives every unit back.
+stub.raidStyleParty = true
+assert(ns.ShowAll(true) and ns.ShowingAll() and not ns.Moving(), "show-all did not start")
+for _, n in ipairs(ABSENT) do assert(standing(n), n .. " does not stand in for show-all") end
+assert(standing("PolestarUIPartyPetFrame1"), "the party pet does not stand in for show-all")
+assert(ns.ShowAll(false) and not ns.ShowingAll(), "show-all did not stop")
+for _, n in ipairs(ABSENT) do assert(not _G[n]:IsShown() and _G[n]:GetAttribute("unit") ~= "player", n .. " still stands in after show-all") end
+stub.raidStyleParty = false
+stub.inCombat = true
+assert(not ns.ShowAll(true) and not ns.ShowingAll(), "show-all started in combat")
+stub.inCombat = false
 uf.SetPlacement("party", nil)
 -- A fight pauses the mode: the units come back after it.
 SlashCmdList.POLESTARUI("move")

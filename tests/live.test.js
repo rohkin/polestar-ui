@@ -14,7 +14,7 @@ const png = require('../tools/live/png');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pui-live-'));
 process.env.LIVE_OUT = path.join(tmp, 'out');
-const { receive, finish, envelope, decode } = require('../tools/live');
+const { receive, finish, envelope, decode, adler } = require('../tools/live');
 
 const COMMANDS = [
 	['c1', `out("hello", 1 + 1)
@@ -51,6 +51,8 @@ test('live: commands run in the addon and their reports and pictures read back',
 	const r = spawnSync(findLua(), [path.join(__dirname, 'lua', 'live_harness.lua'), path.join(__dirname, '..', 'tools', 'live', 'PolestarUI_Live', 'Live.lua'), slots, shots, '4'], { encoding: 'utf8' });
 	assert.strictEqual(r.status, 0, r.stderr + r.stdout);
 
+	// What each data frame left of the world (the harness's blue): the rows below its black band.
+	const bands = [];
 	for (const name of fs.readdirSync(shots)) {
 		const b = fs.readFileSync(path.join(shots, name));
 		const head = b.toString('latin1', 0, 20).match(/^P6\n(\d+) (\d+)\n255\n/);
@@ -58,9 +60,24 @@ test('live: commands run in the addon and their reports and pictures read back',
 		// As the client writes them: RGBA.
 		const rgb = b.subarray(head[0].length), data = Buffer.alloc(w * h * 4, 255);
 		for (let i = 0; i < w * h; i++) rgb.copy(data, i * 4, i * 3, i * 3 + 3);
-		fs.writeFileSync(path.join(shots, name.replace('.ppm', '.png')), png.write({ w, h, bpp: 4, data }));
+		const img = { w, h, bpp: 4, data };
+		const d = decode(img);
+		if (d && d.kind === 1) {
+			let y = 0; // the first row with the world showing at its right end (past the cells)
+			while (y < h && data[(y * w + w - 1) * 4 + 2] !== 90) y++;
+			bands.push({ stream: d.number, frames: d.frames, y });
+		}
+		fs.writeFileSync(path.join(shots, name.replace('.ppm', '.png')), png.write(img));
 		fs.rmSync(path.join(shots, name));
 	}
+	// A report in bands no more than 32 px high, the world seen below; the long one (c2: 12 KB, not deflated in the
+	// harness) over the whole screen in three frames instead of 29 bands.
+	const byStream = (n) => bands.filter((b) => b.stream === n);
+	assert.ok(byStream(1).length > 1 && byStream(1).every((b) => b.y > 0 && b.y <= 32), JSON.stringify(bands));
+	assert.ok(byStream(1).some((b) => b.y === 32), 'a full band is 8 rows of 4 px');
+	assert.deepStrictEqual(byStream(2).map((b) => [b.frames, b.y > 32]), [[3, true], [3, true], [3, true]]);
+	assert.ok(byStream(2).filter((b) => b.y >= 356).length >= 2, 'whole-screen frames (the last only as high as its cells)');
+	assert.ok(byStream(3).length === 1 && byStream(3)[0].y <= 32);
 	// Someone else's screenshot in the same folder is left alone.
 	fs.writeFileSync(path.join(shots, 'WoWScrnShot_010126_999999.png'), png.write({ w: 64, h: 64, bpp: 3, data: Buffer.alloc(64 * 64 * 3, 200) }));
 	assert.strictEqual(decode(png.read(fs.readFileSync(path.join(shots, 'WoWScrnShot_010126_999999.png')))), null);
@@ -109,4 +126,41 @@ test('live: commands run in the addon and their reports and pictures read back',
 	// Ours are gone from the game's folder, the other one stays; the expired command never answered.
 	assert.deepStrictEqual(fs.readdirSync(shots), ['WoWScrnShot_010126_999999.png']);
 	fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+// The game's band at 1920x1080 drawn here as Live.lua draws it (header row, then the payload row by row, 4 px cells
+// over a black band), over a world that stays visible below: decode finds it with no band height in the header.
+test('live: a band data frame at 1920x1080 reads back', () => {
+	const W = 1920, H = 1080, CELL = 4, cols = W / CELL, MAGIC = [7, 0, 7, 0, 1, 2, 4, 7];
+	const payload = Buffer.from(Array.from({ length: 1260 }, (_, i) => (i * 37 + 11) & 255)); // one full band
+	const pack = (out, buf) => {
+		for (let i = 0; i < buf.length; i += 3) {
+			const x = (buf[i] << 16) | ((buf[i + 1] || 0) << 8) | (buf[i + 2] || 0);
+			for (let k = 7; k >= 0; k--) out.push((x >> (3 * k)) & 7);
+		}
+	};
+	const head = Buffer.alloc(18);
+	head[0] = 1; head[1] = 1; head[2] = 0; head.writeUInt16BE(cols, 3); head.writeUInt16BE(42, 5); head[7] = 0; head[8] = 1;
+	head.writeUIntBE(payload.length, 9, 3); head.writeUInt32BE(adler(payload), 12); head.writeUInt16BE(3, 16);
+	const values = [...MAGIC];
+	pack(values, head);
+	while (values.length < cols) values.push(0);
+	pack(values, payload);
+	const rows = Math.ceil(values.length / cols);
+	assert.strictEqual(rows, 8, 'a full band is 8 rows');
+	const data = Buffer.alloc(W * H * 3);
+	for (let p = 0; p < W * H; p++) { data[p * 3] = 30; data[p * 3 + 1] = 60; data[p * 3 + 2] = 90; }
+	data.fill(0, 0, W * rows * CELL * 3); // the black band
+	values.forEach((v, i) => {
+		const x0 = (i % cols) * CELL, y0 = Math.floor(i / cols) * CELL;
+		for (let y = y0; y < y0 + CELL; y++) {
+			for (let x = x0; x < x0 + CELL; x++) {
+				const p = (y * W + x) * 3;
+				data[p] = v & 1 ? 255 : 0; data[p + 1] = v & 2 ? 255 : 0; data[p + 2] = v & 4 ? 255 : 0;
+			}
+		}
+	});
+	const d = decode(png.read(png.write({ w: W, h: H, bpp: 3, data })));
+	assert.deepStrictEqual([d.kind, d.cols, d.number, d.frame, d.frames, d.boot], [1, cols, 42, 0, 1, 3]);
+	assert.ok(d.payload.equals(payload));
 });

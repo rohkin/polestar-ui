@@ -1,6 +1,7 @@
 --@ title: Micro menu: Edit Mode
 --@ roots: MicroMenuContainer
 --@ stubs: stub_micromenu.lua
+--@ saved: PolestarUIDB = { hoverBars = false }
 -- Edit Mode's micro menu settings stay the game's: Size 80% and the vertical orientation. Our textures hang on the buttons, so they follow; leaving Edit Mode repaints the hairlines one pixel at the new scale. Nothing of ours moved, scaled, hid or wrote a key on the container, the menu, a button or its art (the stub's guards).
 stub.editMicroMenu({ size = 80, vertical = true })
 stub.advance(0.1)

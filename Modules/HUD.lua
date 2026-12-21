@@ -322,7 +322,9 @@ function H.Text(parent, role, color, layer)
 	local fs = parent:CreateFontString(nil, layer or "OVERLAY")
 	W.Painter(fs, function(s)
 		local path, size = Theme.FontSpec(role or "body")
-		Theme.SetFace(s, path, size, "OUTLINE")
+		-- H.SetFace: these take secret values (CLIENT.md rule 22); Polestar's
+		-- next-frame retry compares the text and errors on one.
+		H.SetFace(s, path, size, "OUTLINE")
 		s:SetShadowOffset(1, -1)
 		s:SetShadowColor(0, 0, 0, 1)
 	end)
@@ -413,8 +415,8 @@ function H.Own(look)
 	return o and o.override and o or nil
 end
 
--- Whether a window head's band and rim show (H.PaintHead; the unit frames'
--- stars): an element's own override's, else Polestar's (ui.band, ui.rim).
+-- Whether a window head's band and rim show (H.PaintHead): an element's own
+-- override's, else Polestar's (ui.band, ui.rim).
 -- Only an element's override holds them (H.Seed).
 function H.Band(look)
 	local o = H.Own(look)
@@ -482,6 +484,20 @@ function H.Edge(look)
 	local r, g, b, a = Theme.Color("windowBorder")
 	local cap = look and look.cap
 	return shown, r, g, b, a, math.max(1, math.min(n, cap or n))
+end
+
+-- A quieter edge (the unit frames but the target's, focus's and bosses'):
+-- the guide window's rule between its parts (the `divider` wash) at the
+-- look's border size, shown while its border is; an override's own colour
+-- (a colour picked, or Accent border) still wins, and its Hairlines
+-- strength scales the wash. -> shown, r, g, b, a, n (as H.Edge)
+function H.QuietEdge(look)
+	local shown, r, g, b, a, n = H.Edge(look)
+	local o = H.Own(look)
+	if o and (o.borderColor or o.borderAccent) then return shown, r, g, b, a, n end
+	r, g, b, a = Theme.Wash("divider")
+	a = math.min(1, (a or 1) * (o and o.hairline or 1))
+	return shown, r, g, b, a, n
 end
 
 -- Hairlines `e` (ns.Hairlines) as the HUD's edge, while `on` and the border is.
@@ -677,17 +693,24 @@ function H.PaintHead(h, on, k)
 	end
 end
 
--- `flat`: a tint without the glow (the player's own combat edge). A tint
--- shows with the border off; `g.look`: its group and cap (H.Edge).
+-- `flat`: a tint without the glow (the unit frames' cues). A tint
+-- shows with the border off; `g.look`: its group and cap (H.Edge);
+-- `g.quiet`: untinted, the quieter divider-tone edge (H.QuietEdge).
+-- `thick`: a tint at least that many pixels (an aggro edge).
 -- Untinted, Polestar's window shadow round it (a tint, flat too, has none).
-function H.PaintGround(g, alpha, r, gr, b, a, flat)
+function H.PaintGround(g, alpha, r, gr, b, a, flat, thick)
 	local br, bg, bb = Theme.Color("bg")
 	g.fill:SetVertexColor(br, bg, bb, alpha)
 	g.fill:SetShown(alpha > 0)
 	local tinted = r ~= nil and not flat
-	local shown, er, eg, eb, ea, n = H.Edge(g.look)
+	local shown, er, eg, eb, ea, n = (g.quiet and H.QuietEdge or H.Edge)(g.look)
 	H.PaintShadow(g.shadow, r == nil, alpha, g.look)
-	if r then shown = true else r, gr, b, a = er, eg, eb, ea end
+	if r then
+		shown = true
+		if thick then n = math.max(n, thick) end
+	else
+		r, gr, b, a = er, eg, eb, ea
+	end
 	ns.PaintHairlines(g.edges, shown, r, gr, b, a, n)
 	-- Strongest at the frame, clear at the far edge.
 	local clear = CreateColor(r, gr, b, 0)

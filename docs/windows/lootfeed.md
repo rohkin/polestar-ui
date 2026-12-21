@@ -11,9 +11,8 @@ default; a HUD switch (`/pui lootfeed`). The user asked for it directly
 DaylightUI_QoL, whose own loot feed draws the same, the clash prompt asks
 which to keep (`ns.CLASHES`).
 
-**Sources.** It only listens, on its own frame; no chat frame or filter is
-touched, so every chat line stays (and other chat addons see them as
-before).
+**Sources.** It listens on its own frame; no chat frame is touched. Every
+chat line stays but in the loot window (below).
 - `CHAT_MSG_LOOT`: the player's own lines only, matched against the client's
   own strings turned into anchored patterns, the multiple-count form first
   (`LOOT_ITEM_SELF_MULTIPLE`, `LOOT_ITEM_SELF`, `LOOT_ITEM_PUSHED_SELF*`,

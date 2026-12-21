@@ -29,7 +29,7 @@ assert(PolestarUIDB.unitPlacement.target == "editmode" and uf.Placement("target"
 assert(not mv.specs.PolestarUITargetFrame.enabled() and mv.specs.PolestarUIPlayerFrame.enabled(), "boxes")
 local function onBox()
 	local s = TargetFrame.Selection
-	return select(4, T:GetPoint(1)) == s:GetLeft() and select(5, T:GetPoint(1)) == s:GetTop() - (s:GetHeight() - 40) / 2 and T:GetWidth() == s:GetWidth() and T:GetHeight() == 40
+	return select(4, T:GetPoint(1)) == s:GetLeft() + (s:GetWidth() - 220) / 2 and select(5, T:GetPoint(1)) == s:GetTop() - (s:GetHeight() - 32) / 2 and T:GetWidth() == 220 and T:GetHeight() == 32
 		and near(T:GetScale(), s:GetEffectiveScale() / UIParent:GetEffectiveScale())
 end
 assert(onBox(), "not on the stock box")
@@ -43,7 +43,7 @@ ns.SetPlaceScale("PolestarUITargetFrame", 1)
 -- Back on Polestar: its own place, our size.
 by.set("polestar")
 local _, x2, y2 = stub.placeOf(T)
-assert(near(x2, x) and near(y2, y) and T:GetHeight() == 40 and T:GetScale() == 1 and PolestarUIDB.unitPlacement.target == nil, "not back at its place")
+assert(near(x2, x) and near(y2, y) and T:GetHeight() == 32 and T:GetScale() == 1 and PolestarUIDB.unitPlacement.target == nil, "not back at its place")
 -- In combat: waits for the fight's end.
 stub.inCombat = true
 stub.fire("PLAYER_REGEN_DISABLED")

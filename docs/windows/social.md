@@ -22,7 +22,8 @@ Nothing Lost Rule, said in the "..." menu). `M.stock()` answers
   (the stock has no sub-tabs). The player's name leads the band's subtitle.
   The Battle.net status is a chip at the footer's left (after a left footer
   button): the presence as a dot, the BattleTag in Small textDim ("Battle.net
-  offline" when disconnected). The chip is a button (the stock BattleNetBar): its menu sets Online,
+  offline" when disconnected; the chip is as wide as that text, up to the
+  footer's free room). The chip is a button (the stock BattleNetBar): its menu sets Online,
   Away, Busy or Appear offline (`C_BattleNet.SetAFK`/`SetDND`/
   `SetAppearOffline`) copies the BattleTag (a modal with it selected), sets the
   broadcast (the stock broadcast box: the current message to edit, 127
@@ -41,14 +42,15 @@ Nothing Lost Rule, said in the "..." menu). `M.stock()` answers
   the stock list's: Status (Online, Away, Busy, Offline, In Queue, Available
   For Queue), then the Interests and Roles tags this game type supports (no
   Delves on Forever), and Clear filters; a pick keeps it open; the tooltip
-  counts the picks ("Filter (2 on)"). Presence and tags filter from the
+  counts the picks ("Filter (2 on)"). The button is disabled (with a reason)
+  where there is nothing to search: an empty list, or the raid's groups. Presence and tags filter from the
   friends' own data, as the stock search reads them (any checked status, then
   any checked tag); WoW friends stay only for the presence filters. In Queue
   and Available For Queue are on no friend's data: the restricted
   `C_BattleNet.SearchFriends` answers them, called only from the pick's
   click, and that answer holds until the next pick.
-- **Friends:** the stock list's folding groups "Favorites 2/5" and "Friends 9/54" (online of
-  shown), Battle.net favorites, then online Battle.net and WoW friends, then
+- **Friends:** the stock list's folding groups "Favorites · 2 of 5 online" and "Friends · 9 of 54
+  online" (of those shown; the Allies groups read the same), Battle.net favorites, then online Battle.net and WoW friends, then
   offline ones. Rows as Polestar's Characters page (`Alts/View.lua`) lays
   its characters: each a card of its own (`W.Fill` "panel", `W.Hover`) 44
   tall with a 4 gap, text inset 14, group headings plain on the ground with
@@ -57,8 +59,9 @@ Nothing Lost Rule, said in the "..." menu). `M.stock()` answers
   colour, legible; offline in textMuted), a favorite's star after it (the
   stock atlases `friends-icon-favorites`, `-dis` offline). Under it, Small
   textDim: "Thessaly · Lvl 26 Druid" with the class in class colour; one
-  line sits centred. A second column from the middle, Small: where they
-  are ("Darkshore"), the rich presence out of WoW, "Last online 3 days
+  line sits centred. A second column from 58% of the width (the class line
+  gets the room, the zone truncates first and is whole in the row's tooltip),
+  Small: where they are ("Darkshore"), the rich presence out of WoW, "Last online 3 days
   ago" offline (textMuted). Fixed slots at the right: the
   friend's client icon as the stock card sets it
   (`C_Texture.SetTitleIconTexture`, `Enum.TitleIconVersion.Small`; faded

@@ -13,7 +13,8 @@ local function refresh() if ns.RefreshCharacter then ns.RefreshCharacter() end e
 -- shows n rows (made with new(row) as needed) and returns them.
 local function listPane(parent)
 	local sf = W.Scroll(parent)
-	sf:SetAllPoints(parent)
+	sf:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+	sf:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 12) -- a pad above the drawer's foot
 	sf.Child:SetWidth(PANE_W - 4)
 	sf.Panel = W.RowPanel(sf.Child)
 	sf.Panel:SetPoint("TOPLEFT", sf.Child, "TOPLEFT", 24, 0)

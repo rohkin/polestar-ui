@@ -42,8 +42,8 @@ the chat frame: "Guild chat" opens its edit box on `/g`.
   a page saying so, and that Guild Finder is on the game's window.
 - **Band:** the guild's name (Display); under it, one line, "Officer · 9 members".
 - **Tab row:** it holds no tabs; it shows on every page (`psKeepTabRow`) so content starts at one y. At its left,
-  the page's fact (`f.psOnline`): "6 online" (Roster), "3 news items", "2 perks · 3 rewards", "4 events", the
-  week's challenges. On the Roster and News, at its right end,
+  the page's fact (`f.psOnline`): "3 news items" or "No news" (the message of the day and events are not counted), "2 perks · 3 rewards", "4 events", the
+  week's challenges; none on the Roster (its strip has the online count) and none on Info without challenges. On the Roster and News, at its right end,
   a search ("Search": name, zone,
   rank, note) and a Filter icon at its right end: Show offline members (the stock check box;
   CVar `communitiesShowOffline`) and the stock column dropdown's choices that
@@ -53,7 +53,7 @@ the chat frame: "Guild chat" opens its edit box on `/g`.
 - **Roster:** the stock columns, each header a sort button as stock
   (`SortByColumnIndex`: a second click reverses; ours sorts A to Z and low to
   high first, ties in the stock order; zone puts online members by zone, then
-  offline ones by last online): Level, class icon, Name (class colour; textMuted offline),
+  offline ones by last online): Level, class icon (no header text: the 32 wide column's tooltip says "Class"), Name (class colour; textMuted offline; 140 wide, Rank 120, Zone 140, Note takes the rest),
   Zone ("Last online 3 days ago" / "Mobile" as the stock column), Rank, Note,
   then the chosen extra column. The default order is the stock one
   (`CommunitiesUtil.SortMemberInfo`: presence, level, rank, name). Professions
@@ -105,7 +105,7 @@ the chat frame: "Guild chat" opens its edit box on `/g`.
   cost in coins red when short; item tooltip, shift-click links).
 - **Log:** the stock guild log (`QueryGuildEventLog`, `GetGuildEventInfo`),
   newest first: invites, joins, promotions, demotions, removals, leaves, each
-  with how long ago.
+  with how long ago in a narrow right-aligned column ("5 h", "3 d", "1 mo"); the row's tooltip has the full line and time.
 - **Footer** (every page): "Leave guild" (danger, confirm; greyed for the
   guild master, who must pass leadership first, as the stock menu hides it),
   then "Guild chat" (`/g`; greyed without `C_GuildInfo.CanSpeakInGuildChat`),

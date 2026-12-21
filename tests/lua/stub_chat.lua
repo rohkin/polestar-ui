@@ -305,21 +305,28 @@ local function makeEditBox(f)
 	return e
 end
 
+-- ChatFrameFilters.lua: one filter per callback (ChatFrame_AddMessageEventFilter
+-- is its deprecated name), called only while every argument is accessible.
 local filters = {}
 function ChatFrame_AddMessageEventFilter(event, fn)
 	filters[event] = filters[event] or {}
+	for _, f in ipairs(filters[event]) do if f == fn then return end end
 	table.insert(filters[event], fn)
 end
+ChatFrameUtil.AddMessageEventFilter = ChatFrame_AddMessageEventFilter
 
 -- A chat event as ChatFrame_MessageEventHandler shows it: through the
--- filters (a filter may drop it or hand back new text), then AddMessage.
+-- filters (a filter may drop it or hand back new text), then AddMessage;
+-- with no sender (a loot, money or skill line) the text as it is.
 function stub.chatEvent(frame, event, msg, sender)
 	for _, fn in ipairs(filters[event] or {}) do
-		local drop, new = fn(frame, event, msg, sender)
-		if drop then return end
-		msg = new or msg
+		if not (issecretvalue and (issecretvalue(msg) or issecretvalue(sender))) then
+			local drop, new = fn(frame, event, msg, sender)
+			if drop then return end
+			msg = new or msg
+		end
 	end
-	frame:AddMessage(string.format("[%s] says: %s", sender, msg), 1, 1, 1)
+	frame:AddMessage(sender and string.format("[%s] says: %s", sender, msg) or msg, 1, 1, 1)
 end
 
 -- Opening a chat line, as ChatFrameUtil.ActivateChat: shown, at full alpha, focused, its focus art on.
@@ -419,6 +426,20 @@ local function makeChat(id, name)
 	function f.ContainsChannel(self, ch) for _, c in ipairs(self.channelList) do if c == ch then return true end end return false end
 	if id == 1 then
 		for _, ev in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM" }) do f:RegisterEvent(ev) end
+	end
+	-- Message groups (ChatFrameMixin:AddMessageGroup and the rest): kept in
+	-- messageTypeList, each group's events registered (only the ones scenes ask about).
+	local GROUP_EVENTS = { LOOT = { "CHAT_MSG_LOOT" }, MONEY = { "CHAT_MSG_MONEY" }, COMBAT_FACTION_CHANGE = { "CHAT_MSG_COMBAT_FACTION_CHANGE" },
+		COMBAT_XP_GAIN = { "CHAT_MSG_COMBAT_XP_GAIN" }, SKILL = { "CHAT_MSG_SKILL" }, CURRENCY = { "CHAT_MSG_CURRENCY" }, COMBAT_HONOR_GAIN = { "CHAT_MSG_COMBAT_HONOR_GAIN" } }
+	f.messageTypeList = id == 1 and { "SAY", "GUILD", "SYSTEM", "LOOT", "MONEY", "COMBAT_FACTION_CHANGE", "COMBAT_XP_GAIN", "SKILL" } or {}
+	function f.ContainsMessageGroup(self, g) for _, v in ipairs(self.messageTypeList) do if v == g then return true end end return false end
+	function f.AddMessageGroup(self, g)
+		table.insert(self.messageTypeList, g)
+		for _, ev in ipairs(GROUP_EVENTS[g] or {}) do self:RegisterEvent(ev) end
+	end
+	function f.RemoveMessageGroup(self, g)
+		for i = #self.messageTypeList, 1, -1 do if self.messageTypeList[i] == g then table.remove(self.messageTypeList, i) end end
+		for _, ev in ipairs(GROUP_EVENTS[g] or {}) do self:UnregisterEvent(ev) end
 	end
 	function f.GetNumMessages(self) return #self.history end
 	function f.GetMaxLines() return 128 end
@@ -770,6 +791,41 @@ end
 
 -- A whisper in its own window: docked, not selected, the first time a new frame.
 local maxTemp = 11
+-- A new window of the player's (FCF_OpenNewWindow): the next free id under
+-- the whisper windows' (3..10), no groups with noDefaultChannels, docked and
+-- selected; nil when all are used (stub.chatWindowsFull). FCF_UnDockFrame,
+-- FCF_SetTabPosition and FCF_SavePositionAndDimensions as stub.undockChat
+-- does it and the client saves it (stub.savedChat[id] = {x, y, w, h}).
+stub.savedChat = {}
+function FCF_OpenNewWindow(name, noDefaultChannels)
+	if stub.chatWindowsFull then return nil end
+	local id = 3
+	while _G["ChatFrame" .. id] and _G["ChatFrame" .. id]:IsShown() do id = id + 1 end
+	if id > 10 then return nil end
+	local f = makeChat(id, name)
+	if not noDefaultChannels then f:AddMessageGroup("SAY") end
+	stub.dockDynamic(_G[f:GetName() .. "Tab"], tabs[#tabs - 1])
+	f:Show()
+	return f, id
+end
+function FCF_UnDockFrame(f)
+	if f == ChatFrame1 or not f.isDocked then return end
+	local t = _G[f:GetName() .. "Tab"]
+	f.isDocked = nil
+	t:SetParent(UIParent)
+	t:SetFrameStrata("MEDIUM")
+	t:SetAlpha(1)
+end
+function FCF_SetTabPosition(f)
+	local t = _G[f:GetName() .. "Tab"]
+	t:ClearAllPoints()
+	t:SetPoint("BOTTOMLEFT", f.Background, "TOPLEFT", 2, 0)
+	t.y, t.dynamic = nil, nil
+end
+function FCF_SavePositionAndDimensions(f)
+	stub.savedChat[f:GetID()] = { f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight() }
+end
+
 function FCF_OpenTemporaryWindow(chatType, chatTarget, source, select)
 	local f = makeChat(maxTemp, chatTarget)
 	maxTemp = maxTemp + 1

@@ -10,8 +10,9 @@ stub.unitWatch()
 local P, T, F = PolestarUIPlayerFrame, PolestarUITargetFrame, PolestarUIFocusFrame
 local function on(f, stock)
 	local _, _, _, x, y = f:GetPoint(1)
-	return x == stock.Selection:GetLeft() and y == stock.Selection:GetTop() - (stock.Selection:GetHeight() - 40) / 2
-		and f:GetWidth() == stock.Selection:GetWidth() and f:GetHeight() == 40 and f:GetScale() == stock:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	local w, h = PolestarUI.modules.unitframes.Size(f.spec.group) -- centred on the box at its own size
+	return x == stock.Selection:GetLeft() + (stock.Selection:GetWidth() - w) / 2 and y == stock.Selection:GetTop() - (stock.Selection:GetHeight() - h) / 2
+		and f:GetWidth() == w and f:GetHeight() == h and f:GetScale() == stock:GetEffectiveScale() / UIParent:GetEffectiveScale()
 end
 -- Edit Mode opens: the game's boxes show on the stock frames, which still stand where ours are.
 stub.enterEditMode()
@@ -37,7 +38,7 @@ stub.applyLayout({ [PlayerFrame] = { 260, 760, 1 }, [FocusFrame] = { 900, 400, 0
 stub.advance(0.1)
 assert(on(P, PlayerFrame) and on(F, FocusFrame) and F:GetScale() == 0.8, "layout switch followed")
 -- The targets of target follow their stock frames, which hang off the target and focus.
-assert(select(4, PolestarUITargetToT:GetPoint(1)) == TargetFrameToT:GetLeft(), "target of target follows")
+assert(select(4, PolestarUITargetToT:GetPoint(1)) == TargetFrameToT:GetLeft() + (TargetFrameToT:GetWidth() - 110) / 2, "target of target follows")
 -- Edit Mode open again for the picture: the boxes over ours.
 stub.applyLayout({ [TargetFrame] = { 560, 760, 1 } })
 stub.advance(0.1)

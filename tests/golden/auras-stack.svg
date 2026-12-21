@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="236" viewBox="0 0 340 236">
+<title>Buffs and debuffs: long buffs folded into a stack</title>
+<defs>
+<radialGradient id="bg" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#2a2e36"/><stop offset="1" stop-color="#121418"/></radialGradient>
+<path id="gInter-Mediumttf-1346" d="M114 -290L114 -474L756 -1490L1038 -1490L1038 -484L1234 -484L1234 -290L1038 -290L1038 0L819 0L819 -290ZM821 -484L821 -1219L809 -1219L352 -496L352 -484Z"/>
+<path id="gInter-Mediumttf-1347" d="M607 20Q468 20 359 -33Q250 -86 185.5 -179Q121 -272 116 -390L338 -390Q346 -294 423 -233Q500 -172 607 -172Q734 -172 816.5 -258Q899 -344 899 -478Q899 -568 860 -639Q821 -710 753 -750.5Q685 -791 597 -791Q529 -791 461 -767.5Q393 -744 352 -707L142 -737L225 -1490L1048 -1490L1048 -1295L416 -1295L369 -879L377 -879Q421 -923 493.5 -950.5Q566 -978 650 -978Q786 -978 892.5 -914Q999 -850 1060.5 -738Q1122 -626 1122 -482Q1122 -337 1056 -223.5Q990 -110 873.5 -45Q757 20 607 20Z"/>
+<path id="gInter-Mediumttf-1777" d=""/>
+<path id="gInter-Mediumttf-871" d="M549 23Q367 23 247.5 -55.5Q128 -134 98 -283L305 -326Q350 -155 551 -155Q658 -155 720.5 -199.5Q783 -244 783 -306Q783 -412 626 -447L438 -490Q130 -559 130 -799Q130 -899 185.5 -974Q241 -1049 338.5 -1090.5Q436 -1132 563 -1132Q744 -1132 847 -1054.5Q950 -977 986 -853L789 -810Q768 -869 716 -913.5Q664 -958 565 -958Q474 -958 413 -917Q352 -876 352 -813Q352 -757 392.5 -722.5Q433 -688 525 -667L705 -627Q1010 -558 1010 -325Q1010 -223 951.5 -144.5Q893 -66 789 -21.5Q685 23 549 23Z"/>
+<path id="gInter-Mediumttf-1345" d="M643 20Q492 20 374.5 -32Q257 -84 188.5 -176Q120 -268 116 -390L347 -390Q353 -291 437 -233.5Q521 -176 641 -176Q771 -176 855.5 -242.5Q940 -309 940 -417Q940 -528 855 -598.5Q770 -669 617 -669L490 -669L490 -855L617 -855Q740 -855 817.5 -919.5Q895 -984 895 -1091Q895 -1194 827 -1256.5Q759 -1319 645 -1319Q537 -1319 454 -1261.5Q371 -1204 367 -1102L147 -1102Q151 -1223 218.5 -1315Q286 -1407 398.5 -1458.5Q511 -1510 649 -1510Q792 -1510 897.5 -1454Q1003 -1398 1060 -1305.5Q1117 -1213 1117 -1104Q1117 -978 1047 -891.5Q977 -805 860 -774L860 -763Q1009 -740 1090 -644.5Q1171 -549 1171 -409Q1171 -285 1102.5 -188Q1034 -91 915 -35.5Q796 20 643 20Z"/>
+<path id="gInter-Mediumttf-1342" d="M685 -1490L685 0L459 0L459 -1283L449 -1283L95 -1025L95 -1254L421 -1490Z"/>
+<path id="gInter-Mediumttf-1343" d="M144 0L144 -165L650 -688Q766 -810 826 -895Q886 -980 886 -1078Q886 -1190 810.5 -1254.5Q735 -1319 622 -1319Q503 -1319 432 -1247.5Q361 -1176 361 -1056L142 -1056Q142 -1192 205 -1294.5Q268 -1397 377.5 -1453.5Q487 -1510 626 -1510Q768 -1510 875.5 -1454Q983 -1398 1044 -1302.5Q1105 -1207 1105 -1086Q1105 -1005 1074.5 -926.5Q1044 -848 967.5 -750Q891 -652 752 -512L460 -207L460 -195L1128 -195L1128 0Z"/>
+
+</defs>
+<rect width="100%" height="100%" fill="url(#bg)"/>
+<g transform="translate(0 0)">
+<rect x="278" y="28" width="30" height="30" fill="rgb(217,179,64)" fill-opacity="1"/>
+<g transform="translate(282.68 66.6) scale(0.004883)" fill="rgb(255,255,255)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="327.68" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1346" x="0"/><use href="#gInter-Mediumttf-1347" x="1344"/><use href="#gInter-Mediumttf-871" x="3125"/></g>
+<rect x="278" y="28" width="30" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="278" y="57" width="30" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="278" y="29" width="1" height="28" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="307" y="29" width="1" height="28" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<g transform="translate(298.48 54.32) scale(0.005859)" fill="rgb(255,255,255)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1345" x="0"/></g>
+<rect x="243" y="28" width="30" height="30" fill="rgb(77,166,179)" fill-opacity="1"/>
+<g transform="translate(248.82 66.6) scale(0.004883)" fill="rgb(255,255,255)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="327.68" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1342" x="0"/><use href="#gInter-Mediumttf-1343" x="850"/><use href="#gInter-Mediumttf-871" x="2658"/></g>
+<rect x="243" y="28" width="30" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="243" y="57" width="30" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="243" y="29" width="1" height="28" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="272" y="29" width="1" height="28" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="297" y="103" width="15" height="30" fill="rgb(24,29,45)" fill-opacity="0.94"/>
+<rect x="297" y="103" width="15" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="297" y="132" width="15" height="1" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="297" y="104" width="1" height="28" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<rect x="311" y="104" width="1" height="28" fill="rgb(255,255,255)" fill-opacity="0.1"/>
+<image x="299" y="106" width="11" height="11" preserveAspectRatio="none" opacity="1" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB30lEQVR4nO2UsUtCURTGzxCI4NAguIjgKEiDIG6CILgJQiCCoySBCI5tRUNbEDgYtDWE4FBjEUGNDUE09AcEF4I2ocXQvkMnut3utff06eQHP5Bzv/Od9+TcRyutNKvU1VYWXAhZWpYwLA56YGLAtTgtSghfA7tgZBn+zUg8axSkENgEL1MGm7C3SfMKIWVw72OwCfeWya/Uz4JNAsL7oir7ggVFz8sDeFk2v/hfTuW+bn6Z73qq2fdhtg+U62mV9xvh3Px//wkYGhLC93jb4XF9E5x3n7O0nga5hMOuEfoANi0+fVGdC8a9kqFndskl9bV4A8vbXYK8wx+31PPSY+YMlJeFhKkEbi0BpyA1pS8lHrOPs0rkV2iqg2dL4CGIar6o1Ewf99bJq2DOgDtwDBJavQPejPAh2BGGxhl7O1p/QjI5O0Muqd8fnjHYB2E5i4AD9fctTdgTkZ6wZIy18960B6iAdyPwFbQ1TxKcWAZzLan52tKrezi7QtMEQwwcWQY8gZrmy4FzIafVa+I1+zkzRl4FcxqcWYJuQNHiL8qZ6eeMNM0qNBfAtSW4DzaEvuWcewoUlBBWBY+WQSbsqdKihPAWUJbBXGvRMoRBIbAHPgT+HaJlC0PXGVppDn0CTPJ0x2veUrIAAAAASUVORK5CYII="/>
+<g transform="translate(301.74 129.32) scale(0.005859)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-1345" x="0"/></g>
+<g transform="translate(300.74 128.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1345" x="0"/></g>
+</g>
+</svg>

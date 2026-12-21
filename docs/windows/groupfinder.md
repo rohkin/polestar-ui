@@ -10,8 +10,7 @@ differs, "Built" wins. The live check results end the file.
   shift-click the Group Finder button."), `ns.Plain`, `ns.Compact`; the slim
   `ns.GameRail` (Listing: "Create a Listing" / "Edit Listing" while
   listed, redrawn on `LFG_LIST_ACTIVE_ENTRY_UPDATE`; Browse; Who); band
-  title `LFG_TITLE` as stock's modern style (`GROUP_FINDER` is "Dungeons &
-  Raids" live), subtitle "Level 42 Mage · <page fact>" with short facts only
+  title the page's name (the rail is icons only; as Legacy's), subtitle "Level 42 Mage · <page fact>" with short facts only
   ("3 chosen", "Listed: 3", "7 listings", "50 found": the band is narrow and
   cut longer ones in game); opens on the last page
   (`PolestarUIDB.groupFinderPage`).
@@ -35,9 +34,9 @@ differs, "Built" wins. The live check results end the file.
   activity tree (fold, tri-state group box, level colours, lock warning),
   playstyle and voice chat, solo roles (`C_LFGListRoles`) or the group role
   (`UnitSetRole` from the menu click) and Role Check, new player friendly;
-  "‹ Categories", the category's name and **"Ignore level ranges"** (the
-  CVar) on the tab row; new player friendly drops to its own line when the
-  role toggles reach it; Post
+  "‹ Categories" and the category's name on the tab row; **"Ignore level
+  ranges"** (the CVar) and new player friendly in one group from the left
+  pad after the roles, wrapping to a line of their own when the row is full; Post
   / Update from the click only (`CopyActiveEntryInfoToCreationFields` first
   on Update); after a post, Browse with what was posted picked
   (stock's `LFGParentFrame_SearchActiveEntry`), unsearched until Refresh: the
@@ -51,12 +50,13 @@ differs, "Built" wins. The live check results end the file.
   ends as failed after 10 s and Refresh always searches again (live, the
   page stuck on "Searching" with Refresh greyed); results sorted as stock under
   Groups / Solo Players headings, every member display type, tooltip,
-  selection for Send Message / Group Invite, right-click menu (whisper,
+  selection for Send Message (primary, rightmost) / Group Invite, right-click menu (whisper,
   invite, report); a dimmed row says why ("Delisted" on the row, "Not in
   your activity filter." in its tooltip); Unlist is the game's window.
 - **Who** (`GroupFinderWho.lua`): the query box and filter menu (class, race,
   zone, sort) on the tab row; `SendWho` from Enter or Search only; a card per
-  player (name, level, race, class; zone, guild) with an invite button, click
+  player (name, level, race, class; zone, guild) with an invite button (muted at rest, bright
+  on row hover), click
   to whisper, right-click the player menu; the "first 50 of n" note. No
   column switch (the stock column is fixed to zone on this client).
   `SetWhoToUi(true)` while the page shows.
@@ -118,7 +118,7 @@ comment) and the Who columns. The shell is `ns.Shell("PolestarUIGroupFinder",
     Listing" while listed (`LFG_LIST_TAB_1` / `LFG_LIST_EDIT`).
   - Browse (`INV_SideTab_GroupBrowsing_c60`, `LFG_LIST_TAB_2`).
   - Who (`INV_SideTab_WhoList_c60`, `LFG_LIST_TAB_3`).
-- **Band:** title "Group Finder". The subtitle starts with the subject,
+- **Band:** title the page's name ("Create a Listing", "Edit Listing", "Browse Groups", "Who"). The subtitle starts with the subject,
   then the page's fact: "Level 42 Mage · Listed for 3 activities", "Level 42
   Mage · 18 groups", "Level 42 Mage · 27 players found". The stock eye
   portrait animates while listed (`UpdateEyePortrait`). Ours leaves it out:

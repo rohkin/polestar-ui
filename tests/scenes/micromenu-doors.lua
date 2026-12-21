@@ -1,6 +1,7 @@
 --@ title: Micro menu: our doors
 --@ roots: MicroMenuContainer
 --@ stubs: stub_talents.lua, stub_micromenu.lua
+--@ saved: PolestarUIDB = { hoverBars = false }
 -- The talents door (Core.lua ns.Doors) over a restyled micro button: our secure button still lies above it, placed by position (not anchored: docs/CLIENT.md, rule 10), and opens ours on a click. While ours shows, the talents button wears the accent (its door's window), though the game never pushes it. The game's own window (a shift-click clicks the micro button from secure code; the game then pushes it) lights it too. The overlay holds the mouse, so the hover wash reads IsMouseOver.
 local Theme = Polestar.Theme
 stub.advance(0.1)

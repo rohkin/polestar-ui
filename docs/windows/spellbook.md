@@ -28,14 +28,13 @@ Talents window's.
   one runs. The menu opens again after each
   pick.
 - **Main column:** title "Spellbook", subtitle the character, then the count
-  ("Level 24 Mage · 12 spells.").
-  What a click does is in each row's tooltip. In the "..." menu, first: a disabled line saying the micro button's shift-click opens
-  the game's spellbook (for what other addons add to it, as What's
+  ("Level 24 Mage · 12 spells", no closing stop; the class name in its class colour, `ns.ClassText`).
+  What a click does is in each row's tooltip. In the "..." menu: what other addons add to it (as What's
   Training?'s tab) and, when that addon is loaded, "What's Training?" (its
   own window).
 - **Rows:** two columns, book order down the left, then the right; a 36px
   game icon on an inset well (`ns.ItemWell`), the name in Label, under it in
-  Small textDim: rank, cost, cast time ("Rank 3 · 195 Mana · Instant"),
+  Note (12) textDim: rank, cost, cast time ("Rank 3 · 195 Mana · Instant"),
   "Passive", or for a spell not learned yet "Learn at level 26" with the name
   in textMuted and the icon desaturated. With no second line the name sits on
   the well's middle. Lower ranks and flyouts follow the stock settings.

@@ -9,8 +9,9 @@ stub.advance(0.1)
 local Pet = PolestarUIPetFrame
 local function at() return select(4, Pet:GetPoint(1)), select(5, Pet:GetPoint(1)) end
 local x, y = at()
-assert(Pet:IsShown() and x == PetFrame.Selection:GetLeft(), "pet on its box")
-assert(Pet:GetHeight() == 24 and Pet.portrait:GetWidth() == 22, "slim and smaller: " .. Pet:GetHeight())
+local function left() return PetFrame.Selection:GetLeft() + (PetFrame.Selection:GetWidth() - 110) / 2 end -- centred on the box
+assert(Pet:IsShown() and x == left(), "pet on its box")
+assert(Pet:GetHeight() == 18 and Pet:GetWidth() == 110 and not Pet.portrait:IsShown(), "slim and smaller, no portrait: " .. Pet:GetHeight())
 assert(Pet.Name:GetText() == "Wolf", "the name on the bar")
 -- The game unanchors the pet frame (its managed container's ClearAllPoints
 -- before Layout, or no pet yet): it then reads as at its parent's corner.
@@ -50,5 +51,5 @@ still("vehicle left")
 stub.moveSystem(PetFrame, 320, 650)
 stub.fire("UNIT_PET", "player")
 stub.advance(0.1)
-assert(select(4, Pet:GetPoint(1)) == PetFrame.Selection:GetLeft(), "follows the box again")
+assert(select(4, Pet:GetPoint(1)) == left(), "follows the box again")
 stub.assertNoErrors()

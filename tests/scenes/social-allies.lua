@@ -31,7 +31,7 @@ assert(stub.invited == "Vessa-Realm" and stub.told == nil, "double-click")
 stub.RunScript(row("Orrin"), "OnClick", "RightButton")
 assert(stub.popup[1] == "RECENT_ALLY_OFFLINE" and stub.popup[2] == "Orrin-Realm", "menu")
 -- The stock tab's groups: Pinned, then the rest, online/total; Vessa wears the pin mark.
-assert(row("Pinned 1/1") and row("Recent allies 0/1"), "groups")
+assert(row("Pinned · 1 of 1 online") and row("Recent allies · 0 of 1 online"), "groups")
 assert(row("Vessa").Pin:IsShown() and row("Vessa").Pin.Icon.atlas == "friendslist-recentallies-pin-yellow" and not row("Vessa").Pin.Icon.desaturated, "pin mark")
 assert(row("Orrin").Pin.Icon.desaturated and row("Orrin").Pin:GetAlpha() < 1, "unpinned mark")
 assert(row("Vessa").Invite:IsShown() and row("Vessa").Pip:IsShown(), "invite and presence")
@@ -42,7 +42,7 @@ assert(tip:find("Vessa-Realm", 1, true) and tip:find("Level 23 Rogue", 1, true) 
 stub.RunScript(row("Vessa"), "OnLeave")
 -- A click on the pin pins or unpins at once; a pin near its end turns red.
 row("Orrin").Pin:Click()
-assert(stub.pinned[1] == "Player-MAGE-21" and stub.pinned[2] == true and row("Pinned 1/2"), "pin")
+assert(stub.pinned[1] == "Player-MAGE-21" and stub.pinned[2] == true and row("Pinned · 1 of 2 online"), "pin")
 assert(row("Orrin").Pin.Icon.atlas == "friendslist-recentallies-pin", "pin ending")
 -- The filter: Status and Categories (no Delves here), through the client's search.
 assert(f.psFilter:IsShown(), "no filter on recent allies")

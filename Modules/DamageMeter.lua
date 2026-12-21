@@ -84,10 +84,26 @@ local TYPE_NAMES = {
 	[T.EnemyDamageTaken or -1] = DAMAGE_METER_TYPE_ENEMY_DAMAGE_TAKEN,
 }
 local function typeName(t) return TYPE_NAMES[t] or "?" end
+-- A window with no rows says so in one muted line (refresh), in its type's words.
+local EMPTY = {
+	[T.DamageDone or -1] = "No damage yet", [T.Dps or -1] = "No damage yet", [T.DamageTaken or -1] = "No damage taken yet",
+	[T.EnemyDamageTaken or -1] = "No damage yet", [T.HealingDone or -1] = "No healing yet", [T.Hps or -1] = "No healing yet",
+	[T.Absorbs or -1] = "No absorbs yet", [T.Interrupts or -1] = "No interrupts yet", [T.Dispels or -1] = "No dispels yet",
+	[T.Deaths or -1] = "No deaths yet",
+	-- The game's own line: avoidable damage is counted only where it is active.
+	[T.AvoidableDamageTaken or -1] = DAMAGE_METER_AVOIDABLE_DAMAGE_NOT_ACTIVE,
+}
 local SHORT = { [S.Overall] = DAMAGE_METER_OVERALL_SESSION_SHORT, [S.Current] = DAMAGE_METER_CURRENT_SESSION_SHORT }
 
 M.NUMBERS = { { value = N.Minimal, text = "Minimal" }, { value = N.Compact, text = "Compact" }, { value = N.Complete, text = "Complete" } }
-M.VISIBILITY = { { value = V.Always, text = "Always" }, { value = V.InCombat, text = "In combat" }, { value = V.InGroup, text = "In a group" }, { value = V.Hidden, text = "Hidden" } }
+-- "Swap with the loot window" (SWAP, ours: no game value): shown in fights
+-- and SWAP_DELAY seconds after, the first window over the loot window
+-- (Chat.lua, ns.LootChat), which hides meanwhile; without a loot window,
+-- as In combat at its own place. AddOnSkins' embed on ElvUI's right chat, the player's pick (2026-12-17).
+local SWAP, SWAP_DELAY = "swap", 4
+M.SWAP = SWAP
+M.VISIBILITY = { { value = V.Always, text = "Always" }, { value = V.InCombat, text = "In combat" }, { value = V.InGroup, text = "In a group" },
+	{ value = SWAP, text = "Swap with the loot window" }, { value = V.Hidden, text = "Hidden" } }
 
 -- Our settings (PolestarUIDB.damagemeter; the damage meter tab), seeded once
 -- from the game's Edit Mode values (seed()).
@@ -96,6 +112,16 @@ local DEFAULTS = { rows = "lines", barHeight = 24, spacing = 4, textScale = 1, i
 
 local wins = {} -- index -> our window
 local started, on, dirty, timerTicker
+local swapping, swapTimer = false, nil -- Swap with the loot window: a fight, then SWAP_DELAY seconds
+-- The player's toggle (M.Toggle: key binding, /pui meter, the loot window's
+-- glyph, the meter's own): true shown, false hidden, whatever Visibility
+-- says, until the next fight starts or ends (in a raid: until toggled again
+-- or the raid is left); nil follows Visibility.
+local forced
+local raiding -- in a raid group: Swap keeps the meter in (the player's ask, 2026-12-19)
+-- Its key binding (Bindings.xml), in the game's Key Bindings under AddOns.
+BINDING_HEADER_POLESTARUI = "Polestar: UI"
+BINDING_NAME_POLESTARUI_DAMAGEMETER = "Show or hide the damage meter"
 
 local function db()
 	PolestarUIDB.damagemeter = PolestarUIDB.damagemeter or {}
@@ -251,10 +277,15 @@ local function newRow(parent)
 	r.bar:SetStatusBarTexture(Theme.Media("white"))
 	r.track = white(r.bar, "BACKGROUND", -8)
 	r.track:SetAllPoints(r.bar)
-	r.rank = text(r, "label", "textMuted")
-	r.who = text(r, "label", "text")
-	r.amount = text(r, "number", "text", "RIGHT")
-	r.aps = text(r, "label", "textMuted", "RIGHT")
+	-- The texts on a frame over the bar: on the row itself the bar (a child
+	-- frame) draws over them, and a slim bar's fill hid the names.
+	local over = CreateFrame("Frame", nil, r)
+	over:SetAllPoints(r)
+	over:SetFrameLevel(r.bar:GetFrameLevel() + 1)
+	r.rank = text(over, "label", "textMuted")
+	r.who = text(over, "label", "text")
+	r.amount = text(over, "number", "text", "RIGHT")
+	r.aps = text(over, "label", "textMuted", "RIGHT")
 	r.hover = white(r, "HIGHLIGHT")
 	r.hover:SetAllPoints(r)
 	r.hover:SetVertexColor(Theme.Wash("hover"))
@@ -267,7 +298,7 @@ local function newRow(parent)
 		local cr, cg, cb = Theme.Color("accent")
 		t:SetVertexColor(cr, cg, cb, YOU_WASH)
 	end)
-	r.youMark = white(r, "OVERLAY", 2)
+	r.youMark = white(over, "OVERLAY", 2)
 	r.youMark:SetWidth(2)
 	r.youMark:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 	r.youMark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
@@ -747,9 +778,9 @@ end
 -- Windows (DamageMeterSessionWindow)
 ---------------------------------------------------------------------------
 
-local refresh, apply, showWindow, hideWindow, menuType, menuSession, menuSettings
+local refresh, apply, showWindow, hideWindow, menuType, menuSession, menuSettings, swap
 
-local function canMove(w) return not w.data.locked and not w.data.nonInteractive end
+local function canMove(w) return not w.data.locked and not w.data.nonInteractive and not w.covering end
 
 -- Dropped: TOPLEFT off UIParent's BOTTOMLEFT, kept by ns.Place (dragged).
 local function dropped(w)
@@ -803,6 +834,10 @@ local function window(i)
 	w.minimize:SetPoint("RIGHT", head, "RIGHT", -(HEAD_PAD - 4), 0)
 	w.gear = glyph(head, "gear", 14, DAMAGE_METER_OPEN_SETTINGS, function(self) menuSettings(w, self) end)
 	w.gear:SetPoint("RIGHT", w.minimize, "LEFT", 0, 0)
+	-- Over the loot window: back to it (M.Toggle), left of the gear.
+	w.loot = glyph(head, "layers", 14, "Show the loot window", function() M.Toggle() end)
+	w.loot:SetPoint("RIGHT", w.gear, "LEFT", 0, 0)
+	w.loot:Hide()
 	w.session = CreateFrame("Button", nil, head)
 	w.session:SetSize(22, 22)
 	w.session:SetPoint("RIGHT", w.gear, "LEFT", 0, 0)
@@ -884,6 +919,7 @@ local function paintWindow(w)
 	ns.PaintHairlines({ w.rule }, true, Theme.Wash("divider"))
 	paintGlyph(w.minimize)
 	paintGlyph(w.gear)
+	paintGlyph(w.loot)
 	paintGlyph(w.grip)
 	w.session.hover:SetVertexColor(Theme.Wash("hover"))
 	w.typeBtn.chev:SetTexture(Theme.Media(Theme.Icon("chevron-down")))
@@ -941,7 +977,8 @@ function refresh(w)
 	local sources = session and session.combatSources or {}
 	local count = #sources
 	local l = w.list
-	sizeList(l, (d.h or 200) - HEAD - anchorList(l, w.body, 0, LIST_FOOT, o.rows) - LIST_FOOT)
+	local h = w.covering and w.coverH or d.h or 200
+	sizeList(l, h - HEAD - anchorList(l, w.body, 0, LIST_FOOT, o.rows) - LIST_FOOT)
 	local shown = fits(l, o)
 	l.offset = math.max(0, math.min(l.offset, count - shown))
 	-- The local player kept in view (the game's pinned LocalPlayerEntry):
@@ -965,7 +1002,8 @@ function refresh(w)
 		r:EnableMouse(not d.nonInteractive)
 	end
 	paintThumb(l, count, shown)
-	w.notActive:SetText(d.type == T.AvoidableDamageTaken and count == 0 and DAMAGE_METER_AVOIDABLE_DAMAGE_NOT_ACTIVE or "")
+	-- No rows: one muted line (the count is the list's length, clean in combat).
+	w.notActive:SetText(count == 0 and (EMPTY[d.type] or "Nothing yet") or "")
 	-- The breakdown follows its source (its index gives the GUID again once clean).
 	local f = w.fly
 	if f and f:IsShown() and f.source and f.index then
@@ -979,9 +1017,11 @@ end
 local function visible()
 	if not on then return false end
 	if C_DamageMeter.IsDamageMeterAvailable and not C_DamageMeter.IsDamageMeterAvailable() then return false end
+	if forced ~= nil then return forced end
 	local v = opt("visibility")
 	if v == V.Hidden then return false end
 	if v == V.InCombat then return inCombat() end
+	if v == SWAP then return swapping or raiding end
 	if v == V.InGroup then return IsInGroup() and true or false end
 	return true
 end
@@ -991,7 +1031,10 @@ function apply(w)
 	local d = w.data
 	local show = visible() and (w.index == 1 or d.shown) and true or false
 	w:SetShown(show)
-	if not show then return end
+	if not show then
+		if w.covering then w.covering = nil; w.place() end -- swapped out: back at its own place
+		return
+	end
 	-- Placed once shown (ns.Place places only an enabled piece; ours was off when made).
 	if not w.placed then
 		w.placed = true
@@ -1001,6 +1044,33 @@ function apply(w)
 	w.body:SetShown(not d.minimized)
 	if d.minimized then hideFlyout(w) end
 	w:SetSize(d.w or 300, d.minimized and HEAD or (d.h or 200))
+	-- Swapped in: the first window on the loot window's box (header to
+	-- ground), above its floating tab; back at its own place after.
+	local chat, top, foot = nil, nil, nil
+	if w.index == 1 and opt("visibility") == SWAP and ns.LootChat then chat, top, foot = ns.LootChat() end
+	if chat then
+		w.covering = true
+		-- The box: the ground's sides and foot (`foot`), up to the header's top
+		-- (`top`; our header is as wide as our ground, the stock tab narrower), so
+		-- the swap does not jump. Its height there (clean chat rects, each in its
+		-- own scale) for the rows that fit; its own d.h stays for its own place.
+		local ws = w:GetEffectiveScale()
+		local t, ft, b = top:GetTop(), foot:GetTop(), foot:GetBottom()
+		local ts, fs = top:GetEffectiveScale(), foot:GetEffectiveScale()
+		local lift = t and ft and (t * ts - ft * fs) / ws or 0
+		w.coverH = t and b and (t * ts - b * fs) / ws or nil
+		w:ClearAllPoints()
+		w:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, lift)
+		w:SetPoint("TOPRIGHT", foot, "TOPRIGHT", 0, lift)
+		if not d.minimized then w:SetPoint("BOTTOM", foot, "BOTTOM", 0, 0) end
+		local tab = _G[chat:GetName() .. "Tab"]
+		if tab then w:SetFrameLevel(math.max(w:GetFrameLevel(), tab:GetFrameLevel() + 5)) end
+	elseif w.covering then
+		w.covering = nil
+		w.place()
+	end
+	w.loot:SetShown(w.covering and true or false)
+	w.session:SetPoint("RIGHT", w.covering and w.loot or w.gear, "LEFT", 0, 0)
 	w.minimize.psIcon = d.minimized and "chevron-down" or "chevron-up"
 	paintGlyph(w.minimize)
 	local mouse = not d.nonInteractive
@@ -1207,6 +1277,62 @@ end
 -- Module
 ---------------------------------------------------------------------------
 
+-- The loot window's glyph (the meter's toggle) at its header's right end
+-- (the stock tab's right with the chat module off); made once the loot
+-- window exists, shown while ours is on. On the loot window: gone with it
+-- while the meter covers it (the meter's own glyph swaps back).
+local loot
+local function lootGlyph()
+	local f, top = nil, nil
+	if on and ns.LootChat then f, top = ns.LootChat() end
+	if not f then
+		if loot then loot:Hide() end
+		return
+	end
+	if not loot then
+		loot = glyph(f, "bolt", 14, "Show the damage meter", function() M.Toggle() end)
+		paintGlyph(loot)
+	end
+	if loot.psTop ~= top then
+		loot.psTop = top
+		loot:SetParent(f)
+		loot:ClearAllPoints()
+		-- Our header (Chat on): left of the window's fold button, which Chat puts at its right end.
+		local fold = f.buttonFrame and f.buttonFrame.minimizeButton
+		if top:GetObjectType() == "Texture" then
+			if fold then loot:SetPoint("RIGHT", fold, "LEFT", -2, 0) else loot:SetPoint("RIGHT", top, "RIGHT", -4, 0) end
+		else loot:SetPoint("LEFT", top, "RIGHT", 2, 0) end
+		local tab = _G[f:GetName() .. "Tab"]
+		if tab then
+			loot:SetFrameStrata(tab:GetFrameStrata())
+			loot:SetFrameLevel(tab:GetFrameLevel() + 2)
+		end
+	end
+	loot:Show()
+end
+
+-- Swap with the loot window: in at a fight's start, out SWAP_DELAY seconds
+-- after its end unless another began; the loot window hidden meanwhile.
+local function cover()
+	local on = visible() and opt("visibility") == SWAP and wins[1] and wins[1].covering or false
+	if ns.ChatCover then ns.ChatCover(on) end
+	lootGlyph()
+end
+function swap(fight)
+	if swapTimer then swapTimer:Cancel() swapTimer = nil end
+	if fight or opt("visibility") ~= SWAP then
+		swapping = fight and true or false
+		return
+	end
+	swapTimer = C_Timer.NewTimer(SWAP_DELAY, function()
+		swapTimer = nil
+		if inCombat() then return end
+		swapping = false
+		applyAll()
+		cover()
+	end)
+end
+
 local function onEvent(_, event, ...)
 	if event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" then
 		local t, id = ...
@@ -1221,7 +1347,20 @@ local function onEvent(_, event, ...)
 	elseif event == "CVAR_UPDATE" then
 		cvarChanged(...)
 	else -- combat, level, group: shown and timer
+		if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+			local fight, hid = event == "PLAYER_REGEN_DISABLED", forced == false
+			if not raiding then forced = nil end
+			swap(fight)
+			-- Hidden by the player through the fight: not back for the swap's delay after it.
+			if hid and not fight then
+				if swapTimer then swapTimer:Cancel() swapTimer = nil end
+				swapping = false
+			end
+		end
+		local raid = (IsInRaid and IsInRaid()) and true or false
+		if raid ~= raiding then raiding, forced = raid, nil end
 		for _, w in pairs(wins) do apply(w) end
+		cover()
 		tickTimer()
 	end
 end
@@ -1230,6 +1369,27 @@ local driver
 local EVENTS = { "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED", "DAMAGE_METER_RESET",
 	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_CHANGED", "GROUP_ROSTER_UPDATE", "CVAR_UPDATE" }
 
+-- The meter shown or hidden by the player, whatever Visibility says, until
+-- the next fight starts or ends (forced); with Swap, over the loot window.
+function M.Toggle()
+	if not started or not ns.Enabled(KEY) then ns.Say("The damage meter is off (/pui damagemeter on).") return end
+	local w = wins[1]
+	forced = not (w and w:IsShown())
+	if forced and swapTimer then swapTimer:Cancel() swapTimer = nil end
+	applyAll()
+	cover()
+	tickTimer()
+end
+M.Show = M.Toggle
+
+-- The loot window's box changed (Chat.lua made its header after ours swapped
+-- in on the stock tab): on the new box.
+function ns.LootChatChanged()
+	if not started then return end
+	applyAll()
+	cover()
+end
+
 function M.Apply()
 	if not started then return end
 	on = ns.Enabled(KEY)
@@ -1237,7 +1397,10 @@ function M.Apply()
 		if on then driver:RegisterEvent(e) else driver:UnregisterEvent(e) end
 	end
 	gameMeter(not on)
+	swapping = on and inCombat()
+	raiding = (IsInRaid and IsInRaid()) and true or false
 	applyAll()
+	cover()
 	tickTimer()
 end
 
@@ -1266,6 +1429,7 @@ function M.Enable()
 			paintWindow(w)
 			if w:IsShown() then refresh(w) end
 		end
+		if loot then paintGlyph(loot) end
 	end, true)
 	for _, w in pairs(wins) do paintWindow(w) end
 	M.Apply()

@@ -18,7 +18,7 @@ assert(stub.searchCategory == 1, "head category not set: " .. tostring(stub.sear
 local t = looks()
 assert(#t == 18 and t[1].psLook.visualID == 101 and t[1].Star:IsShown(), "favorite first: " .. #t)
 assert(t[1].psModel.psAppliedCamera == 201 and t[1].psModel.psSlot == "HEADSLOT", "camera or model setup")
-assert(f.psStatus:GetText() == "18 of 20 collected · Page 1 of 2", "status: " .. f.psStatus:GetText())
+assert(f.psStatus:GetText() == "18 of 20 appearances collected · Page 1 of 2", "status: " .. f.psStatus:GetText())
 local new, hidden
 for _, l in ipairs(t) do
 	if l.psLook.visualID == 102 then new = l end
@@ -82,7 +82,7 @@ f.Search:SetText("helm 12")
 stub.RunScript(f.Search, "OnTextChanged")
 assert(stub.transmogSearch[1] == "helm 12" and f.psStatus:GetText() == "Searching…" and #looks() == 0, "searching")
 stub.finishSearch(1)
-assert(#looks() == 1 and f.psStatus:GetText():find("Page 1 of 1", 1, true), "search result: " .. #looks())
+assert(#looks() == 1 and f.psStatus:GetText():find("1 shown", 1, true), "search result: " .. #looks())
 f.Search:SetText("")
 stub.RunScript(f.Search, "OnTextChanged")
 assert(stub.transmogSearch[1] == nil and #looks() == 18, "search cleared")

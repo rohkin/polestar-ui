@@ -11,7 +11,7 @@ local rows = setmetatable({}, { __index = function(_, id)
 		for _, r in ipairs({ c:GetChildren() }) do if r.psID == id and r:IsShown() then return r end end
 	end
 end })
-local invite, send = f.footerButtons.right[1], f.footerButtons.right[2]
+local send, invite = f.footerButtons.right[1], f.footerButtons.right[2]
 assert(invite.Label:GetText() == "Group Invite" and send.Label:GetText() == "Send Message", "footer")
 assert(not send:IsEnabled() and send.psReason == "Select a listing first.", "Send Message without a selection")
 -- The own listing and a delisted player take no click.

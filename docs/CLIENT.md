@@ -95,7 +95,20 @@ encounter, a keystone, a PvP match: `C_Secrets.ShouldAurasBeSecret()`) every
 `GetAuraDataByAuraInstanceID`, `GetAuraDuration`, ...: the
 `RequiresUnitAuraAccess` precondition) and `GameTooltip:SetUnitAuraBy...`
 from our code errors outright (3,937 "Auras cannot be accessed when secret
-while tainted" from Auras.lua). There is no addon path: show the game's
+while tainted" from Auras.lua). No addon code may read them then. The way to
+show a unit's auras in combat is the client's own container made for addons,
+`CustomAuraContainerTemplate` (`Blizzard_AuraContainer`; Modules/Auras.lua,
+the target's and focus's): `CreateFrame("AuraContainer", name, parent,
+"CustomAuraContainerTemplate")`, groups by filter string and candidate
+filters (`AddAuraGroup`), and the client reads, lays out and fills the
+buttons itself. Its buttons are denied to addon code while auras are secret
+(`DenyTaintedAccessWhenAurasAreSecret`): everything of a button (size,
+textures, the Cooldown, fonts, the pieces registered with `SetIcon`,
+`SetDurationCooldown`, `SetApplicationCount`, `AddDispelTypeTexture`) is
+set up in the group's `initializeFrame`, which the client calls before that
+restriction; a later repaint only out of combat while auras are not secret,
+in `pcall`. Anchor the container to a frame of ours, never ours to it (it
+sizes itself through `secretwrap`). Without the template: show the game's
 auras then, and read none (`secret()` in Auras.lua).
 
 The player's own name (`UnitName("player")`, `UnitPVPName`) is secret in
@@ -344,8 +357,25 @@ The player's click on a secure button of ours that clicks its own close button
 only for the gamepad) runs that as the game's code: the switch button does
 (Core.lua).
 
+**Exception, the map's head beside OpenMap** (`Addons/OpenMap.lua`,
+docs/addons.md "OpenMap"): on the stock map OpenMap shows, ours writes four
+anchors, nothing else of its geometry: the title spacer's bottom-right (67 ->
+96, in a post-hook on the spacer's `SetPoint`, inside the game's own
+`UpdateSpacerFrameAnchoring`, before its canvas fit), the nav bar's top-left
+and bottom-right (again after `Minimize`/`Maximize`), the quest log's
+top-right; all given back when switched off. Never in combat (the scroll
+container holds protected pins, rule 10), never in a battleground or arena
+(given back on the way in), never the canvas (`ScrollContainer`) or
+`WorldMapFrame`'s place, size or scale. Why: OpenMap #472 found that the
+map's anchors and scale written by addon code left its clicks tainted in a
+battleground (Report AFK from a group member's dot blocked) and stands down
+there itself; the spacer's anchor is one OpenMap already writes from its own
+code and the game writes again securely on every opening.
+
 **Caught by:** the map scenes' stub `WorldMapFrame` is only ever shown by the
 game's own bindings; only `worldmap-switch` hides it, by its close button.
+`stub_openmap.lua` errors on any place, size or scale of the map's frames
+from our code but those four anchors out of combat.
 
 ## 15. A stock frame other code writes into is restyled, never replaced
 
@@ -556,8 +586,10 @@ Out of combat, from our code, only:
   game's tooltip over ours, so every faded veil drops its mouse too.
 
 **Exception (the user's leave), the target's and focus's auras:** from
-`Modules/Auras.lua` only, out of combat and while auras are not secret
-(rule 3; given back on `PLAYER_REGEN_DISABLED`, before the lockdown),
+`Modules/Auras.lua` only, out of combat (the change; the veil holds through
+combat and secrecy while ours is the client's aura container, rule 3; with
+the fallback row of ours, read while auras are not secret, it is given back
+on `PLAYER_REGEN_DISABLED`, before the lockdown),
 `SetAlpha(0)` (and `SetAlpha(1)` to
 give it back) on `TargetFrame`'s and `FocusFrame`'s
 `TargetFrameContent.TargetFrameContentContextual.Auras`, the client's secure
@@ -567,8 +599,9 @@ buttons still took the mouse and showed the game's `AuraButtonTooltip`
 beside ours; off, it parses no aura and drops them. Nothing else of it: no
 `Hide`, no mouse call, no anchor, no key, nothing on its buttons (they are
 out of addon code's reach). Why: a
-row of ours under our own target and focus frames shows those auras in the
-HUD's look (`C_UnitAuras`, every value handed over unread), and the game's
+container of ours under our own target and focus frames shows those auras
+in the HUD's look (the client's `CustomAuraContainerTemplate`, rule 3; or
+a row of ours, every `C_UnitAuras` value handed over unread), and the game's
 container, which cannot be restyled, would show each a second time. Why it
 is safe: an alpha is a widget property, the game never writes or reads that
 container's alpha (`TargetFrame.lua`, `TargetFrameAuraContainer.lua`), its
@@ -607,8 +640,10 @@ frame (minimap, action bars) keeps rule 17.
 
 **Caught by:** the stub's aura container (`psStockAuras`) errors on every
 guarded call but `SetAlpha` out of combat, and on `SetEnabled` in combat (the `auras-target` scene veils
-it and switches it off, gives it back with either module off, as combat starts and while auras
-are secret; `stub_auras.lua` errors on every aura call while they are).
+it and switches it off, gives it back with either module off, holds it in combat and while auras
+are secret; `auras-target-fallback` gives it back as combat starts and while secret;
+`stub_auras.lua` errors on every aura call while they are, and its stand-in for the client's
+aura container on every touch of ours on a button while they are).
 `tests/lua/stub_unitframes.lua` errors on any of those calls
 on a stock unit frame from addon code, and on any move, size, show or
 attribute change of a protected frame in combat; the `unitframes-editmode`

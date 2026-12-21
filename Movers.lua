@@ -16,16 +16,21 @@ local active -- the layout key places are read from and written to
 
 -- The active Edit Mode layout's key: its name (a character's: with the
 -- character, whose names can repeat); nil before Edit Mode knows it.
+-- A layout's key from its name and type (Layouts.lua writes places under it).
+function ns.LayoutKey(name, layoutType)
+	local T = Enum and Enum.EditModeLayoutType
+	if T and T.Character and layoutType == T.Character then
+		name = name .. " (" .. tostring(ns.PlayerText(UnitName) or "?") .. "-" .. tostring(GetRealmName and GetRealmName() or "?") .. ")"
+	end
+	return name
+end
+
 local function layoutKey()
 	local E = EditModeManagerFrame
 	local info = E and E.GetActiveLayoutInfo and E:GetActiveLayoutInfo()
 	local name = info and info.layoutName
 	if type(name) ~= "string" or name == "" then return nil end
-	local T = Enum and Enum.EditModeLayoutType
-	if T and T.Character and info.layoutType == T.Character then
-		name = name .. " (" .. tostring(ns.PlayerText(UnitName) or "?") .. "-" .. tostring(GetRealmName and GetRealmName() or "?") .. ")"
-	end
-	return name
+	return ns.LayoutKey(name, info.layoutType)
 end
 
 local function copy(t)
@@ -233,6 +238,20 @@ local moveFns, moving, hookedRoot, hookedMode = {}, false, false, false
 function ns.OnMoveMode(fn) moveFns[#moveFns + 1] = fn end
 function ns.Moving() return moving end
 
+-- Dev only (the live bridge's tools/live/hud.lua): every sample and stand-in
+-- without the mode's boxes. The callbacks run as the mode opening would run
+-- them; off hands them the mode's own state. ns.ShowingAll() lets the unit
+-- frames stand in where the mode would not (party while raid-style, a group
+-- placed by Edit Mode). Out of combat only; nothing calls it in the addon.
+local showingAll = false
+function ns.ShowingAll() return showingAll end
+function ns.ShowAll(on)
+	if InCombatLockdown() then return false end
+	showingAll = on and true or false
+	for _, fn in ipairs(moveFns) do fn(showingAll or moving) end
+	return true
+end
+
 local function moveShown()
 	local root = _G.PolestarMovers
 	local on = root and root:IsShown() and true or false
@@ -258,6 +277,13 @@ local function hookMode()
 	if hookedMode or not (Movers and Movers.Unlock and C_AddOns.IsAddOnLoaded("Polestar_Options")) then return end
 	hookedMode = true
 	hooksecurefunc(Movers, "Unlock", hookRoot)
+	-- The root hangs on Polestar's layer; while the player has that hidden (Polestar's guide hidden) the root's
+	-- Show/Hide run no OnShow/OnHide, so the calls that end or begin a session check the shown state too.
+	-- A fight's pause (Polestar hides the root inside its own handler) has no call to hook: with the layer
+	-- hidden it is missed, with the layer shown the OnHide hook sees it. No polling.
+	for _, fn in ipairs({ "Unlock", "Lock", "Save" }) do
+		if Movers[fn] then hooksecurefunc(Movers, fn, moveShown) end
+	end
 	hookRoot()
 end
 

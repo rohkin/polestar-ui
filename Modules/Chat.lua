@@ -81,7 +81,9 @@ end
 -- (LOW strata, a level or two), so a ground of ours there covered the tabs.
 local HEADER = 32 -- a tab's band: all of its 32 (its whole clickable area), the label centred in it
 local LABEL_LIFT = 5 -- the stock label sits 5 low (CENTER 0,-5: centred in the old 22 band)
-local PAD = 6 -- room left of the text when the button strip is on the right
+-- Room between the text and our ground's edge on a side with no button strip, past the stock
+-- ground (2 off the text; on the right PAD + 2 more, the scroll bar's 8 inside): 8 and 10 in all.
+local PAD = 6
 
 -- The button frame's ground sits 1px off the window's, level with it, on
 -- the side FCF_SetButtonSide picked (re-placed from its hook).
@@ -100,7 +102,8 @@ local function place(f, l)
 		return
 	end
 	l.fill:SetPoint("TOPLEFT", left and side or bg, "TOPLEFT", left and 0 or -PAD, 0)
-	l.fill:SetPoint("BOTTOMRIGHT", left and bg or side, "BOTTOMRIGHT", 0, 0)
+	-- The text's side as a floating window's: PAD past the stock ground (and the scroll bar on the right).
+	l.fill:SetPoint("BOTTOMRIGHT", left and bg or side, "BOTTOMRIGHT", left and PAD + 2 or 0, 0)
 	-- The strip's own column: the guide's divider along its inner edge.
 	if l.seam then
 		l.seam:ClearAllPoints()
@@ -135,6 +138,10 @@ local FADE_IN, FADE_OUT = 0.15, 1 -- seconds: the game's fade-in, a calmer fade-
 -- Reduce motion).
 local HIDE_OUT, HIDE_IN = 0.6, 0.35
 local chrome, text = 1, 1
+-- The loot window while the damage meter covers it (ns.ChatCover): its own
+-- alpha 0 (its ground, floating header and shadow are its textures) and its
+-- tab's label gone; the rest of the chat as it was.
+local covered
 
 -- The warmth `w` (0 at rest, 1 warm) on a ground and its hairline (a
 -- texture's alpha is its vertex colour's: the whole alpha is set here), and
@@ -217,7 +224,11 @@ end
 local function float(f, l)
 	local on = ns.Enabled("chat") and not f.isDocked and f ~= _G.ChatFrame1 -- the first window's header is always the dock's
 	place(f, l) -- docked or floating: the strip kept or not
-	if on and not l.float and f:IsShown() then l.float = headed(f, l.fill, f) end
+	if on and not l.float and f:IsShown() then
+		l.float = headed(f, l.fill, f)
+		-- The damage meter swapped in before this header existed sits on the tab: on the header now.
+		if ns.LootChatChanged then ns.LootChatChanged() end
+	end
 	if not l.float then return end
 	paintHeader(l.float, on, l.warm)
 	local b = f.buttonFrame.minimizeButton
@@ -982,7 +993,7 @@ local function lines()
 		local f = _G[name]
 		if f and f.SetTimeVisible then
 			if f:GetTimeVisible() ~= t then f:SetTimeVisible(t) end
-			f:SetAlpha(on and text or 1)
+			f:SetAlpha(on and (f == covered and 0 or text) or 1)
 			local l = looks[f]
 			if not on and l and l.revealed then reveal(f, l, false) end
 		end
@@ -1053,6 +1064,133 @@ local function newLine(event, ...)
 	end
 end
 
+---------------------------------------------------------------------------
+-- The loot window (the player's pick, 2026-12-17: ElvUI's right-hand
+-- "Loot / Trade" chat, with the damage meter over it in fights as
+-- AddOnSkins' embed does; the meter's side is DamageMeter.lua's "Swap with
+-- the loot window"). Made once, on request (Settings, Chat): a game chat
+-- window of its own (FCF_OpenNewWindow, no default channels), off the dock,
+-- mirrored on the first window at the bottom right, taking the loot, money,
+-- currency, skill, XP, honour and reputation lines, which the other windows
+-- give up. All of it is the game's own chat settings, saved by the client
+-- (AddChatWindowMessages, SetChatWindowSavedPosition): the window stays the
+-- player's, closed or changed in the game's menus. A /reload ends the
+-- setup: our calls touched the chat frames' tables and the last active edit
+-- box, and the reload builds them again untainted from the saved settings.
+---------------------------------------------------------------------------
+local LOOT_GROUPS = { "LOOT", "MONEY", "CURRENCY", "SKILL", "COMBAT_XP_GAIN", "COMBAT_HONOR_GAIN", "COMBAT_FACTION_CHANGE" }
+
+-- The loot window: the one we made while it still takes loot lines, else
+-- one of the player's own (any window but the first taking them: an ElvUI
+-- one, a Loot tab of theirs), a floating shown one first; `any`: docked or
+-- closed too (else only shown and floating).
+local function takesLoot(f) return f and f ~= _G.ChatFrame1 and f.ContainsMessageGroup and f:ContainsMessageGroup("LOOT") end
+local function floats(f) return not f.isDocked and f:IsShown() end
+local function lootWindow(any)
+	local id = PolestarUIDB.lootChat
+	local f = id and _G["ChatFrame" .. id]
+	if not takesLoot(f) then
+		f = nil
+		for i = 2, NUM_CHAT_WINDOWS or 10 do
+			local o = _G["ChatFrame" .. i]
+			if takesLoot(o) and (floats(o) or any and not f) then
+				f = o
+				if floats(o) then break end
+			end
+		end
+	end
+	if not f or not any and not floats(f) then return nil end
+	return f
+end
+M.LootWindow = lootWindow
+
+-- The loot window and the box it shows in: its top (our floating header, else
+-- its tab) and its foot (our ground round it, else the stock ground: its sides
+-- and foot are the box's; the stock tab is narrower); nil without one.
+function ns.LootChat()
+	local f = lootWindow()
+	if not f then return nil end
+	local l = ns.Enabled("chat") and looks[f]
+	if l and l.float then return f, l.float.fill, l.fill end
+	return f, _G[f:GetName() .. "Tab"], l and l.fill or f.Background
+end
+
+-- The damage meter over the loot window (on) or gone (off). Handed back, the
+-- chat wakes (Chat hides): an idle chat would keep the window, its lines and
+-- its tab hidden until the mouse or a new talk line came (loot lines do not).
+function ns.ChatCover(on)
+	local f = on and lootWindow() or nil
+	if f == covered then return end
+	local old = covered
+	covered = f
+	for _, w in pairs({ old or false, f or false }) do
+		if w then
+			w:SetAlpha(w == covered and 0 or ns.Enabled("chat") and text or 1)
+			local t = looks[_G[w:GetName() .. "Tab"]]
+			if t then t.alpha = nil end -- the driver repaints its label
+		end
+	end
+	if old and not f and driver and ns.Enabled("chat") then wake() end
+end
+
+function M.MakeLootWindow()
+	if InCombatLockdown() then ns.Say("The loot window can be made after the fight.") return false end
+	-- One of the player's already (or ours from before): kept where it is,
+	-- given what it lacks; nothing to do, no reload.
+	local f = lootWindow(true)
+	local made = not f
+	if made then
+		f = FCF_OpenNewWindow(LOOT or "Loot", true)
+		if not f then ns.Say("Every chat window is in use: close one in the chat's tab menu, then try again.") return false end
+	end
+	PolestarUIDB.lootChat = f:GetID()
+	local missing = made or f.isDocked
+	for _, g in ipairs(LOOT_GROUPS) do if not f:ContainsMessageGroup(g) then missing = true end end
+	for _, name in ipairs(CHAT_FRAMES) do
+		local o = _G[name]
+		for _, g in ipairs(LOOT_GROUPS) do
+			if o and o ~= f and o.ContainsMessageGroup and o:ContainsMessageGroup(g) then missing = true end
+		end
+	end
+	if not missing then
+		ns.Say(("Your chat window \"%s\" is your loot window already: the damage meter can swap with it."):format(_G[f:GetName() .. "Tab"].Text:GetText() or ""))
+		return false
+	end
+	for _, name in ipairs(CHAT_FRAMES) do
+		local o = _G[name]
+		if o and o ~= f and o.RemoveMessageGroup then
+			for _, g in ipairs(LOOT_GROUPS) do o:RemoveMessageGroup(g) end
+		end
+	end
+	for _, g in ipairs(LOOT_GROUPS) do
+		if not f:ContainsMessageGroup(g) then f:AddMessageGroup(g) end
+	end
+	if not made and not f.isDocked then
+		if ns.Enabled("chat") then M.Apply() end
+		return true -- the player's own window, where they put it
+	end
+	local main = _G.ChatFrame1
+	M.PlaceLootWindow(f, main:GetWidth(), main:GetHeight(), math.max(8, main:GetLeft() or 40), main:GetBottom() or 40)
+	return true
+end
+
+-- The loot window (f, else the one there is) undocked at the bottom right, w x h, `inset` from the
+-- right edge and `bottom` up (UIParent's units): the main chat's mirror. Layouts.lua sets it with a layout.
+function M.PlaceLootWindow(f, w, h, inset, bottom)
+	f = f or lootWindow()
+	if not f or InCombatLockdown() then return false end
+	if f.isDocked then FCF_UnDockFrame(f) end
+	local k = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+	f:ClearAllPoints()
+	f:SetSize(w * k, h * k)
+	f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -inset * k, bottom * k)
+	f:Show()
+	FCF_SetTabPosition(f, 0)
+	FCF_SavePositionAndDimensions(f)
+	if ns.Enabled("chat") then M.Apply() end
+	return true
+end
+
 -- Our options (Settings.lua): nil sets the default again; applied live.
 M.Option = opt
 function M.SetOption(k, v)
@@ -1105,7 +1243,7 @@ function M.Enable()
 			text = t
 			for _, name in ipairs(CHAT_FRAMES) do
 				local f = _G[name]
-				if f then f:SetAlpha(t) end
+				if f then f:SetAlpha(f == covered and 0 or t) end
 			end
 		end
 		local hotNow = false
@@ -1132,8 +1270,12 @@ function M.Enable()
 				l.warm = w
 				local floats = not f.isDocked and f:IsShown()
 				if l.floats ~= floats then
+					local was = l.floats
 					l.floats = floats
 					float(f, l) -- pulled off the dock, shown floating or docked: its own header
+					-- A loot window docked, closed or floating again: the damage meter's swap follows it
+					-- (a covered window docked would stay at alpha 0 until the meter's next event).
+					if was ~= nil and ns.LootChatChanged and (f == covered or takesLoot(f)) then ns.LootChatChanged() end
 				end
 				if w ~= l.paint or c ~= l.chrome then
 					l.paint, l.chrome = w, c
@@ -1189,7 +1331,7 @@ function M.Enable()
 				local q = math.min(1, opt("chatRest") / OLD_REST)
 				local rest = l.sel and TAB_FAINT + (TAB_REST[true] - TAB_FAINT) * q or TAB_REST[false] * q
 				local w = over and 1 or wl and wl.paint or 0
-				local a = (rest + (1 - rest) * w) * (f:GetParent():GetEffectiveAlpha() or 1) * c
+				local a = (rest + (1 - rest) * w) * (f:GetParent():GetEffectiveAlpha() or 1) * c * (win and win == covered and 0 or 1)
 				if a ~= l.alpha then
 					l.alpha = a
 					f.Text:SetAlpha(a)

@@ -45,8 +45,8 @@
 <path id="gInter-Mediumttf-2" d="M51 0L581 -1490L861 -1490L1401 0L1154 0L1017 -393L431 -393L298 0ZM496 -583L950 -583L864 -829Q834 -918 799 -1035.5Q764 -1153 720 -1311Q676 -1151 641.5 -1032.5Q607 -914 579 -829Z"/>
 <path id="gInter-Mediumttf-849" d="M1118 418L898 418L898 -175L886 -175Q866 -139 829.5 -93Q793 -47 729 -12.5Q665 22 564 22Q428 22 322.5 -47Q217 -116 156.5 -246Q96 -376 96 -556Q96 -738 157 -867Q218 -996 323.5 -1064Q429 -1132 564 -1132Q668 -1132 732 -1097.5Q796 -1063 831.5 -1016.5Q867 -970 886 -936L904 -936L904 -1118L1118 -1118ZM612 -165Q752 -165 827 -274Q902 -383 902 -558Q902 -732 828 -838.5Q754 -945 612 -945Q515 -945 450.5 -894Q386 -843 353.5 -755.5Q321 -668 321 -558Q321 -447 354 -358Q387 -269 452 -217Q517 -165 612 -165Z"/>
 <path id="gInter-Mediumttf-1501" d="M125 371L213 -214L450 -214L285 371Z"/>
-<clipPath id="p0c0"><rect x="672" y="83.2" width="253.92" height="437.92"/></clipPath>
-<clipPath id="p0c1"><rect x="28.92" y="120.92" width="638.48" height="399.28"/></clipPath>
+<clipPath id="p0c0"><rect x="672" y="83.2" width="248.4" height="426.88"/></clipPath>
+<clipPath id="p0c1"><rect x="28.92" y="120.92" width="632.96" height="399.28"/></clipPath>
 <linearGradient id="p0g0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(230,186,102)" stop-opacity="0"/><stop offset="1" stop-color="rgb(230,186,102)" stop-opacity="0.18"/></linearGradient>
 <linearGradient id="p0g1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(230,186,102)" stop-opacity="0.18"/><stop offset="1" stop-color="rgb(240,214,163)" stop-opacity="0.9"/></linearGradient>
 <linearGradient id="p0g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(240,214,163)" stop-opacity="0.9"/><stop offset="1" stop-color="rgb(230,186,102)" stop-opacity="0.18"/></linearGradient>

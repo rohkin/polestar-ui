@@ -11,9 +11,11 @@ local PAGE, KEY = "Polestar: UI", "polestarui"
 local WINDOWS, HUD, ICONS, LAYOUT = "Windows", "HUD", "Icons", "Layout"
 -- The elements with a tab of their own (their options and their own look,
 -- ns.HUD's CHAT, METER and UNITS): module key (its hudLook group too), tab,
--- what the look's help calls them, what its band and rim are.
+-- what the look's help calls them. None has a band or rim row: the chat's and
+-- the meter's heads are the guide window's plain row, and the unit frames lost
+-- their stars and rim (the B1 look, 2026-12-19).
 local ELEMENTS = {
-	{ "unitframes", "Unit frames", "unit frames", "The header band's stars over the player's health bar (with Sparkle on).", "The accent line along the top of the player's frame, with its light." },
+	{ "unitframes", "Unit frames", "unit frames" },
 	{ "chat", "Chat", "chat windows" }, -- no band or rim: its head is the guide window's plain row
 	{ "damagemeter", "Damage meter", "damage meter's windows" }, -- no band or rim: its head is the guide window's plain row
 }
@@ -28,7 +30,7 @@ local LABELS = {
 	social = "Social", auction = "Auction house", guild = "Guild", macros = "Macros", inspect = "Inspect",
 	collections = "Collections", groupfinder = "Group finder", bags = "Bags", baganator = "Baganator skin",
 	unitframes = "Unit frames", minimap = "Minimap", actionbars = "Action bars", bagbar = "Bag bar", micromenu = "Micro menu", auras = "Buffs and debuffs",
-	castbars = "Cast bars", statusbars = "Experience and reputation bars", cooldownviewer = "Cooldown viewer", resourcedisplay = "Personal resource display",
+	castbars = "Cast bars", statusbars = "Experience and reputation bars", cooldowns = "Cooldown viewer", resource = "Personal resource display",
 	nameplates = "Nameplates", damagemeter = "Damage meter", tooltips = "Tooltips", chat = "Chat",
 	lootfeed = "Loot feed",
 }
@@ -142,8 +144,7 @@ end
 
 -- One HUD look group's controls (PolestarUIDB.hudLook[group]), as Polestar's
 -- Frames tab offers them for its windows. Shown as followed while off.
--- `el` (an ELEMENTS row): one element's own look over the Frames look, with
--- the window head's band and rim.
+-- `el` (an ELEMENTS row): one element's own look over the Frames look.
 local function lookControls(group, what, el)
 	local H = ns.HUD
 	local function db() PolestarUIDB.hudLook = PolestarUIDB.hudLook or {}; return PolestarUIDB.hudLook end
@@ -186,13 +187,6 @@ local function lookControls(group, what, el)
 	end
 	local borderOff = function() local o = own(); return o and o.border == false end
 	local get, set
-	if el and el[4] then
-		get, set = field("band", function(v) return v ~= false end)
-		add({ kind = "toggle", label = "Starlit band", search = "band, header band, stars, sky", help = el[4], get = get, set = set })
-		get, set = field("rim", function(v) return v ~= false end)
-		add({ kind = "toggle", label = "Accent rim", search = "rim, gold line, accent line", help = el[5] .. " Polestar's own skin only.",
-			disabled = function() return Polestar.Theme.SkinKey() ~= "polestar" end, get = get, set = set })
-	end
 	get, set = field("border", function(v) return v ~= false end)
 	add({ kind = "toggle", label = "Window border", search = "border, edge, outline", help = "The line round each of them.", get = get, set = set })
 	get, set = field("borderSize", function(v) return tonumber(v) or 1 end)
@@ -373,6 +367,9 @@ Polestar.OnLogin(function()
 		{ kind = "toggle", label = "Fade the HUD", search = "fade, hud, idle, combat, opacity, hide",
 			help = "On (the default): the unit frames and action bars fade while nothing is going on, the minimap, experience bars, micro menu and bag bar in combat. Pointing at a piece brings it back. Off: all of it stays fully shown.",
 			get = function() return ns.Fader.On() end, set = function(v) PolestarUIDB.hudFade = v; ns.Fader.Update(true) end },
+		{ kind = "toggle", label = "Micro menu and bag bar on hover only", search = "micro menu, bag bar, hide, hover, mouseover",
+			help = "On (the default): the micro menu and the bag bar stay hidden until you point at them, whatever the fade above. Off: they show, and fade with the HUD.",
+			get = function() return ns.Fader.HoverOnly() end, set = function(v) PolestarUIDB.hoverBars = v; ns.Fader.Update(true) end },
 		fadeSlider("fadeRest", "rest", "Idle opacity",
 			"The unit frames and action bars fade to this out of combat with no target and no cast, and come back in full when you point at them. 100% keeps them as they are."),
 		fadeSlider("fadeFight", "fight", "Combat opacity",
@@ -392,6 +389,28 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		scale("PolestarUILootFeed", "Loot feed scale", "loot feed"),
 		scale("PolestarUIBags", "Bags scale", "bags' window"),
 	} })
+	-- A whole-screen layout to start from (Layouts.lua): the choice, then a button that writes it (again).
+	local picked
+	-- None applied yet: the one for the player's class and specialization. An old "dps" reads as Physical DPS.
+	local function presetChoice()
+		local p = ns.LayoutPreset(picked or PolestarUIDB.layoutPreset or ns.SuggestedLayout())
+		return p and p.key or "physical"
+	end
+	register({ tab = LAYOUT, section = "Screen layout", controls = {
+		{ kind = "dropdown", label = "Layout", search = "layout, preset, dps, physical, melee, caster, tank, healer, minimal, edit mode, reset",
+			help = "A whole screen laid out for a role: the bars, chat, cast bar, cooldowns and unit frames. Picking one changes nothing until you use the button below.",
+			choices = function()
+				local out = {}
+				for _, p in ipairs(ns.LAYOUTS) do out[#out + 1] = { value = p.key, label = p.label } end
+				return out
+			end,
+			get = presetChoice, set = function(v) picked = v end },
+		{ kind = "button", wide = true, button = "Use layout",
+			label = "Use the layout picked above, or put the one you use back as it started",
+			search = "layout, preset, reset, dps, physical, melee, caster, tank, healer, minimal",
+			help = "Writes it into an Edit Mode layout named \"" .. ns.LAYOUT_NAME .. "\" (your other layouts stay; switch back in Edit Mode), sets UI scale to " .. ns.LAYOUT_SCALE .. " and reloads. Again on the same one: back to how it started.",
+			onClick = function() ns.AskLayout(presetChoice()) end },
+	} })
 	-- The HUD's look, per group (ns.HUD: Edge, ShadowColor, GroundAlpha): Polestar's
 	-- Frames settings, or with "Override" on the group's own, which start as
 	-- Polestar's (H.Seed). Every change repaints (Theme.Refresh).
@@ -404,20 +423,13 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		end
 	end
 	register({ tab = OWN_TAB.unitframes, section = "Unit frames", controls = {
-		ufToggle("portrait", "3D portraits", "The unit's model in a square beside the bars."),
-		ufToggle("powerText", "Power text", "The unit's power as a number, shown as the game's Status Text options show the health."),
-		{ kind = "dropdown", label = "Stars", search = "unit frames, sparkle, stars, constellation, player frame",
-			help = "The stars at the right end of your health bar: four-pointed stars, the header band's constellation, or none.",
-			choices = function()
-				local out = {}
-				for _, c in ipairs(uf().SPARKLES) do out[#out + 1] = { value = c.value, label = c.text } end
-				return out
-			end,
-			get = function() return uf().Sparkle() end, set = function(v) uf().SetOption("sparkle", v) end },
+		ufToggle("portrait", "3D portraits", "The unit's model in a square beside the bars (off at first)."),
+		ufToggle("powerText", "Power text", "The unit's power as a number over its power line (off at first), shown as the game's Status Text options show the health."),
 		ufToggle("smooth", "Smooth bars", "Health and power glide to a new value instead of jumping."),
 		ufToggle("trail", "Damage trail", "Health just lost stays red for a moment, then drains away."),
+		ufToggle("range", "Fade out of range", "Party members and their pets out of range at 45% opacity, as the game's raid-style frames show them."),
 		{ kind = "color", key = "polestarui.missingHealth", alpha = true, label = "Missing health colour", search = "unit frames, missing health, health bar background, track, opacity",
-			help = "The part of the health bar the health has left: any colour and opacity. Right-click to go back to the frame's dark ground.",
+			help = "The part of the health bar the health has left, on every frame: any colour and opacity. Unset, it wears who the unit is: a player's class colour, an enemy's red, a neutral creature's amber, a friendly one's green. Right-click to go back to that.",
 			shown = function() return Polestar.Theme.Color("bg") end },
 	} })
 	-- Where each unit frame group sits (UnitFrames.lua's PIECES): placed by
@@ -471,6 +483,16 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 			help = ns.CHAT_HISTORY_HELP,
 			get = function() return not PolestarUICharDB.chatNoHistory end,
 			set = function(v) PolestarUICharDB.chatNoHistory = v == false or nil end },
+		-- The loot window (Chat.lua): a chat window of the game's, made once; the damage meter can swap with it.
+		{ kind = "button", wide = true, label = "A chat window for loot, money, XP and reputation", button = "Make loot window",
+			search = "loot window, loot chat, second chat, right chat, reputation, experience, money, damage meter swap",
+			help = "Opens a chat window at the bottom right for loot, money, currency, skill, experience, honour and reputation lines, and takes them out of your other chat windows. A floating chat window of yours that already shows loot is used as it is. The damage meter's Visibility can then swap it in during fights.",
+			onClick = function()
+				W.Modal({ title = "Make a loot window?",
+					text = "A chat window at the bottom right takes your loot, money, currency, skill, experience, honour and reputation lines; your other windows stop showing them. A reload finishes it. You can close or change it in the chat's tab menu.",
+					action = "Make it and reload",
+					onAccept = function() if ns.modules.chat.MakeLootWindow() then ReloadUI() end end })
+			end },
 	} })
 	local function meterChoices(label, k, list, search, help)
 		return { kind = "dropdown", label = label, search = search, help = help,
@@ -506,7 +528,7 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		meterChoices("Numbers", "numbers", "NUMBERS", "damage meter, numbers, per second, dps, percent, compact, complete",
 			"Minimal: the amount. Compact: and the other amount in brackets (per second, or the total for DPS and HPS). Complete: and its share of the total (out of combat)."),
 		meterChoices("Visibility", "visibility", "VISIBILITY", "damage meter, show, hide, visibility, combat, group",
-			"When the damage meter shows."),
+			"When the damage meter shows. Swap with the loot window: in fights and a few seconds after, the first meter window takes the loot chat window's place (make one on the Chat tab); without one, as In combat."),
 		meterSlider("Bar height", "barHeight", 12, 40, 1, "%d", "damage meter, bar height, row height",
 			"A slim bar's height; with guide lines, the room for the name over the line (the row is 10 taller)."),
 		meterSlider("Bar spacing", "spacing", 0, 12, 1, "%d", "damage meter, spacing, padding, gap", "The gap between slim bars; guide lines sit edge to edge."),

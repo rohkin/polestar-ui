@@ -1,8 +1,8 @@
 --@ title: HUD look: Polestar's border (3 px, accent), shadow and background opacity on unit frames and a cast bar
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame, PlayerCastingBarFrame
 --@ stubs: stub_castbars.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
--- The HUD follows Polestar's Frames settings as its windows do: every edge in the window border's colour (here the accent) at its size, laid as Theme.Border lays a window's (the first pixel inside, the rest outward); border off hides the plain edges but keeps a tint (threat); the window shadow (on in the house look) round the ground and the cast bar, as the window painter lays it, gone with it off (and under a tint); the ground at Polestar's Background opacity, or ours with "follow" off.
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false; PolestarUIDB.hoverBars = false
+-- The HUD follows Polestar's Frames settings as its windows do: the target's and the cast bar's edges in the window border's colour (here the accent) at its size, laid as Theme.Border lays a window's (the first pixel inside, the rest outward), the player's a quiet hairline in the divider's tone at that size; border off hides the plain edges (the target's threat underline stays); the window shadow (on in the house look) round the ground and the cast bar, as the window painter lays it, gone with it off (and under a tint); the ground at Polestar's Background opacity, or ours with "follow" off.
 local T, H = Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end
 local function is(t, r, g, b) local x, y, z = t:GetVertexColor() return t:IsShown() and near(x, r) and near(y, g) and near(z, b) end
@@ -28,9 +28,11 @@ local box = PlayerCastingBarFrame:GetChildren()
 local castEdges, castShadow = regions(box, "OVERLAY", 7, "white"), regions(box, "BACKGROUND", -8, "shadow")
 local br, bg, bb = T.Color("windowBorder")
 assert(near(br, (T.Accent())), "the window border is not the accent here")
--- The border: its colour and Polestar's 3 px on frames.
-for _, e in ipairs(P.Ground.edges) do assert(is(e, br, bg, bb) and thick(e, 3), "the unit frame's edge is not the window border at 3 px") end
-assert(outward(P.Ground.edges[1], 3), "the unit frame's edge does not grow outward as a window's")
+-- The border: its colour and Polestar's 3 px on the target; the player's the divider's tone at that size.
+for _, e in ipairs(Tg.Ground.edges) do assert(is(e, br, bg, bb) and thick(e, 3), "the target's edge is not the window border at 3 px") end
+assert(outward(Tg.Ground.edges[1], 3), "the unit frame's edge does not grow outward as a window's")
+local dr, dg, db = T.Wash("divider")
+for _, e in ipairs(P.Ground.edges) do assert(is(e, dr, dg, db) and thick(e, 3), "the player's edge is not the quiet hairline at the border's size") end
 for i = 1, 4 do assert(is(castEdges[i], br, bg, bb) and thick(castEdges[i], 3), "the cast bar's edge is not the window border at 3 px") end
 -- The shadow: round the ground and the cast bar in the shadow colour (no glow without a tint).
 local sr, sg, sb = T.Color("shadow")
@@ -40,7 +42,7 @@ assert(is(castShadow[1], sr, sg, sb), "the cast bar's shadow is not the shadow c
 Polestar.Set("ui.border", false)
 stub.advance(0.1)
 assert(allShown(P.Ground.edges, false) and allShown(castEdges, false), "the border off still shows the HUD's edges")
-assert(allShown(Tg.Ground.edges, true) and Tg.Ground.glow[1]:IsShown() and allShown(Tg.Ground.shadow, false), "the border off hid the threat edge (or a tint has a shadow)")
+assert(allShown(Tg.Ground.edges, false) and Tg.underline:IsShown() and not Tg.Ground.glow[1]:IsShown() and allShown(Tg.Ground.shadow, true), "the border off hid the threat underline (or kept the target's edge, or a glow)")
 Polestar.Set("ui.border", nil)
 -- Shadow off.
 Polestar.Set("ui.shadow", false)
@@ -62,7 +64,7 @@ assert(allShown(P.Ground.shadow, true) and allShown(P.Ground.edges, true), "not 
 --@ panel
 --@ roots: MainActionBar, MicroMenuContainer
 --@ stubs: stub_actionbars.lua, stub_micromenu.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false; PolestarUIDB.hoverBars = false
 -- Buttons: the window border capped at 2 px, growing outward (the micro plate a pixel smaller so the gap to the next stays), a shadow round each (the micro button's round its plate); border off keeps the checked (stance) and active edges.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -111,7 +113,7 @@ stub.advance(0.1)
 --@ panel
 --@ roots: MinimapCluster
 --@ stubs: stub_minimap.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false; PolestarUIDB.hoverBars = false
 -- The minimap's edge: the window border at 3 px, growing outward, the shadow round the map; border off hides it.
 local T = Polestar.Theme
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -150,7 +152,7 @@ stub.advance(0.1)
 --@ panel
 --@ roots: NamePlate1, NamePlate2
 --@ stubs: stub_nameplates.lua
---@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false
+--@ saved: PolestarDB = { schema = 1, settings = { ui = { borderSize = 3, borderAccent = true } } }; PolestarUIDB = PolestarUIDB or {}; PolestarUIDB.hudFade = false; PolestarUIDB.hoverBars = false
 -- A plate's edge: the window border capped at 2 px, its first pixel inside the box, the bar inset by that pixel; threat keeps its edge with the border off.
 local T, NP = Polestar.Theme, PolestarUI.modules.nameplates
 local function near(a, b) return math.abs(a - b) < 1e-6 end

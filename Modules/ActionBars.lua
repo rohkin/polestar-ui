@@ -103,12 +103,14 @@ local function shortKey(t)
 	return t
 end
 -- The face on fs at the game's size, shrunk until its text fits w; -> whether it fits.
+-- Every face here through H.SetFace: the game writes the count and hotkey texts, secret in
+-- combat, and Polestar's next-frame retry compares the text (CLIENT.md rule 22).
 local function fit(fs, face, size, flags, w)
-	Theme.SetFace(fs, face, size, flags)
+	ns.HUD.SetFace(fs, face, size, flags)
 	local tw = fs:GetUnboundedStringWidth()
 	if w <= 0 or tw <= w then return true end
 	local n = math.max(MIN_KEY, math.floor(size * w / tw))
-	Theme.SetFace(fs, face, n, flags)
+	ns.HUD.SetFace(fs, face, n, flags)
 	return n * tw / size <= w
 end
 -- The string of ours over the faded key: its shown state and colour, as the game's.
@@ -119,7 +121,7 @@ local function follow(f)
 	if shown == o:IsShown() and r == f.r and g == f.g and b == f.b then return end
 	f.r, f.g, f.b = r, g, b
 	o:SetShown(shown)
-	o:SetVertexColor(r, g, b)
+	o:SetVertexColor(r, g, b, 1)
 end
 local function setFace(f, shown)
 	local s = f.stock
@@ -135,7 +137,7 @@ local function setFace(f, shown)
 			short = shortKey(t)
 			if not f.over then
 				f.over = f.fs:GetParent():CreateFontString(nil, "OVERLAY")
-				Theme.SetFace(f.over, face, s[2], flags) -- a font before its text (rule 2)
+				ns.HUD.SetFace(f.over, face, s[2], flags) -- a font before its text (rule 2)
 				f.over:SetPoint("TOPRIGHT", f.fs, "TOPRIGHT")
 				f.over:SetJustifyH("RIGHT")
 				f.over:SetWordWrap(false)
@@ -147,12 +149,13 @@ local function setFace(f, shown)
 				f.over:SetText((short:gsub("(%a)%-", "%1")))
 				fit(f.over, face, s[2], flags, w)
 			end
-			f.over:SetTextColor(f.fs:GetTextColor())
+			local tr, tg, tb = f.fs:GetTextColor()
+			f.over:SetTextColor(tr, tg, tb, 1) -- not its alpha: the faded key's SetAlpha(0) is its text colour's alpha
 			f.r = nil
 			follow(f)
 		end
 	else
-		Theme.SetFace(f.fs, face, s[2], flags)
+		ns.HUD.SetFace(f.fs, face, s[2], flags)
 	end
 	if f.dot then f.fs:SetAlpha(short and 0 or 1) end
 	if f.over and not short then f.over:Hide() end

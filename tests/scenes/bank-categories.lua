@@ -44,3 +44,5 @@ assert(heads.weapon:IsShown(), "categories did not come back")
 -- A heading's click folds its group.
 stub.RunScript(heads.armor, "OnMouseUp", "LeftButton")
 assert(PolestarUIDB.bags.collapsed.armor and not well(6, 2):IsShown() and heads.armor:IsShown(), "Armor not folded")
+assert(heads.armor.psCaret.psFolded and heads.armor.psCaret:GetTexture():find("chevron%-right"), "no right caret on a folded group")
+assert(not heads.weapon.psCaret.psFolded and heads.weapon.psCaret:GetTexture():find("chevron%-down"), "no down caret on an open group")

@@ -295,7 +295,7 @@ local function newNode(parent)
 	-- its hairline in the node's state colour: legible on any icon.
 	b.Chip = CreateFrame("Frame", nil, b)
 	b.Chip:SetSize(18, 18)
-	b.Chip:SetPoint("CENTER", b, "BOTTOMRIGHT", -2, 2)
+	b.Chip:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
 	b.Chip:SetFrameLevel(b:GetFrameLevel() + 3)
 	local bg = b.Chip:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
@@ -463,7 +463,7 @@ local function paintTrees(config)
 	return bottom + TOP
 end
 
-local optionsItems = { { text = "Game's talents: shift-click their micro button", disabled = true } }
+local optionsItems = {}
 
 -- What an Addons file adds (Addons/TalentsForever.lua): { button = a footer
 -- button after Reset ({ label, onClick, tip, tipLines }), paint(f, nodes) after
@@ -474,7 +474,7 @@ M.extras = {}
 -- the trees, under a wash of Polestar's sky blue, both feathered out at the
 -- sides: full width, the middle band of its height (its aspect kept), so its
 -- three panels sit behind the three trees.
-local ART_ALPHA, TINT_ALPHA, FEATHER, SEAM = 0.85, 0.55, 160, 80
+local ART_ALPHA, TINT_ALPHA, FEATHER, SEAM = 0.5, 0.55, 160, 80
 local ART_PIECES = 9
 local function paintArt()
 	local _, cls = UnitClass("player")
@@ -579,16 +579,16 @@ end
 
 local function refresh()
 	if group > numGroups() then group = activeGroup() end
-	-- The stock spec tabs on top: the active spec with the dot, the other its
-	-- points spent. Secondary stays there before dual spec is learnt: locked,
+	-- The stock spec tabs on top: the active spec with the dot, neither with a
+	-- count (ns.TopNav shows a dot or a count, never both; the points spent
+	-- are in each tree's heading). Secondary stays there before dual spec is learnt: locked,
 	-- receding, its tooltip saying how to learn it, as the stock tab.
 	local nav = {}
 	for g = 1, 2 do
 		local active, locked = g == activeGroup(), g > numGroups()
 		nav[g] = { key = g, label = g == 1 and (DUAL_SPEC_PRIMARY or "Primary") or (DUAL_SPEC_SECONDARY or "Secondary"),
 			dot = active or nil, locked = locked or nil,
-			tip = locked and (TALENT_SPEC_LOCKED or "Learn Dual Talent Specialization from a class trainer.") or nil,
-			count = not (active or locked) and spentIn(configOf(g)) or nil }
+			tip = locked and (TALENT_SPEC_LOCKED or "Learn Dual Talent Specialization from a class trainer.") or nil }
 	end
 	ns.TopNav(f, nav, group, function(k)
 		group = k
@@ -608,21 +608,22 @@ local function refresh()
 		or active and "Loading this spec's talents…" or "Activate this spec to spend its points.")
 	local sub
 	if not made and not activating then
-		sub = active and "Loading this spec's talents…" or "Not your active spec."
+		sub = active and "Loading this spec's talents…" or "Not your active spec"
 	elseif query ~= "" then
-		sub = found == 1 and "1 talent matches." or ("%d talents match."):format(found)
+		sub = found == 1 and "1 talent matches" or ("%d talents match"):format(found)
 	elseif activating then
 		sub = "Switching to this spec…"
 	elseif not active then
-		sub = "Not your active spec."
+		sub = "Not your active spec"
 	elseif committing then
 		sub = "Applying your talents…"
 	else
-		sub = left == 0 and "Every point is spent." or left == 1 and "1 point to spend." or ("%d points to spend."):format(left)
-		if staged then sub = sub .. " Your changes are not applied yet." end
+		sub = left == 0 and "Every point is spent" or left == 1 and "1 point to spend" or ("%d points to spend"):format(left)
+		if staged then sub = sub .. ". Your changes are not applied yet" end
 	end
 	-- The subject (the character) leads the subtitle.
-	W.ShellTitle(f, "Talents", ("Level %d %s · %s"):format(UnitLevel("player"), (UnitClass("player")), sub))
+	local className, classToken = UnitClass("player")
+	W.ShellTitle(f, "Talents", ("Level %d %s · %s"):format(UnitLevel("player"), ns.ClassText(classToken, className), sub))
 	W.SetIconState(f.psFilter, hidePassives or showRanks or query ~= "")
 	-- Apply and Undo always there, so the layout never moves; disabled as
 	-- Polestar disables (faded to 45%) while nothing is staged. On the spec

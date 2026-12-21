@@ -46,6 +46,13 @@ SlashCmdList.POLESTARUI("move")
 assert(not L:IsShown() and rows(F) == 4, "a loot sample at the cursor")
 SlashCmdList.POLESTARUI("lock")
 stub.cvars.lootUnderMouse = nil
+-- Polestar's layer hidden: the root's Show/Hide run no scripts, so the unlock and the lock say it themselves.
+PolestarUIParent:Hide()
+SlashCmdList.POLESTARUI("move")
+assert(ns.Moving() and L:IsShown(), "no samples under a hidden layer")
+SlashCmdList.POLESTARUI("lock")
+assert(not ns.Moving() and not L:IsShown() and not F:IsShown(), "samples left after a lock under a hidden layer")
+PolestarUIParent:Show()
 SlashCmdList.POLESTARUI("move")
 assert(L:IsShown() and rows(F) == 4 and stub.lootClosed == 0, "drawn state")
 stub.assertNoErrors()

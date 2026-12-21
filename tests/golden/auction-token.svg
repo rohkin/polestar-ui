@@ -46,7 +46,7 @@
 <path id="gInter-Mediumttf-384" d="M165 0L165 -1490L699 -1490Q871 -1490 986 -1430Q1101 -1370 1158 -1264.5Q1215 -1159 1215 -1022Q1215 -872 1147 -762.5Q1079 -653 943 -602L1271 0L1012 0L710 -563Q704 -563 697 -563L393 -563L393 0ZM393 -758L675 -758Q839 -758 911.5 -827.5Q984 -897 984 -1022Q984 -1148 911 -1221.5Q838 -1295 673 -1295L393 -1295Z"/>
 <path id="gInter-Mediumttf-382" d="M786 20Q593 20 440.5 -72Q288 -164 200.5 -335Q113 -506 113 -744Q113 -983 200.5 -1154.5Q288 -1326 440.5 -1418Q593 -1510 786 -1510Q979 -1510 1130.5 -1418Q1282 -1326 1369.5 -1154.5Q1457 -983 1457 -744Q1457 -537 1390 -380.5Q1323 -224 1207 -126L1406 135L1179 135L1052 -32Q929 20 786 20ZM713 -481L932 -481L1073 -298Q1146 -368 1188.5 -480Q1231 -592 1231 -744Q1231 -925 1172.5 -1049.5Q1114 -1174 1013.5 -1238Q913 -1302 786 -1302Q658 -1302 557 -1238Q456 -1174 397.5 -1049.5Q339 -925 339 -744Q339 -564 397.5 -440Q456 -316 557 -252Q658 -188 786 -188Q857 -188 921 -208Z"/>
 <path id="gInter-Mediumttf-197" d="M393 -1490L393 0L165 0L165 -1490Z"/>
-<clipPath id="p0c0"><rect x="212.92" y="120.92" width="620.08" height="414"/></clipPath>
+<clipPath id="p0c0"><rect x="212.92" y="120.92" width="614.56" height="414"/></clipPath>
 <clipPath id="p0c1"><rect x="28.92" y="39.96" width="183.08" height="539.12"/></clipPath>
 <linearGradient id="p0g0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(230,186,102)" stop-opacity="0.12"/><stop offset="1" stop-color="rgb(230,186,102)" stop-opacity="0"/></linearGradient>
 <linearGradient id="p0g1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(230,186,102)" stop-opacity="0"/><stop offset="1" stop-color="rgb(230,186,102)" stop-opacity="0.18"/></linearGradient>
@@ -94,11 +94,6 @@
 <image x="806.32" y="50.08" width="12.88" height="12.88" preserveAspectRatio="none" opacity="1" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAfElEQVR4nO3VUQqAIBAEUK/Yfbzd/HWHzmIICiFmG9YOyDzwb2mGSg0iIhbYjy2vYPR2fqg8LJUVDfPxMj9foikwLNGEpy/fQnwqYZmZMgr4PbzqBbmFV51Av/DqpoRPeEYtQP0EYP6EYG5DMA8isI9isC+jDMzrWESWdwJedaLcP/s0PQAAAABJRU5ErkJggg=="/>
 <image x="747.44" y="50.08" width="12.88" height="12.88" preserveAspectRatio="none" opacity="1" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAArUlEQVR4nO2WvQmEQBCFpxZbuBaugEvMDC46roqLDa4BwQoswMRMM7EFKzATjPUJYyLi76yLOA++4C3LzBcOaTRTyfLSAQ9hHFoTfAxBa4hwablncPmANyfgjz434A3+3FPggviAgL9FIOB34u5yf54lUIEX+HGPeXl0loAJriVQCLFL4EtC6WftEfiQUPpZKqACKqAClxSoQSJEvVbA7knGEvaO0iGZzbNcc7t0Gcwn057Xc+cAAAAASUVORK5CYII="/>
 <image x="776.88" y="50.08" width="12.88" height="12.88" preserveAspectRatio="none" opacity="1" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAeklEQVR4nO3SMQ3AIBAF0LNQR8woQQomEFAdbEVDPeCAfhIGcoGUqXT4L/nT/RwkIERERL8Ur/tAPHIibtIxSGgxk45rO+quQ1ahnJDSxau5UfOiL9EO7edJVqBoB8uz6oRBJ6hOHnSsvNl+gSrufIIq7v6EREREX3oANFAhwLhIhMsAAAAASUVORK5CYII="/>
-<rect x="753.88" y="86.88" width="27.6" height="27.6" fill="rgb(0,0,5)" fill-opacity="0.35"/>
-<rect x="753.88" y="86.88" width="27.6" height="0.92" fill="rgb(255,255,255)" fill-opacity="0.1"/>
-<rect x="753.88" y="113.56" width="27.6" height="0.92" fill="rgb(255,255,255)" fill-opacity="0.1"/>
-<rect x="753.88" y="87.8" width="0.92" height="25.76" fill="rgb(255,255,255)" fill-opacity="0.1"/>
-<rect x="780.56" y="87.8" width="0.92" height="25.76" fill="rgb(255,255,255)" fill-opacity="0.1"/>
 <image x="761.24" y="94.24" width="12.88" height="12.88" preserveAspectRatio="none" opacity="1" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA/klEQVR4nO2WsQ2DMBBFb4EUdJkgXTZIRyaIxBDpGCElEyAyCvV1UKZOR4UUViDfggI5Bh3EGCH5SU9CyPjujE82eTy7gIt3DF/wA3MYkisQLIGtwXWSwMQRfA5sR8y1cRIjSQL1RNB/rSUJpLAZODZZs8CU5sLdUpsSiMkFCHQ0JJGQaxD0DEOV0MSYO8zgA57IFQgWwMLwm240F3x0gNeZZmzeJ5U27iBJoGRZSy2x3EUC2/6CJbDNTSgBE1+UhvfrtqGqqF/W4RKvU6WOqojHN5e9avn3MLJ5MKWSBDY/jvULieRyYu9CMgWbW60gV3DX76rNql71HJDHs2e+sEH1ahRhMSYAAAAASUVORK5CYII="/>
 <rect x="787" y="86.88" width="27.6" height="27.6" fill="rgb(0,0,5)" fill-opacity="0.35"/>
 <rect x="787" y="86.88" width="27.6" height="0.92" fill="rgb(255,255,255)" fill-opacity="0.1"/>

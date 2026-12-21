@@ -17,7 +17,7 @@ stub.inCombat = false
 assert(not stub.blocked, "spell pickup blocked in combat")
 stub.RunScript(row, "OnDragStart")
 assert(stub.pickedSpell, "no spell pickup out of combat")
-assert(PolestarUISpellbook.Subtitle:GetText():find("^Level 24 Mage · "), "no class and level in the subtitle: " .. PolestarUISpellbook.Subtitle:GetText())
+assert(PolestarUISpellbook.Subtitle:GetText():find("^Level 24 .*Mage.* · "), "no class and level in the subtitle: " .. PolestarUISpellbook.Subtitle:GetText())
 -- The assisted combat spell, where the client has one, comes first under General, as the stock book shows it above its pages.
 AssistedCombatManager = { HasActionSpell = function() return true end, GetActionSpellID = function() return 111 end }
 PolestarUI.Show("spellbook", "line1")
@@ -29,10 +29,10 @@ PolestarUI.Show("spellbook", "line3")
 -- The window's options are in its menu ("..."), first, before "Use game window".
 local win = PolestarUISpellbook
 win.psMenu:Click()
-assert(PolestarMenu.rows[1].psItem.text == "Game's spellbook: shift-click its micro button" and PolestarMenu.rows[1].psItem.disabled, "options not in the menu")
+assert(PolestarMenu.rows[1].psItem.text == "Use game window", "the hint row is gone, the menu opens on Use game window")
 local last
 for _, r in ipairs(PolestarMenu.rows) do if r:IsShown() then last = r end end
-assert(last.psItem.text == "Use game window" and PolestarMenu.seps[1]:IsShown(), "Use game window not after a divider")
+assert(last.psItem.text == "Use game window", "Use game window missing")
 win.psMenu:Click()
 assert(not PolestarMenu:IsShown(), "menu left open")
 -- Hiding Polestar (its layer, Polestar.UIParent) leaves ours: a window of ours stands in for the game's.

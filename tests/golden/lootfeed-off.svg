@@ -18,7 +18,8 @@
 <path id="gInter-Mediumttf-736" d="M368 -1490L368 0L148 0L148 -1490Z"/>
 <path id="gInter-Mediumttf-993" d="M57 0L439 -574L80 -1118L328 -1118L454 -915Q490 -856 519 -801.5Q548 -747 575 -696Q602 -747 629.5 -801.5Q657 -856 694 -915L823 -1118L1067 -1118L703 -566L1084 0L837 0L687 -238Q652 -294 623.5 -346Q595 -398 568 -448Q543 -398 516 -346Q489 -294 454 -238L302 0Z"/>
 <path id="gInter-Mediumttf-1346" d="M114 -290L114 -474L756 -1490L1038 -1490L1038 -484L1234 -484L1234 -290L1038 -290L1038 0L819 0L819 -290ZM821 -484L821 -1219L809 -1219L352 -496L352 -484Z"/>
-
+<clipPath id="p0c0"><rect x="28" y="62" width="140" height="30"/></clipPath>
+<clipPath id="p0c1"><rect x="28" y="28" width="139" height="30"/></clipPath>
 </defs>
 <rect width="100%" height="100%" fill="url(#bg)"/>
 <g transform="translate(0 0)">

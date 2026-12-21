@@ -7,7 +7,7 @@ local W = Polestar.Widgets
 local Theme = Polestar.Theme
 
 local NAME = "PolestarUIMacros"
-local ICON, CELL, CELL_H, GAP = 40, 56, 58, 8 -- the macro grid: a well, its name under it
+local ICON, CELL, CELL_H, GAP = 40, 80, 70, 8 -- the macro grid: a well, its name (two lines) under it
 local GRID_ROWS, EDIT_H, LETTERS = 2, 132, 255
 local PICK_W, PICK_ICON, PICK_GAP = 336, 36, 6 -- the icon picker
 local QUESTION = 134400 -- the "?" icon: the macro shows its spell's icon
@@ -310,6 +310,7 @@ local function select_(i)
 end
 
 local function cellEnter(c)
+	if c.psFree then return end
 	GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
 	GameTooltip:SetText(GetMacroInfo(actual(c.psIndex)) or "", 1, 1, 1)
 	ns.TooltipHint(InCombatLockdown() and "Click to read it. Drag it to an action bar after the fight."
@@ -325,36 +326,43 @@ local function newCell(parent)
 	W.Hover(c.Well)
 	c.Name = W.Text(c, "small", "textDim")
 	c.Name:SetPoint("TOP", c.Well, "BOTTOM", 0, -4)
-	c.Name:SetWidth(CELL)
-	c.Name:SetWordWrap(false)
+	c.Name:SetSize(CELL, 26) -- a 16-letter name fits in two lines of the full cell
+	c.Name:SetWordWrap(true)
+	if c.Name.SetMaxLines then c.Name:SetMaxLines(2) end
 	c.Name:SetJustifyH("CENTER")
+	c.Name:SetJustifyV("TOP")
 	c:RegisterForDrag("LeftButton")
-	c:SetScript("OnClick", function(self) select_(self.psIndex) end)
-	c:SetScript("OnDragStart", function(self) pickup(self.psIndex) end)
+	-- A free slot is an inert well, as the stock disabled button.
+	c:SetScript("OnClick", function(self) if not self.psFree then select_(self.psIndex) end end)
+	c:SetScript("OnDragStart", function(self) if not self.psFree then pickup(self.psIndex) end end)
 	c:SetScript("OnEnter", cellEnter)
 	c:SetScript("OnLeave", W.HideTooltip)
 	return c
 end
 
-local function paintGrid(n)
+-- Every slot of the tab, the free ones as empty wells (the stock grid).
+local function paintGrid(n, total)
 	local sf, cells = f.psGrid, f.psCells
 	local cols = f.psCols
-	for i = 1, n do
+	for i = 1, total do
 		local c = cells[i] or newCell(sf.Child)
 		cells[i] = c
 		c.psIndex = i
-		local name, icon = GetMacroInfo(actual(i))
+		c.psFree = i > n
+		local name, icon
+		if not c.psFree then name, icon = GetMacroInfo(actual(i)) end
 		c.Well.Icon:SetTexture(icon)
-		c.Name:SetText(name or "")
-		W.Color(c.Name, i == selected and "text" or "textDim")
-		if i == selected then ns.Crisp(Theme.Border(c.Well, Theme.Color("accent"))) else ns.Crisp(Theme.Border(c.Well, Theme.Wash("border"))) end
+		c.Name:SetText(c.psFree and "" or (name ~= "" and name or "(no name)"))
+		W.Color(c.Name, (i == selected and not c.psFree) and "text" or "textDim")
+		c:EnableMouse(not c.psFree)
+		if c.psFree then ns.Crisp(Theme.Border(c.Well, Theme.Wash("border"))) elseif i == selected then ns.Crisp(Theme.Border(c.Well, Theme.Color("accent"))) else ns.Crisp(Theme.Border(c.Well, Theme.Wash("border"))) end
 		c:ClearAllPoints()
 		c:SetPoint("TOPLEFT", sf.Child, "TOPLEFT", ((i - 1) % cols) * (CELL + GAP), -math.floor((i - 1) / cols) * (CELL_H + GAP))
 		c:Show()
 	end
-	for i = n + 1, #cells do cells[i]:Hide() end
+	for i = total + 1, #cells do cells[i]:Hide() end
 	local view = GRID_ROWS * (CELL_H + GAP) - GAP
-	W.SetScrollContent(sf, math.ceil(n / cols) * (CELL_H + GAP) - GAP, view)
+	W.SetScrollContent(sf, math.ceil(total / cols) * (CELL_H + GAP) - GAP, view)
 	f.psEmpty:SetShown(n == 0)
 end
 
@@ -384,7 +392,8 @@ local function paintDetail(load)
 	local i = actual(selected)
 	local name, icon = GetMacroInfo(i)
 	f.psIcon.Icon:SetTexture(icon)
-	f.psName:SetText(name or "")
+	f.psName:SetText(name ~= nil and name ~= "" and name or "(no name)")
+	W.Color(f.psName, name ~= nil and name ~= "" and "text" or "textMuted")
 	f.psKind:SetText(tab == "character" and "Character macro" or "General macro")
 	-- A body typed and not saved stays; otherwise the saved one, as the
 	-- stock SelectMacro.
@@ -414,7 +423,8 @@ function M.Refresh(load)
 		{ key = "general", label = label("general"), count = ("%d/%d"):format(nA, maxA) },
 		{ key = "character", label = label("character"), count = ("%d/%d"):format(nC, maxC) },
 	}, tab, function(k) M.SetTab(k) end)
-	W.ShellTitle(f, label(tab), (n >= top and "Full: %d of %d macros." or "%d of %d macros."):format(n, top))
+	-- The tabs name the page and carry the count; the subtitle says what is left.
+	W.ShellTitle(f, "Macros", n >= top and "No free slots" or ("%d free %s"):format(top - n, top - n == 1 and "slot" or "slots"))
 	ns.Footer(f, { { label = DELETE or "Delete", onClick = M.Delete } },
 		{ { label = NEW or "New", onClick = function() openPicker("new") end, opts = { primary = true } } })
 	local fight = InCombatLockdown()
@@ -422,7 +432,7 @@ function M.Refresh(load)
 	ns.SetEnabled(del, selected and not fight, fight and LOCKED or "No macro selected.")
 	ns.SetEnabled(new, n < top and not fight, fight and LOCKED
 		or ("All %d %s macro slots are used."):format(top, tab == "character" and "character" or "general"))
-	paintGrid(n)
+	paintGrid(n, top)
 	paintDetail(load)
 	if p and p:IsShown() then canOkay() end
 	if load then scrollToSelected() end
@@ -486,7 +496,7 @@ local function editor(parent, w)
 end
 
 local function build()
-	f = ns.Shell(NAME, { width = 640, height = 560 })
+	f = ns.Shell(NAME, { width = 640, height = 590 })
 	ns.Dock(f)
 	ns.WindowMenu(f, "macros")
 	f.Search:Hide() -- the stock window has none
@@ -500,12 +510,13 @@ local function build()
 	f.psGrid:SetPoint("TOPLEFT", f.Content, "TOPLEFT", pad, -20)
 	f.psGrid:SetSize(w + 12, GRID_ROWS * (CELL_H + GAP) - GAP)
 	f.psCells = {}
-	f.psEmpty = W.Text(f.Content, "default", "textDim")
-	f.psEmpty:SetPoint("TOPLEFT", f.psGrid, "TOPLEFT", 0, -4)
-	f.psEmpty:SetText("No macros here yet.")
 	local rule = ns.Crisp(W.Divider(f.Content))
 	rule:SetPoint("TOPLEFT", f.psGrid, "BOTTOMLEFT", 0, -12)
 	rule:SetPoint("RIGHT", f.Content, "RIGHT", -pad, 0)
+	-- Under the grid, where the selected macro would be.
+	f.psEmpty = W.Text(f.Content, "default", "textMuted")
+	f.psEmpty:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -12)
+	f.psEmpty:SetText("No macros here yet.")
 	-- The selected macro, as the stock window's lower half.
 	local d = CreateFrame("Frame", nil, f.Content)
 	d:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -12)

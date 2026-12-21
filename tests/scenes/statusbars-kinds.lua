@@ -1,7 +1,7 @@
 --@ title: Experience and reputation bars: honor, artifact, azerite, house favour; Edit Mode with each
 --@ roots: MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
 --@ stubs: stub_statusbars.lua
--- Every bar kind a container holds is dressed through one path, each in the game's meaning: honor (the game's orange-red) in the warm place, artifact, azerite and house favour (the game's one artifact-power gold) in quest gold. Each, shown, has the game's art faded again after the manager's events reset it. The artifact bar's pip (its Tick) is faded and marked by an accent hairline of ours; its mouse stays the game's. In Edit Mode at Size 60% every kind follows the container, a tick on each divider (the experience bar, the guide line, none). Shown: honor in the main container, the artifact in the second.
+-- Every bar kind a container holds is dressed through one path, each in the game's meaning: honor (the game's orange-red) in the warm place, artifact, azerite and house favour (the game's one artifact-power gold) in quest gold. Each, shown, has the game's art faded again after the manager's events reset it. The artifact bar's pip (its Tick) is faded and marked by an accent hairline of ours; its mouse stays the game's. In Edit Mode at Size 60% every kind follows the container, no ticks (every kind is the guide line). Shown: honor in the main container, the artifact in the second.
 -- Every region (and frame) of f and its descendants: ours are spread over a few frames.
 local function regionsOf(f, out)
 	out = out or {}
@@ -45,7 +45,8 @@ for kind, c in pairs(KINDS) do
 	stub.showStatusBar(Main, kind)
 	stub.finishStatusFade()
 	local bar = Main.bars[kind]
-	local r, g, b = fillOf(bar):GetVertexColor()
+	local gr = fillOf(bar).gradient
+	local r, g, b = gr.min[1] / 0.8, gr.min[2] / 0.8, gr.min[3] / 0.8
 	assert(ours(bar):IsVisible() and near(r, c[1]) and near(g, c[2]) and near(b, c[3]), "kind " .. kind .. ": not dressed in its colour")
 	stub.fire("ZONE_CHANGED")
 	assert(bar.StatusBar.Background:GetAlpha() == 0 and bar.StatusBar:GetStatusBarTexture():GetAlpha() == 0 and Main.BarFrameTexture:GetAlpha() == 0,
@@ -70,8 +71,8 @@ for kind = 1, 6 do
 		local p = r.points[1]
 		if p and p.rel and Main.HorizontalDividersPool.activeObjects[p.rel] and r:IsShown() then n = n + 1 end
 	end
-	-- The experience bar is the guide line: no ticks.
-	assert(n == (kind == 4 and 0 or 19), "Edit Mode: kind " .. kind .. " has not a tick on every divider (the experience line none)")
+	-- Every kind is the guide line: no ticks.
+	assert(n == 0, "Edit Mode: kind " .. kind .. " has ticks on the guide line")
 end
 stub.exitEditMode()
 stub.statusBarSize(Main, 100)

@@ -160,6 +160,10 @@ zoom and click-to-open are the game's.
   boxes, the breadcrumbs' separators, text and list arrows, a box round the
   nav bar, the map's menus by tag), textures of ours on the stock buttons
   with the hover in their HIGHLIGHT layer, no script or hook on them;
+  Polestar's info bar along the canvas's foot made opaque (a ground of ours
+  under its own), its coordinates the only ones (OpenMap's faded while
+  Polestar's show), the quest log toggle's box centred on that strip, the
+  quest log's scroll bar gone while the list fits;
   OpenMap's title bar and grips still move and size it. Left the game's:
   DaylightUI's slim top row (it re-anchors the canvas OpenMap fits) and the
   quest log panel (restyled only with hooks inside the map's opening).

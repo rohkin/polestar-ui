@@ -6,6 +6,7 @@
 -- value still secret leaves the item where it was (Cat.Of returns nil).
 
 local ADDON, ns = ...
+local W = Polestar.Widgets
 
 local Cat = {}
 ns.BagCategories = Cat
@@ -24,6 +25,32 @@ Cat.GROUPS = {
 	{ key = "junk", name = "Junk" },
 	{ key = "empty", name = "Empty" },
 }
+
+-- A foldable heading's caret (Polestar's chevron-right folded, chevron-down
+-- open, in the heading's text colour) left of its text, which moves over by
+-- Cat.CARET px; `folded` nil takes it away (the keyring's heading). Called
+-- after W.SetSection/W.Color: `color` is the heading's colour token.
+Cat.CARET = 14
+function Cat.Caret(head, folded, color)
+	local c = head.psCaret
+	if folded == nil then
+		if c then c:Hide() end
+		head.Text:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 8)
+		return 0
+	end
+	if not c then
+		c = head:CreateTexture(nil, "OVERLAY")
+		c:SetSize(10, 10)
+		c:SetPoint("LEFT", head.Text, "LEFT", -Cat.CARET, 0)
+		head.psCaret = c
+	end
+	c.psFolded = folded and true or false
+	c:SetTexture(Polestar.Theme.Media(folded and "chevron-right" or "chevron-down"))
+	W.Color(c, color)
+	c:Show()
+	head.Text:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", Cat.CARET, 8)
+	return Cat.CARET
+end
 local BUILTIN = {}
 for _, g in ipairs(Cat.GROUPS) do BUILTIN[g.key] = g end
 

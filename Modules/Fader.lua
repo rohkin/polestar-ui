@@ -35,11 +35,15 @@ local STOCK = {
 		"MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "PossessActionBar" } },
 	{ key = "minimap", group = "fight", names = { "MinimapCluster" } },
 	{ key = "statusbars", group = "fight", names = { "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" } },
-	{ key = "micromenu", group = "fight", names = { "MicroMenuContainer" } },
-	{ key = "bagbar", group = "fight", names = { "BagsBar" } },
+	-- hover: with "On hover only" (F.HoverOnly) hidden until the cursor is on them.
+	{ key = "micromenu", group = "fight", hover = true, names = { "MicroMenuContainer" } },
+	{ key = "bagbar", group = "fight", hover = true, names = { "BagsBar" } },
 }
 
 function F.On() return PolestarUIDB.hudFade ~= false end
+-- The micro menu and bag bar only under the cursor (PolestarUIDB.hoverBars; nil: on), whatever the fade.
+function F.HoverOnly() return PolestarUIDB.hoverBars ~= false end
+local function hidden(p) return p.hover and F.HoverOnly() end
 function F.Alpha(group)
 	local v = PolestarUIDB[group == "rest" and "fadeRest" or "fadeFight"]
 	return (tonumber(v) or DEFAULT) / 100
@@ -47,7 +51,9 @@ end
 
 -- Where a piece should be now: 1, or its group's opacity.
 local function goal(p)
-	if not F.On() or p.hot or editing or moving or not ns.Enabled(p.key) then return 1 end
+	if p.hot or editing or moving or not ns.Enabled(p.key) then return 1 end
+	if hidden(p) then return 0 end
+	if not F.On() then return 1 end
 	if p.group == "rest" then
 		if inFight or target or casting then return 1 end
 	elseif not inFight then
@@ -68,7 +74,7 @@ local function step(_, dt)
 	for _, p in ipairs(pieces) do
 		local to = p.to or p.k
 		if p.k ~= to then
-			local rate = (1 - F.Alpha(p.group)) / (to > p.k and IN or OUT)
+			local rate = (1 - (hidden(p) and 0 or F.Alpha(p.group))) / (to > p.k and IN or OUT)
 			local k = to > p.k and math.min(to, p.k + rate * dt) or math.max(to, p.k - rate * dt)
 			if rate <= 0 then k = to end
 			put(p, k)
@@ -126,12 +132,26 @@ local function hookTree(f, p, depth)
 	for _, c in ipairs({ f:GetChildren() }) do hookTree(c, p, depth - 1) end
 end
 
+-- Frames that count as a piece's hover (by its module key): our secure
+-- doors over the micro buttons (Core.lua ns.Doors) take those buttons' mouse.
+local links = {}
+local function hookLink(frame, p)
+	if byFrame[frame] then return end
+	byFrame[frame] = p
+	frame:HookScript("OnEnter", enter)
+end
+function F.Link(frame, key)
+	links[#links + 1] = { frame, key }
+	for _, p in ipairs(pieces) do if p.key == key then hookLink(frame, p) end end
+end
+
 -- A piece of ours: `frame` (its hover area), `key` (the module), `group`
--- ("rest" or "fight"), `apply(k)` (nil: frame:SetAlpha(k)).
-function F.Add(frame, key, group, apply)
-	local p = { frame = frame, key = key, group = group, apply = apply, k = 1 }
+-- ("rest" or "fight"), `apply(k)` (nil: frame:SetAlpha(k)), `hover` (see STOCK).
+function F.Add(frame, key, group, apply, hover)
+	local p = { frame = frame, key = key, group = group, apply = apply, hover = hover, k = 1 }
 	pieces[#pieces + 1] = p
 	hookTree(frame, p, apply and 0 or 2)
+	for _, l in ipairs(links) do if l[2] == key then hookLink(l[1], p) end end
 	if started then update(true) end
 	return p
 end
@@ -160,7 +180,7 @@ Polestar.OnLogin(function()
 	for _, s in ipairs(STOCK) do
 		for _, name in ipairs(s.names) do
 			local f = rawget(_G, name)
-			if f then F.Add(f, s.key, s.group) end
+			if f then F.Add(f, s.key, s.group, nil, s.hover) end
 		end
 	end
 	inFight = InCombatLockdown() and true or false

@@ -1,6 +1,7 @@
 --@ title: Micro menu
 --@ roots: MicroMenuContainer
 --@ stubs: stub_micromenu.lua
+--@ saved: PolestarUIDB = { hoverBars = false }
 -- The game's micro buttons restyled in place: the stock button background and the bar's frame art faded, our ground and 1px hairline round each, the game's icons kept. The quest log's window shows (the game pushed it): the accent wash and hairline. The collections button pulses (its alert): the stock glow emptied, its alpha lighting our hairline. The talents button has a notification: the stock mark faded under our accent dot. The spellbook button is hovered: our hover wash (read from IsMouseOver: a door's secure button may hold the mouse). The guild button is disabled: the game's half alpha dims ours with it. The game menu's latency strip faded under our dot, in the game's latency colours.
 local Theme = Polestar.Theme
 stub.microSetPushed(QuestLogMicroButton, true)

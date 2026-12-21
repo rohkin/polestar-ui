@@ -404,10 +404,11 @@ local function grouped(list, heads)
 	return out
 end
 
--- The stock friends list's Favorites and Friends groups, "online/total" of those shown.
+-- The stock friends list's Favorites and Friends groups, "N of M online" of those shown.
+local function onlineOf(name) return function(on, n) return ("%s · %d of %d online"):format(name, on, n) end end
 local FRIEND_HEADS = {
-	{ key = "fav", test = function(e) return e.favorite end, label = function(on, n) return ("Favorites %d/%d"):format(on, n) end },
-	{ key = "all", label = function(on, n) return ("Friends %d/%d"):format(on, n) end },
+	{ key = "fav", test = function(e) return e.favorite end, label = onlineOf("Favorites") },
+	{ key = "all", label = onlineOf("Friends") },
 }
 local IGNORE_HEADS = {
 	{ key = "ign", test = function(e) return e.unignore end, label = function(_, n) return ("Ignored players (%d)"):format(n) end },
@@ -415,9 +416,9 @@ local IGNORE_HEADS = {
 }
 -- The stock Recent Allies tab's groups: legacy friends kept pinned, pinned, the rest.
 local ALLY_HEADS = {
-	{ key = "legacy", test = function(e) return e.legacy end, label = function(on, n) return ("Legacy friends %d/%d"):format(on, n) end },
-	{ key = "pinned", test = function(e) return e.pinned end, label = function(on, n) return ("Pinned %d/%d"):format(on, n) end },
-	{ key = "recent", label = function(on, n) return ("Recent allies %d/%d"):format(on, n) end },
+	{ key = "legacy", test = function(e) return e.legacy end, label = onlineOf("Legacy friends") },
+	{ key = "pinned", test = function(e) return e.pinned end, label = onlineOf("Pinned") },
+	{ key = "recent", label = onlineOf("Recent allies") },
 }
 local REQUEST_HEADS = { { key = "recv", label = function(_, n) return ("Received (%d)"):format(n) end } }
 
@@ -436,6 +437,9 @@ local function rowEnter(r)
 	GameTooltip:SetText(e.title or e.name)
 	-- The stock card's tooltip lines (details, note, tags, broadcast...).
 	if e.tip then e.tip() end
+	-- The zone column truncates first: its full text here (never a secret one).
+	local where = ns.Clean(e.where)
+	if where and where ~= "" and e.online then tipLine(where, "text") end
 	if e.whisper then ns.TooltipHint("Click to whisper. Double-click to invite to your group. Right-click for more.") end
 	GameTooltip:Show()
 end
@@ -575,8 +579,10 @@ local STRIP = ns.STRIP_H + ns.STRIP_GAP + 4
 
 local function paintRows(list)
 	local p, y = f.psPanel, 0
-	-- The second column starts past the middle, as the Characters page's facts.
-	local col = math.floor(f.BodyWidth * 0.5)
+	-- The second column starts past the middle, a little further than the
+	-- Characters page's facts: the class line ("Lvl 60 Paladin") gets the room and the
+	-- zone truncates first (its full text is in the row's tooltip).
+	local col = math.floor(f.BodyWidth * 0.58)
 	for i, e in ipairs(list) do
 		local r = rows[i] or newRow(p, i)
 		rows[i] = r
@@ -1086,6 +1092,20 @@ local function presenceItems()
 	return items
 end
 
+-- The footer chip as wide as its BattleTag, up to the room the footer's buttons leave.
+local function fitChip()
+	local st = f.psStatus
+	local used = 0
+	for _, side in ipairs({ "left", "right" }) do
+		for _, b in ipairs(f.footerButtons[side]) do
+			if b:IsShown() then used = used + b:GetWidth() + 8 end
+		end
+	end
+	local room = f.Footer:GetWidth() - f.psPad * 2 - used - 8
+	local want = math.ceil(st.Label:GetStringWidth()) + 48 -- dot, chevron, gaps
+	st:SetWidth(math.max(60, math.min(want, room > 60 and room or 150)))
+end
+
 local function build()
 	-- As tall again as the Friends page's summary strip, so its list keeps its rows.
 	f = ns.Shell(NAME, { width = 580, height = 560 + STRIP, searchPlaceholder = "Search",
@@ -1125,6 +1145,7 @@ local function build()
 	end)
 	st:SetScript("OnLeave", W.HideTooltip)
 	f.psStatus = st
+	f.Footer:HookScript("OnSizeChanged", fitChip)
 	-- The filter acts on the list: it ends the tab row, the search in its
 	-- dropdown (alone on a page without filters), its glyph in the accent
 	-- while a search runs or a filter is on.
@@ -1199,6 +1220,11 @@ local function refresh()
 	for _ in pairs(filterSets[page] or {}) do n = n + 1 end
 	W.SetIconState(f.psFilter, n > 0 or query ~= "")
 	f.psFilter.psTip = not filtered and "Search" or n > 0 and ("Search and filter (%d on)"):format(n) or "Search and filter"
+	-- Nothing to search: an empty list, or the raid's groups (the search reaches the lockouts only).
+	local nothing = page == "raid" and (not raidInfo or #raidLocks() == 0) or page ~= "raid" and #lists[page] == 0
+	if nothing and n == 0 and query == "" then
+		ns.SetEnabled(f.psFilter, false, page == "raid" and not raidInfo and "The search does not reach the raid's groups." or "Nothing to search or filter.")
+	end
 	st.Label:SetText(BNConnected() and battleTag() or "Battle.net offline")
 	st:SetEnabled(BNConnected())
 	st.Arrow:SetShown(BNConnected())
@@ -1229,7 +1255,7 @@ local function refresh()
 	local fb = f.footerButtons
 	st:ClearAllPoints()
 	if fb.left[1] and fb.left[1]:IsShown() then st:SetPoint("LEFT", fb.left[1], "RIGHT", 8, 0) else st:SetPoint("LEFT", f.Footer, "LEFT", f.psPad, 0) end
-	st:SetWidth(150)
+	fitChip()
 	if page ~= "raid" then
 		ns.SetEnabled(fb.right[1], page == "ignored" or not C_SocialRestrictions.IsFriendsDisabled(), "Adding friends is disabled.")
 	elseif not IsInRaid() then

@@ -20,3 +20,14 @@ Polestar.Fire("WELCOME_CLOSED")
 assert(PolestarUISetup and PolestarUISetup:IsShown(), "not opened after the Welcome")
 Polestar.UI = nil
 stub.assertNoErrors()
+--@ panel
+--@ roots: PolestarUISetup
+--@ saved: PolestarUIDB = { modules = {}, setupSeen = 1, setupStep = 5 }
+-- A setup a reload interrupted waits the same way: in combat it carries on once the fight ends, at its step.
+stub.inCombat = true
+stub.advance(5)
+assert(not (PolestarUISetup and PolestarUISetup:IsShown()), "carried on in combat")
+stub.inCombat = false
+stub.fire("PLAYER_REGEN_ENABLED")
+assert(PolestarUISetup and PolestarUISetup:IsShown() and PolestarUISetup.psStep == 5, "not carried on at step 5 after combat")
+stub.assertNoErrors()

@@ -10,7 +10,8 @@ local NAME = "PolestarUILegacy"
 local FACTION = LC.LEGACY_REWARD_TRACK_FACTION_ID or 2802
 local POINTS = LC.LEGACY_POINTS_TRAIT_CURRENCY_ID or 4225
 local ROW_H, ICON, BAR_H, CRIT_H = 56, 36, 64, 24
-local SIDE, CATW = 12, 192 -- the category list's inset, and its column's width
+local TRACK_H = 76 -- a reward row: the name over a description of two lines
+local SIDE, CATW = 12, 222 -- the category list's inset, and its column's width (fits "Player vs. Player")
 -- The sections, on a slim icon rail (ns.GameRail, as the professions are), with
 -- the stock window's tab icons (the Two Families Rule: they are the game's).
 -- What each page is for lives in its rail tooltip; the subtitle is a status line.
@@ -73,9 +74,9 @@ end
 
 local function newRewardRow(parent, i)
 	local r = CreateFrame("Button", nil, parent)
-	r:SetHeight(ROW_H)
-	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * ROW_H)
-	r:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -(i - 1) * ROW_H)
+	r:SetHeight(TRACK_H)
+	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * TRACK_H)
+	r:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -(i - 1) * TRACK_H)
 	if i > 1 then hairline(r) end
 	W.Hover(r)
 	r:SetScript("OnEnter", rewardTip)
@@ -100,10 +101,13 @@ local function newRewardRow(parent, i)
 	r.Name:SetJustifyH("LEFT")
 	r.Name:SetWordWrap(false)
 	r.Desc = W.Text(r, "small", "textDim")
-	r.Desc:SetPoint("TOPLEFT", well, "RIGHT", 12, -3)
-	r.Desc:SetPoint("TOPRIGHT", r, "RIGHT", -46, -3)
+	-- Up to two lines under the name; the row grows for them (TRACK_H).
+	r.Desc:SetPoint("TOPLEFT", r.Name, "BOTTOMLEFT", 0, -2)
+	r.Desc:SetPoint("TOPRIGHT", r.Name, "BOTTOMRIGHT", 0, -2)
 	r.Desc:SetJustifyH("LEFT")
-	r.Desc:SetWordWrap(false)
+	r.Desc:SetJustifyV("TOP")
+	r.Desc:SetWordWrap(true)
+	r.Desc:SetMaxLines(2)
 	return r
 end
 
@@ -126,8 +130,13 @@ local function paintRewardRow(r, d, current, nextLevel)
 	local two = desc ~= ""
 	r.Desc:SetShown(two)
 	r.Name:ClearAllPoints()
-	r.Name:SetPoint(two and "BOTTOMLEFT" or "LEFT", r.Well, "RIGHT", 12, two and 2 or 0)
-	r.Name:SetPoint(two and "BOTTOMRIGHT" or "RIGHT", r, "RIGHT", -46, two and 2 or 0)
+	if two then
+		r.Name:SetPoint("TOPLEFT", r, "TOPLEFT", 64 + ICON + 12, -14)
+		r.Name:SetPoint("TOPRIGHT", r, "TOPRIGHT", -46, -14)
+	else
+		r.Name:SetPoint("LEFT", r.Well, "RIGHT", 12, 0)
+		r.Name:SetPoint("RIGHT", r, "RIGHT", -46, 0)
+	end
 	W.Color(r.Name, earned and "text" or "textMuted")
 	W.Color(r.Level, d.level == nextLevel and "accent" or (earned and "textDim" or "textMuted"))
 	r.Mark:SetShown(d.level == nextLevel)
@@ -184,10 +193,10 @@ local function paintTrack(v)
 		r:Show()
 	end
 	for i = #levels + 1, #v.rows do v.rows[i]:Hide() end
-	v.Panel:SetHeight(math.max(1, #levels * ROW_H))
+	v.Panel:SetHeight(math.max(1, #levels * TRACK_H))
 	v.Panel:SetShown(#levels > 0)
-	v:SetHeight(BAR_H + #levels * ROW_H)
-	return BAR_H + #levels * ROW_H + 24
+	v:SetHeight(BAR_H + #levels * TRACK_H)
+	return BAR_H + #levels * TRACK_H + 24
 end
 
 ---------------------------------------------------------------------------
@@ -934,6 +943,9 @@ local function build()
 	-- The filter acts on the list: at the tab row's end, the search in its dropdown.
 	ns.SearchInFilter(f, filterMenu)
 	ns.TopNav(f, {}, nil, function() end) -- the search and filter onto the tab row
+	-- Challenges: how many of the open category are done, at the row's left end.
+	f.psStatus = W.Text(f.TabRow, "default", "textMuted")
+	f.psStatus:SetPoint("LEFT", f.TabRow, "LEFT", f.psPad + CATW, 0)
 	nav = W.Scroll(f.Main)
 	f.psNav = nav
 	nav:SetPoint("TOPLEFT", f.Scroll, "TOPLEFT", 0, 0)
@@ -998,6 +1010,7 @@ function refresh()
 		ns.TopNav(f, {}, nil, function() end)
 	end
 	nav:SetShown(onChallenges)
+	f.psStatus:SetShown(onChallenges)
 	local want = onTree and tree.query or chal.query
 	if (f.Search:GetText() or ""):lower() ~= want:lower() then f.Search:SetText(want) end
 	W.SetIconState(f.psFilter, want ~= "")
@@ -1033,12 +1046,16 @@ function refresh()
 		end
 		if chal.cat and LegacyChallengeViewedUtil then LegacyChallengeViewedUtil.MarkCategoryViewed(chal.cat) end
 		navH = paintCategories(tops)
-		W.ShellTitle(f, chal.cat and GetCategoryInfo(chal.cat) or "Challenges", earned(pts))
+		W.ShellTitle(f, chal.cat and ("Challenges: %s"):format(GetCategoryInfo(chal.cat) or "") or "Challenges", earned(pts))
 		-- The glyph in the accent while a filter hides challenges.
 		local on = (chal.showDone and 0 or 1) + (chal.showTodo and 0 or 1)
 		W.SetIconState(f.psFilter, on > 0 or want ~= "")
 		f.psFilter.psTip = on > 0 and ("Search and filter (%d on)"):format(on) or "Search and filter"
-		h = paintChallenges(f.psPages.challenges, chal.cat and challenges(chal.cat, found) or {})
+		local shown = chal.cat and challenges(chal.cat, found) or {}
+		local done = 0
+		for _, d in ipairs(shown) do if d.done then done = done + 1 end end
+		f.psStatus:SetText(#shown > 0 and ("%d of %d challenges completed"):format(done, #shown) or "")
+		h = paintChallenges(f.psPages.challenges, shown)
 	else
 		if section == "track" then
 			W.ShellTabs(f, nil)
@@ -1051,13 +1068,13 @@ function refresh()
 			local staged = config and not tree.committing and C_Traits.ConfigHasStagedChanges(config)
 			local sub
 			if tree.query ~= "" then
-				sub = found == 1 and "1 talent matches." or ("%d talents match."):format(found)
+				sub = found == 1 and "1 talent matches" or ("%d talents match"):format(found)
 			elseif tree.committing then
 				sub = "Applying your changes…"
 			else
-				sub = left == 0 and "No legacy points to spend." or left == 1 and "1 legacy point to spend."
-					or ("%d legacy points to spend."):format(left)
-				if staged then sub = sub .. " Your changes are not applied yet." end
+				sub = left == 0 and "No legacy points to spend" or left == 1 and "1 legacy point to spend"
+					or ("%d legacy points to spend"):format(left)
+				if staged then sub = sub .. ". Your changes are not applied yet" end
 			end
 			W.ShellTitle(f, "Legacy Tree", sub)
 			-- Apply, then Undo while something is staged, else Reset (the stock pair).

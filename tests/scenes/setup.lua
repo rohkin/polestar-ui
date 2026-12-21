@@ -1,41 +1,95 @@
---@ title: Setup: the first-run page
+--@ title: Setup: the first-run steps (the layout step)
 --@ roots: PolestarUISetup
--- A first install (no saved data): the setup page opens once, 4 s after login.
+-- A first install (no saved data): the setup opens once, 4 s after login, at its first step. Six steps as top
+-- tabs; Next and Back walk them, a step left with Next is checked. The layout step: each layout a choice with
+-- its name, a short line on what it gives and a Use button; the one for the class and specialization marked.
 local ns = PolestarUI
 assert(PolestarUIDB.setupSeen == 0, "a fresh install not due")
+-- Polestar hidden (/polestar hide hides its layer, W.Shell's parent): the setup, opened by the addon, still shows.
+Polestar.SetHidden(true)
 stub.advance(3)
 assert(not (PolestarUISetup and PolestarUISetup:IsShown()), "opened before its delay")
 stub.advance(2)
-assert(PolestarUISetup and PolestarUISetup:IsShown(), "not opened on a fresh install")
+local f = PolestarUISetup
+assert(f and f:IsShown(), "not opened on a fresh install")
 assert(PolestarUIDB.setupSeen == 1, "opening did not mark it seen")
-assert(PolestarUISetup.footerButtons.right[1].Label:GetText() == "Done", "footer not Done")
+assert(f:IsVisible() and f:GetParent() == UIParent, "not visible while Polestar is hidden")
+assert(f:GetFrameStrata() == "HIGH", "lost its strata: " .. tostring(f:GetFrameStrata()))
+local listed = false
+for _, n in ipairs(UISpecialFrames) do listed = listed or n == "PolestarUISetup" end
+assert(listed, "Escape does not close it while Polestar is hidden")
+Polestar.SetHidden(false)
+assert(f:IsVisible(), "hid as Polestar showed again")
+local labels = {}
+for i, t in ipairs(f.tabButtons) do if t:IsShown() then labels[#labels + 1] = t.Label:GetText() end end
+assert(table.concat(labels, ",") == "1 Layout,2 Game settings,3 Chat,4 Windows,5 HUD,6 Finish", "tabs: " .. table.concat(labels, ","))
+assert(f.psStep == 1 and f.Title:GetText() == "Screen layout", "not on the layout step")
+assert(f.footerButtons.right[1].Label:GetText() == "Next" and not f.psBack, "first step: Next, no Back")
+for _, l in ipairs(ns.LAYOUTS) do
+	local c = f.psChoice[l.key]
+	assert(c and c.name:GetText() == l.label and (c.note:GetText() or "") ~= "", "no choice or description for " .. l.key)
+	assert((c.tag ~= nil) == (l.key == f.psSuggested) and c.button.psPrimary == (l.key == f.psSuggested), "suggested mark on " .. l.key)
+end
+assert(f.psKeepLayout, "no keep-my-layout choice")
+-- Next: the game settings step, the layout step checked; Back returns.
+stub.RunScript(f.psNext, "OnClick")
+assert(f.psStep == 2 and f.Title:GetText() == "Game settings", "Next did not step on")
+assert(f.tabButtons[1].psNavIcon:IsShown() and not f.tabButtons[2].psNavIcon:IsShown(), "layout step not checked")
+assert(f.psBack and f.psBack.Label:GetText() == "Back", "no Back")
+stub.RunScript(f.psBack, "OnClick")
+assert(f.psStep == 1, "Back did not step back")
+-- A tab jumps to its step; "Keep mine" goes on from the layout step.
+stub.RunScript(f.tabButtons[5], "OnClick")
+assert(f.psStep == 5 and f.Title:GetText() == "HUD", "tab did not jump")
+stub.RunScript(f.tabButtons[1], "OnClick")
+stub.RunScript(f.psKeepLayout, "OnClick")
+assert(f.psStep == 2, "keep mine did not go on")
+stub.RunScript(f.tabButtons[1], "OnClick")
 stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUISetup
--- A switch saves the choice with no chat line; switching off a reloadOff window that started (Merchant) turns Done into Reload; closing keeps it seen.
+-- The last step: docking and a summary. A switch saves the choice with no chat line; switching off a reloadOff
+-- window that started (Merchant) turns Finish into Finish and reload; Finish clears where to carry on.
 local ns = PolestarUI
 local said = {}
 print = function(m) said[#said + 1] = m end
 stub.advance(5)
 local f = PolestarUISetup
+stub.RunScript(f.tabButtons[4], "OnClick")
 stub.RunScript(f.psSwitch.spellbook, "OnClick")
 assert(PolestarUIDB.modules.spellbook == false and not ns.Enabled("spellbook"), "spellbook not saved off")
 assert(#said == 0, "a chat line: " .. tostring(said[1]))
-assert(f.footerButtons.right[1].Label:GetText() == "Done", "Reload for a live switch")
+stub.RunScript(f.tabButtons[6], "OnClick")
+assert(f.footerButtons.right[1].Label:GetText() == "Finish", "Finish for a live switch")
+assert(not f.psReloadNote:IsShown(), "reload note with nothing to reload")
+stub.RunScript(f.tabButtons[4], "OnClick")
 stub.RunScript(f.psSwitch.merchant, "OnClick")
 assert(PolestarUIDB.modules.merchant == false and #said == 0, "merchant not off, or said so")
-assert(f.footerButtons.right[1].Label:GetText() == "Reload", "footer not Reload")
+stub.RunScript(f.psNext, "OnClick")
+stub.RunScript(f.psNext, "OnClick")
+assert(f.psStep == 6 and f.footerButtons.right[1].Label:GetText() == "Finish and reload", "footer not Finish and reload")
+assert(f.psReloadNote:IsShown(), "no reload note")
+assert(f.psSummary[1]:GetText() == "Screen layout: your own", "summary: " .. tostring(f.psSummary[1]:GetText()))
 f:Hide()
 assert(PolestarUIDB.setupSeen == 1, "closing lost seen")
 f:Show()
+PolestarUIDB.setupStep = 3
+stub.RunScript(f.psNext, "OnClick")
+assert(stub.reloaded and PolestarUIDB.setupStep == nil and PolestarUIDB.setupSeen == 1, "Finish did not reload, or kept the step")
 stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUISetup
 --@ saved: PolestarUIDB = { modules = {} }
--- An account from before the setup page: never opened unasked; /pui setup opens it.
+-- An account from before the setup page: never opened unasked; /pui setup opens it at the first step.
 stub.advance(6)
 assert(PolestarUIDB.setupSeen == 1, "an old account due")
 assert(not (PolestarUISetup and PolestarUISetup:IsShown()), "opened on an old account")
 SlashCmdList.POLESTARUI("setup")
-assert(PolestarUISetup:IsShown(), "/pui setup did not open it")
+assert(PolestarUISetup:IsShown() and PolestarUISetup.psStep == 1, "/pui setup did not open it at step 1")
+-- Closed half way, /pui setup carries on there.
+stub.RunScript(PolestarUISetup.psNext, "OnClick")
+PolestarUISetup:Hide()
+SlashCmdList.POLESTARUI("setup")
+assert(PolestarUISetup.psStep == 2, "/pui setup did not carry on")
+stub.RunScript(PolestarUISetup.psBack, "OnClick")
 stub.assertNoErrors()

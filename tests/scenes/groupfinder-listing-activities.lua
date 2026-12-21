@@ -4,7 +4,7 @@
 -- The activity tree, with level ranges ignored (the tab row): the free activity first, then the groups; a group with nothing at the player's level starts folded, and its heading folds and unfolds it. Names below the player's level recede, above it warn; a saved lockout shows its warning with "2/4 Bosses Defeated". A group's box ticks every activity or clears them, showing a dash while only some are ticked. Post waits for a playstyle and an activity (its reason in the tooltip), then lists from the click only, with the playstyle, voice mode and new player friendly.
 PolestarUI.Show("groupfinder", "listing")
 local f = PolestarUIGroupFinder
-for _, k in ipairs({ f.TabRow:GetChildren() }) do if rawget(k, "Label") and k:IsShown() and k.Label:GetText() == "Ignore level ranges" then k:Click() end end
+f.psListingLevels:Click()
 assert(stub.cvars.disableSuggestedLevelActivityFilter == "1", "level ranges not ignored")
 local function kids(fn)
 	local out = {}

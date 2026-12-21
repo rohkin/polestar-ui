@@ -19,7 +19,19 @@ stub.movers = { specs = {}, open = false, unlocks = 0 }
 local Movers
 local function unlock(_, opts)
 	if InCombatLockdown() then return false end
-	if not PolestarMovers then CreateFrame("Frame", "PolestarMovers", UIParent):Hide() end
+	if not PolestarMovers then
+		-- On Polestar's layer, as its own. Under a hidden layer the client runs no OnShow/OnHide
+		-- when the root shows or hides, only its shown state changes.
+		local root = CreateFrame("Frame", "PolestarMovers", PolestarUIParent or UIParent)
+		root:Hide()
+		for name, shown in pairs({ Show = true, Hide = false }) do
+			local method = root[name]
+			root[name] = function(self, ...)
+				if self:GetParent():IsVisible() then return method(self, ...) end
+				self.shown = shown
+			end
+		end
+	end
 	stub.movers.open, stub.movers.unlocks = true, stub.movers.unlocks + 1
 	stub.movers.back = opts and opts.back
 	PolestarMovers:Show()

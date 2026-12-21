@@ -61,68 +61,172 @@ dispel-type change; the look at every Edit Mode icon size; the duration's
 size in the vertical orientation; whether a debuff's type is secret in
 combat (then every debuff is red there).
 
-##### Target and focus auras: rows of ours (`Modules/Auras.lua`)
+##### Target and focus auras: the client's aura container, ours (`Modules/Auras.lua`)
 
 Under our target and focus frames (`PolestarUITargetFrame`,
-`PolestarUIFocusFrame`), one row of square aura icons of ours; the game's
+`PolestarUIFocusFrame`), square aura icons in the HUD's look; the game's
 own aura container is veiled. Chosen by the user over keeping the game's
 (which cannot be restyled: the stock auras are the client's secure
 `Blizzard_AuraContainer`, its buttons intrinsic `AuraButton`s hidden from
 addon code) and over showing both.
 
+**Why the client's container (2026-12-19).** The first version was a row of
+our own reading `C_UnitAuras`. While auras are secret (combat, an
+encounter, a keystone, a PvP match) the client refuses every aura call and
+the aura tooltip of a tainted caller ("Auras cannot be accessed when secret
+while tainted", CLIENT.md rule 3), so that row hid and the veil lifted:
+the player saw the game's target debuffs in every fight. The client offers
+addons its own container for this: `CustomAuraContainerTemplate`
+(`Blizzard_CustomAuraContainer.xml`, a `ScopedModifier
+allowUntaintedCreation` template; its calls are secure delegates). The
+client reads, filters, sorts, lays out and refreshes the auras itself
+(`UNIT_AURA`, combat and faction changes), in combat too, and fills each
+button's registered pieces with values our code never sees. So the veil
+holds in combat now. Should the template be missing or refuse us, the old
+row stands in (below, "Fallback").
+
+**The container.** `CreateFrame("AuraContainer", "<frame>Auras", ourFrame,
+"CustomAuraContainerTemplate")`, made out of combat once our frame exists,
+anchored `TOPLEFT` to our frame's `BOTTOMLEFT` at (0, -3), `SetUnit(unit)`.
+It sizes itself (`SetSize` through `secretwrap`) and gains the client's
+`UntrustedLayoutScriptExecution` aspect once it has groups: nothing of ours
+is anchored to it. Its line (`SetFlowLayoutMaximumLineSize`) is our frame's
+width, a clean number of ours, set again on our frame's `OnSizeChanged`
+(out of combat; in one, after it). Elements and lines 2 apart. It shows,
+hides, scales and fades with our frame; a new target or focus is told to it
+(`UpdateAllAuras` on `PLAYER_TARGET_CHANGED` / `PLAYER_FOCUS_CHANGED`, as
+`TargetFrame.lua` does). Off (either module): `SetEnabled(false)` and
+hidden; on: `SetEnabled(true)` and shown, out of combat.
+
+**The groups** (`AddAuraGroup`, none overlapping; the client's filter
+strings, `!PLAYER` = not cast by the player):
+
+| Group | Filter | Size | Max | Candidate filters |
+|---|---|---|---|---|
+| `myDebuffs` | `HARMFUL\|PLAYER\|INCLUDE_NAME_PLATE_ONLY` | 26 | 16 | none |
+| `debuffs` | `HARMFUL\|!PLAYER` | 22 | 16 | `{isFromPlayerOrPlayerPet = false}` while the hostile filter is on |
+| `debuffsShown` | `HARMFUL\|!PLAYER` | 22 | 16 | `{isFromPlayerOrPlayerPet = true, nameplateShowAll = true}`; the group on only while the hostile filter is |
+| `myBuffs` | `HELPFUL\|PLAYER` | 26 | 8 | none |
+| `buffs` | `HELPFUL\|!PLAYER` | 22 | 24 | none |
+
+The order (`layoutIndex`): a friend's buffs first, anyone else's debuffs
+first, as the game's `RebuildLayoutGroups`. The hostile filter (the game's
+`ShouldShowAuraAsDebuff`): on a unit that is not a friend, not a player and
+not another player's pet, with `noBuffDebuffFilterOnTarget` off, another
+player's debuffs are left out unless the game shows them on every nameplate.
+Set again (`SetAuraGroupLayout`, `SetAuraGroupCandidateFilters`,
+`SetAuraGroupEnabled`) on a target or focus change, `UNIT_FACTION` (the
+unit's or the player's) and `CVAR_UPDATE` of that CVar, only when it
+changed, from `UnitIsFriend`, `UnitIsPlayer`, `UnitIsOtherPlayersPet`
+through `ns.Clean`: while one is secret the last setup stays. In `pcall`: a
+call the client refuses in combat is done again as the fight ends
+(`ns.AfterCombat`).
+
+**A button** (the client's `CustomAuraButtonTemplate`, an `AuraButton`).
+Once auras are secret the client denies addon code every touch of it
+(`DenyTaintedAccessWhenAurasAreSecret`), so everything is built in the
+group's `initializeFrame`, which the client calls once per button before
+that restriction (buttons come in batches of 10, so possibly mid-fight):
+its size, the HUD ground (`bg` at `H.GroundAlpha(H.ICONS)`), the icon
+(cropped as `ns.GameIcon`) given to `SetIcon`, a `CooldownFrameTemplate`
+inset 1 px (no edge, reversed, countdown numbers on, its countdown in the
+`number` face, 11, outlined) given to `SetDurationCooldown`, the stack count
+(the `number` face, outlined, bottom right) given to `SetApplicationCount`
+(the client shows more than 1), and two hairline sets: the HUD's edge
+(`H.PaintEdge`) round every aura, and over it four textures given to
+`AddDispelTypeTexture` (style `PreserveAsset`, harmful only, with or without
+a dispel type): on a debuff the client shows them in its dispel type's
+colour (`AuraUtil.SetAuraBorderColor`, the game's colours; the game's plain
+red without one), set even while secret; on a buff they hide. Texts take
+their face through `H.SetFace` (CLIENT.md rule 22), never a Polestar
+painter. Our pieces are kept in a weak table; no key is written on a
+button. The tooltip (the game's aura tooltip, `ANCHOR_BOTTOMLEFT`) and
+right-click are the button's own. A theme change repaints them only out of
+combat while auras are not secret, each in `pcall`; else as the fight or
+the secrecy ends (the dispel set: its thickness only; its colour and shown
+state are the client's).
+
 **The veil (CLIENT.md rule 16, the exception).** Out of combat, `SetAlpha(0)`
 on `TargetFrame`'s and `FocusFrame`'s
-`TargetFrameContent.TargetFrameContentContextual.Auras`, nothing else. It is
-veiled while both `auras` and `unitframes` are on, our frame exists and
-auras are not secret, and given back (alpha 1) when either is switched off,
-as combat starts (`PLAYER_REGEN_DISABLED`, before the lockdown) and while
-`C_Secrets.ShouldAurasBeSecret()` (an encounter, a keystone, a PvP match);
-other changes wait out combat. While auras are secret the client refuses
-every `C_UnitAuras` call and the aura tooltip from addon code (CLIENT.md
-rule 3), so ours hide and the game's show.
+`TargetFrameContent.TargetFrameContentContextual.Auras` and its own
+`SetEnabled(false)`, nothing else. It is veiled while both `auras` and
+`unitframes` are on and our frame exists, in combat and while auras are
+secret too, and given back (alpha 1, enabled) when either is switched off.
 A container that is forbidden or refuses the call is left alone, and then
-ours does not show (never both). The game's container still lays its rows
-out, so the stock cast bar still hangs under them.
+ours stays off (never both). The game's container still lays its rows out,
+so the stock cast bar still hangs under them.
 
-**The row.** A plain frame of ours, a child of our unit frame, 3 units under
-it, as wide as the frame, 20 high: it shows, hides, scales and fades with
-our frame. One row only: what does not fit the width is left out (8 to 11
-icons at 192 wide). It sits in the gap above the game's cast bar, which the
-game hangs 26 units under our frame with no auras and lower with them.
+**Approximated or missing:** the hostile filter needs a known reaction
+(a secret answer keeps the last setup); the player's pet's debuffs count
+as another player's on a hostile creature (`PLAYER` is the player's
+casts: the game shows its pet's too); nameplate-only debuffs show only when
+they are the player's; up to 16 debuffs of each kind and 32 buffs, wrapped
+at the frame's width with no line cap (the stock: 16 debuffs, 32 buffs);
+the stealable (purple) border on an enemy's buff; Buffs On Top (Edit Mode's
+target setting: ours is always under the frame); private auras on the
+target; the bosses' auras stay the game's. The countdown numbers follow the
+game's own cooldown-numbers option.
 
-| Stock | Ours | How (secret-safe) |
-|---|---|---|
-| Which auras, in what order (the player's own first) | the same | `C_UnitAuras.GetUnitAuraInstanceIDs(unit, filter, 32, Enum.UnitAuraSortRule.Default)`: the client sorts; the ids are plain numbers. The `"...|PLAYER"` filter says which are the player's, with nothing read |
-| Debuffs first on anyone but a friend, buffs first on a friend (`RebuildLayoutGroups`) | the same | `UnitIsFriend` through `ns.Clean` |
-| The player's own auras large (21), others small (17) | 20 and 16 | from the `PLAYER` filter |
-| On a hostile creature, another player's debuffs left out; `noBuffDebuffFilterOnTarget` shows all (`ShouldShowAuraAsDebuff`) | the same | `isFromPlayerOrPlayerPet` through `ns.Clean`: while the client keeps it secret (combat) they show |
-| Icon | square, cropped, on the HUD ground, a 1px hairline | `SetTexture(aura.icon)` takes a secret file |
-| Debuff border by dispel type | the hairline in the type's colour (`AuraUtil.GetDebuffDisplayInfoTable()`); a buff's Polestar's window border | `dispelName` through `ns.Clean`: plain debuff red while secret |
-| The time's sweep | the game's own Cooldown (`CooldownFrameTemplate`), its countdown in the `number` face, outlined | `C_UnitAuras.GetAuraDuration` into `SetCooldownFromDurationObject`; the face on `GetCountdownFontString()` |
-| Stacks | bottom right, `number`, outlined | `C_UnitAuras.GetAuraApplicationDisplayCount(unit, id, 2, 99)` into `SetFormattedText` |
-| Tooltip | the game's | `GameTooltip:SetUnitAuraByAuraInstanceID(unit, id)` on hover |
+**Fallback: a row of ours** (`paintLuaRow`, only without the template): a
+plain frame under our frame, as wide as it, up to `LINES` (3) lines, its
+icons from `C_UnitAuras` (`GetUnitAuraInstanceIDs` sorted by the client,
+`GetAuraDataByAuraInstanceID`, `GetAuraDuration` into the Cooldown,
+`GetAuraApplicationDisplayCount`, the tooltip by `SetUnitAuraByAuraInstanceID`),
+the same order, sizes, filter and hairlines (the dispel type through
+`ns.Clean`). While auras are secret it hides and the veil lifts (as combat
+starts, `PLAYER_REGEN_DISABLED`, before the lockdown, and on
+`ADDON_RESTRICTION_STATE_CHANGED`).
 
-Repainted on `UNIT_AURA` for the unit, a target or focus change, and as
-combat ends; hidden from combat's start, and while auras are secret.
+**Tests:** the container in `stub_auras.lua` (`CustomAuraContainerTemplate`
+on `CreateFrame("AuraContainer", ...)`: groups, filter strings, candidate
+filters, layout indices, the flow at the line size, the pieces each
+`initializeFrame` registered filled from `stub.units[unit].auras`; every
+call of ours on a button or its pieces errors while auras are secret, a key
+written on a button always; `stub.refuseAuraSetup` refuses the group calls
+in combat; `stub.noAuraContainer` takes the template away), the unit aura
+API (every call errors while auras are secret), the stock container and its
+guard in `stub_unitframes.lua`. Scene `auras-target`: the container under
+our frame at its width, the veil, both orders, the hostile filter on a
+creature and off on a friend, its CVar and a faction change, sizes,
+colours, stacks, the tooltip, both switches, the veil and our auras held in
+combat and while secret, a new aura mid-fight, a theme change mid-fight
+repainted after it, a refused setup done after the fight, the wrap. Scene
+`auras-target-fallback`: the row of ours without the template, the game's
+in combat.
 
-**Gaps:** one row (the game wraps to more); the stealable (purple) border on
-an enemy's buff; Buffs On Top (Edit Mode's target setting: ours is always
-under the frame); the game's "nameplate only" debuff flag and another
-player's pet; private auras on the target; the bosses' auras stay the
-game's. The countdown numbers follow the game's own cooldown-numbers option.
+**Live checks (not in the preview):** that `CreateFrame("AuraContainer",
+..., "CustomAuraContainerTemplate")` works from our code and the buttons
+show in a fight with no "Auras cannot be accessed" errors and no blocked
+action; whether `AddAuraGroup`, `SetAuraGroupLayout`,
+`SetAuraGroupCandidateFilters`, `SetAuraGroupEnabled` and `UpdateAllAuras`
+are accepted in combat (a target change mid-fight); whether `CreateFrame`
+of a Cooldown and `CreateTexture` on the button inside `initializeFrame`
+are accepted (the template's `ScopedModifier`), also for a batch made
+mid-fight; that the `!PLAYER` filter string is valid on Forever; the
+dispel colours (`PreserveAsset`) and that a buff's dispel set hides; the
+countdown's face and size; an aura's sweep direction; the tooltip and its
+anchor; that the game's container stays faded through a fight.
 
-**Tests:** the unit aura API in `stub_auras.lua` (ids sorted as the client
-sorts them; every call errors while auras are secret, in combat or with
-`stub.aurasSecret`), the stock container and its guard
-in `stub_unitframes.lua`. Scene `auras-target`: the veil, both orders, the
-filter and its CVar, sizes, colours, stacks, the tooltip, both switches, the
-game's container back in combat and while secret out of combat.
+**No fold of ours** (tried and taken out, 2026-12-19): Forever has no
+`consolidateBuffs` CVar, so the long buffs were folded at login from our
+code (`BuffFrame:SetBuffsExpandedState(false)`, later the arrow's `Click()`).
+Seen in a raid: that tainted the frame's state, and in a fight its own
+timer (`BuffFrame.lua` 543-553, `hideUnlessExpanded`) errored on the secret
+aura values "while execution tainted by 'PolestarUI'". Folding is the
+game's arrow alone, clicked by the player; it opens again after a reload.
 
-**Live checks (not in the preview):** the `/run` in the report first (the
-container takes `SetAlpha(0)`; whether its faded buttons still catch the
-mouse: the game's tooltips over nothing, about 13 to 35 units under our
-frame, partly under our row); that the game's auras come back as combat
-starts and ours return after it (no "Auras cannot be accessed" errors); the
-countdown's face and size; an aura's sweep direction; that our icons, being
-mouse-enabled children of a secure frame, show and hide mid-fight without a
-blocked action.
+**The stack** (`PolestarUIBuffStack`, the player's pick, 2026-12-19: one
+icon for the folded buffs, as the old Consolidated Buffs box): a tile of ours
+on UIParent on the arrow's 15x30 spot shifted `STACK_GAP` (4) units right
+(on it, it touched the first buff; the gap to the minimap takes it; its
+clicks miss the arrow on those 4 units), the arrow's art (Normal, Pushed,
+Highlight textures) faded with SetAlpha. Polestar's layers glyph and the
+folded count (`numHideableBuffs`, through `ns.Clean`), the glyph dimmed and
+the count gone while unfolded. Pointing at it lists the folded buffs with
+their time left (`C_UnitAuras.GetAuraDataByIndex`), only while auras are not
+secret; in a fight the count alone. Clicks never land on ours
+(`SetMouseClickEnabled(false)`): they go to the arrow under it, the game's
+code alone. The arrow's click sends no event, so while the pointer is on the
+tile it listens for `GLOBAL_MOUSE_UP` and repaints the next frame. Shown while the arrow
+is visible and Edit Mode is closed; painted in `flush` (aura, combat and
+Edit Mode events), never polled. Scene: `auras-stack`.

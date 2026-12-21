@@ -1,6 +1,7 @@
 --@ title: Bag bar
 --@ roots: BagsBar
 --@ stubs: stub_npc.lua, stub_bags.lua, stub_bagbar.lua
+--@ saved: PolestarUIDB = { hoverBars = false }
 -- The game's bag bar restyled in place, in the action buttons' look whatever the action bars' switch says: the frame art, the bar's art and its dividers faded, icons square (both stock masks off, the template's square and the item button's rounded one, cropped again after the game resets the coords with a new bag), our ground and 1px hairline round each, the free count in Polestar's number face, outlined; the fourth bag slot empty, a well. Our Bags window open lights every slot with the accent (the game's own open-bag highlight, which the parked stock bags never show, faded). The game re-sets the hover's alpha with each new icon: faded again.
 PolestarUI.Switch("actionbars", false)
 local Theme = Polestar.Theme

@@ -1823,7 +1823,7 @@ local function build()
 	-- The stock search bar: the search box always shown, the filter dropdown
 	-- (lit while an option is set) and the Search button at the tab row's end.
 	f.psFilter = W.IconButton(f.TabRow, "sliders", 30, "Filters", function(self) filterMenu(self) end, 14)
-	Polestar.Theme.Skin(f.psFilter, "editbox")
+	ns.FilterLook(f.psFilter)
 	f.psFilter.psTip = "Filters"
 	f.psSearchGo = W.IconButton(f.TabRow, "search", 30, AUCTION_HOUSE_SEARCH_BUTTON or "Search", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)

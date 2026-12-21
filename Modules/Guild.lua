@@ -81,6 +81,12 @@ local function ago(y, mo, d, h)
 	if n == 0 then return "under an hour ago" end
 	return ("%d %s%s ago"):format(n, u, n == 1 and "" or "s")
 end
+-- The same, short, for a narrow column: "5 h", "3 d", "1 mo", "2 y".
+local function agoShort(y, mo, d, h)
+	y, mo, d, h = y or 0, mo or 0, d or 0, h or 0
+	if y > 0 then return y .. " y" elseif mo > 0 then return mo .. " mo" elseif d > 0 then return d .. " d" elseif h > 0 then return h .. " h" end
+	return "< 1 h"
+end
 local function hoursAgo(m)
 	return (m.lastOnlineYear or 0) * 8760 + (m.lastOnlineMonth or 0) * 730 + (m.lastOnlineDay or 0) * 24 + (m.lastOnlineHour or 0)
 end
@@ -108,12 +114,12 @@ end
 local COLS = {
 	{ key = "level", label = "Lvl", w = 36, value = function(m) return m.level or 0 end },
 	{ key = "class", label = "Class", w = 32, value = function(m) return select(2, classFile(m)) or "" end },
-	{ key = "name", label = "Name", w = 100, value = function(m) return (m.name or ""):lower() end },
+	{ key = "name", label = "Name", w = 140, value = function(m) return (m.name or ""):lower() end },
 	-- Online by zone, then offline by how recently they were on (the stock zone sort).
-	{ key = "zone", label = "Zone", w = 150, value = function(m)
+	{ key = "zone", label = "Zone", w = 140, value = function(m)
 		return online(m) and "0" .. (m.zone or ""):lower() or ("1%09d"):format(hoursAgo(m))
 	end },
-	{ key = "rank", label = "Rank", w = 90, value = function(m) return m.guildRankOrder or 99 end },
+	{ key = "rank", label = "Rank", w = 120, value = function(m) return m.guildRankOrder or 99 end },
 	{ key = "note", label = "Note", w = 0, value = function(m) return (m.memberNote or ""):lower() end },
 }
 local EXTRA = {
@@ -128,9 +134,22 @@ local function columns()
 	if extra and EXTRA[extra].can() then list[#list + 1] = EXTRA[extra] end
 	local fixed, x = 0, 0
 	for _, c in ipairs(list) do fixed = fixed + c.w + GAP end
+	-- An extra column squeezes the note: Name and Rank give up width (to their floors) to keep it 100; Zone holds "Last online 3 days ago".
+	local give = { name = 100, rank = 90 }
+	local deficit = 100 - (f.BodyWidth - fixed - 8)
+	for _, c in ipairs(list) do
+		c.cw = c.w
+		local floor = give[c.key]
+		if floor and deficit > 0 then
+			local cut = math.min(deficit, c.w - floor)
+			c.cw, deficit = c.w - cut, deficit - cut
+		end
+	end
+	fixed = 0
+	for _, c in ipairs(list) do fixed = fixed + c.cw + GAP end
 	for _, c in ipairs(list) do
 		c.x = x
-		c.cw = c.w > 0 and c.w or math.max(40, f.BodyWidth - fixed - 8)
+		if c.w == 0 then c.cw = math.max(40, f.BodyWidth - fixed - 8) end
 		x = x + c.cw + GAP
 	end
 	return list
@@ -351,13 +370,22 @@ local function paintHeads(cols)
 				if sortKey == self.psKey then sortRev = not sortRev else sortKey, sortRev = self.psKey, false end
 				M.Show()
 			end)
+			b:SetScript("OnEnter", function(self)
+				if not self.psTip then return end
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(self.psTip)
+				GameTooltip:Show()
+			end)
+			b:SetScript("OnLeave", W.HideTooltip)
 			R.psHeads[i] = b
 		end
 		b.psKey = c.key
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", R, "TOPLEFT", c.x, 0)
 		b:SetWidth(c.cw + GAP)
-		b.Text:SetText(c.label)
+		-- The class column is an icon 32 wide: no text to run into "Name"; its tooltip names it.
+		b.Text:SetText(c.key == "class" and "" or c.label)
+		b.psTip = c.key == "class" and c.label or nil
 		W.Color(b.Text, sortKey == c.key and "text" or "textDim")
 		b.Arrow:SetShown(sortKey == c.key)
 		b.Arrow:SetTexture(Theme.Media(sortRev and "chevron-up" or "chevron-down"))
@@ -667,7 +695,7 @@ local function paintLines(list)
 				x = x + 18
 			end
 			local sub = e.sub and e.sub ~= ""
-			local right = e.right and 140 or 12
+			local right = e.right and (e.rightW or 140) or 12
 			r.Text:ClearAllPoints()
 			r.Text:SetPoint(sub and "BOTTOMLEFT" or "LEFT", r, "LEFT", x, sub and 1 or 0)
 			r.Text:SetPoint("RIGHT", r, "RIGHT", -right, 0)
@@ -896,7 +924,9 @@ local function logLines()
 	for i = GetNumGuildEvents(), 1, -1 do
 		local kind, p1, p2, rank, y, mo, d, h = GetGuildEventInfo(i)
 		if LOG_TEXT[kind] then
-			out[#out + 1] = { text = LOG_TEXT[kind]:format(p1 or "Unknown", p2 or "Unknown", rank or ""), right = ago(y, mo, d, h) }
+			local line = LOG_TEXT[kind]:format(p1 or "Unknown", p2 or "Unknown", rank or "")
+			out[#out + 1] = { text = line, right = agoShort(y, mo, d, h), rightW = 64,
+				tip = function() GameTooltip:SetText(line, 1, 1, 1, 1, true); tipLine((ago(y, mo, d, h):gsub("^%l", string.upper)), "textDim") end }
 		end
 	end
 	return out
@@ -960,7 +990,7 @@ local function build()
 		W.ShowMenu(self, filterItems(), { minWidth = 200 })
 	end, 14)
 	f.psFilter:SetPoint("RIGHT", f.TabRow, "RIGHT", -f.psPad, 0)
-	Theme.Skin(f.psFilter, "editbox")
+	ns.FilterLook(f.psFilter)
 	f.psSearch = W.SearchBox(f.TabRow, "Search", function(text)
 		query = (text or ""):lower()
 		if f:IsShown() then M.Show() end
@@ -1053,7 +1083,7 @@ local function refresh()
 	local function title(fact)
 		local line = ("%s · %s"):format(rank or "", count(#all, "member"))
 		W.ShellTitle(f, guild or "Guild", line)
-		f.psOnline:SetText(fact or ("%d online"):format(on))
+		f.psOnline:SetText(fact or "") -- a fact of the page, never the roster's online count
 	end
 	local h
 	if page == "roster" then
@@ -1079,7 +1109,7 @@ local function refresh()
 		elseif page == "news" then
 			local n
 			list, n = newsLines()
-			status = count(n, "news item")
+			status = n > 0 and count(n, "news item") or "No news" -- the message of the day and events are not news items
 			if #list == 0 then list = { { para = "No guild news yet.", dim = true } } end
 		elseif page == "benefits" then list, status = benefitLines()
 		else

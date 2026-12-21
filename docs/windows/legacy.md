@@ -14,10 +14,10 @@ on Challenges; challenge links (`ShowLegacyChallenge`) stay the game's.
   on Challenges (the filter at its right end, the search at the top of its
   dropdown, `ns.SearchInFilter`) and the Tree (the three trees as tabs, each
   with its points spent, the same button holding the search alone); the Reward Track has neither. The player's legacy points lead the
-  subtitle's status line. Challenges keep their categories in a 184px column
-  of the page, left of the list (own scroll, a hairline on its right edge).
+  subtitle's status line. The rail icons are the stock tabs' own (the Tree's `achievement_guildperk_everybodysfriend` is the one Blizzard_LegacySystem.xml gives it, so it stays even where Guild's rail looks alike). Challenges keep their categories in a 222px column
+  (wide enough for "Player vs. Player") of the page, left of the list (own scroll, a hairline on its right edge).
 - **Reward Track:** progress toward the next reward (a skill bar, points over
-  the reward's points), then a row panel, one row per reward level: the points
+  the reward's points), then a row panel, one row per reward level (76px: the name over a description of up to two lines, the full text in the tooltip): the points
   it needs, the reward's game icon, its name and description
   (`RenownRewardUtil`), a check when earned or a lock. The next reward carries
   the accent mark. Tooltips are the stock card's.
@@ -58,6 +58,6 @@ on Challenges; challenge links (`ShowLegacyChallenge`) stay the game's.
   greyed talent's tooltip says whether it is fully learnt or lacks points. The subtitle says the points left to spend.
 - **Subtitles** are status lines only: "3 of 65 legacy points earned" on
   Rewards and Challenges, the points left to spend (or the search's matches,
-  or "Applying your changes…") on the Tree. What each page is for is its
+  or "Applying your changes…") on the Tree, none with a closing full stop. Challenges' title names the page ("Challenges: <category>"), and the tab row's left end counts the open category's challenges ("N of M challenges completed", of those the filters show). What each page is for is its
   rail button's tooltip.
 

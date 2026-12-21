@@ -38,7 +38,7 @@ facts" section wins. Items still marked **LIVE** need a check in game.
   page, close when already on it, as `ToggleCollectionsJournal`), and `CollectionsMicroButton`
   (shift-click = the stock journal). Switch live (no `reloadOff`);
   off by default under the gamepad UI (`ns.Enabled`). `m.stock` reads `CollectionsJournal` only.
-- **Mounts:** list column (260, own `W.Scroll`) of 36px rows: 28px icon well, name (two lines at most),
+- **Mounts:** list column (260, own `W.Scroll`) of 36px rows: 28px icon well, name (one line, an ellipsis past the row),
   favorite star, faction mark (`MountJournalIcons-Horde/Alliance`), "New" chip while it needs fanfare,
   the summoned mount's well in the accent; collected but unusable in danger with a red icon, uncollected
   desaturated and textMuted. Click selects; right-click (collected) the stock menu (Mount/Dismount/Unwrap,
@@ -47,8 +47,8 @@ facts" section wins. Items still marked **LIVE** need a check in game.
   stripped; read again a few times while the client answers empty), lore over the top left of the model, as stock: the scene (our own `WrappedAndUnwrappedModelScene`) fills the whole inset detail pane, hairline and text on a frame above it; set up only while shown and again on a size change, as
   `MountJournal_UpdateMountDisplay` (stock scene ID, actor "unwrapped", `AttachPlayerToMount`). Footer:
   Mount / Dismount / Unwrap (primary), greyed by the client's `isUsable` with
-  `GetMountUsabilityByID`'s reason. The band is "Collections" over the page's name; the page's fact sits on the tab row's left (`f.psStatus`, as Guild's): "7 mounts collected", "· n shown" while a search or filter
-  narrows the list. Filter (flat): Collected, Not Collected, Unusable, Type (each valid type), "Sources…"
+  `GetMountUsabilityByID`'s reason. The band is "Collections" over the page's name; the page's fact sits on the tab row's left (`f.psStatus`, as Guild's): "7 of 120 mounts collected", " · n shown" while a search or filter
+  narrows the list (on Mounts, Pets and Toys the count is the summary strip's first tile, the tab row keeps "n shown"). Every page reads "N of M <noun> collected" (Pets: no M while a filter narrows the list). Filter (flat): Collected, Not Collected, Unusable, Type (each valid type), "Sources…"
   (a menu of its own: Back, Check All, Uncheck All, each valid source), "Reset filters" off default.
   `C_MountJournal.ClearRecentFanfares` when leaving the page or closing, as `MountJournal_OnHide`.
 - **Toys:** 18 a page in 3 columns of tiles (36px well, name), favorites first (the client's order),
@@ -56,8 +56,8 @@ facts" section wins. Items still marked **LIVE** need a check in game.
   until hovered), stock cooldown sweep (`C_Spell.GetItemCooldown`; left as drawn while the times are
   secret). Click: a new toy unwraps (`C_ToyBoxInfo.ClearFanfare`), else the secure overlay's `toy` action out of combat;
   right-click Set/Remove Favorite (redrawn at once); drag `C_ToyBox.PickupToyBoxItem` out of combat;
-  shift-click links. Footer Previous / Next, the wheel turns pages, a toy just learnt opens its page
-  (`TOYS_UPDATED` new). Tab-row fact "16 of 24 toys collected · Page 1 of 2". Filter (flat): Collected,
+  shift-click links. Footer Previous / Next (hidden with one page), the wheel turns pages, a toy just learnt opens its page
+  (`TOYS_UPDATED` new). Tab-row fact "Page 1 of 2" (only past one page), "n shown · " first while filtered; the strip says "16 of 24 toys collected". Filter (flat): Collected,
   Not Collected, Usable Only, "Sources…", "Expansions…", "Reset filters".
 - **Decision, toys:** a secure overlay (`overToy`, `ns.Overlay("PolestarUICollectionsToy")`): `UseToy`
   is forbidden from addon code (BugGrabber: `ADDON_ACTION_FORBIDDEN` from the old plain click). Out of
@@ -88,7 +88,7 @@ facts" section wins. Items still marked **LIVE** need a check in game.
   Remove Favorite (`IsJournalUnlocked`), redrawn at once; drag `PickupPet` out of combat (not revoked);
   shift-click links (`GetBattlePetLink` when `BATTLEPETS_SUPPORTED`, else `GetNonBattlePetLinkByIndex`;
   nothing into a macro, as stock).
-- **Tab row:** "6 pets collected" (`GetNumPets` owned), "· n shown" while searched or filtered; search
+- **Tab row:** "6 of 12 pets collected" (`GetNumPets` owned of the list, no total while narrowed), " · n shown" while searched or filtered; search
   `SetSearchFilter`; filter Collected / Not Collected (`PetJournal_InitFilterDropdown`), hidden with the
   CVar as Mounts'. Leaving the page `ClearRecentFanfares`. Events: `PET_JOURNAL_LIST_UPDATE`,
   `PET_JOURNAL_PET_DELETED`, `COMPANION_UPDATE` ("CRITTER"), `SPELL_UPDATE_COOLDOWN`.
@@ -124,8 +124,8 @@ facts" section wins. Items still marked **LIVE** need a check in game.
   source's link to `HandleModifiedItemClick` (shift: chat, ctrl: dressing room). Right-click (collected):
   Set / Remove favorite (a favorite whose every source is refundable or tradable asks first in our modal,
   as `TRANSMOG_FAVORITE_WARNING`), then "Transmogrify as:" with the collected usable sources (the one
-  picked is what the tile tries on). Footer Previous / Next and the wheel; fact "18 of 20 collected · Page
-  1 of 2" (`GetFilteredCategoryCollectedCount` / `Total`), "Searching…" while the search runs. Filter:
+  picked is what the tile tries on). Footer Previous / Next (hidden with one page) and the wheel; fact "18 of 20 appearances collected · Page
+  1 of 2" (" · n shown" while filtered, the page only past one) (`GetFilteredCategoryCollectedCount` / `Total`), "Searching…" while the search runs. Filter:
   the class, Check All, Uncheck All, the valid source types (flat, as Forever's); shown even with the CVar
   (the wardrobe's filter does not hide).
 - **Sets:** the base sets in the list column (the data provider's order: favorite groups, favorites,
@@ -140,7 +140,7 @@ facts" section wins. Items still marked **LIVE** need a check in game.
   appearance; "New" until hovered, `ClearSetNewSourcesForSlot`), tooltip their sources (Tab cycles),
   shift-click links, ctrl-click `DressUpVisual`, right-click favorite the appearance. Right-click a set:
   Set / Remove favorite on the variant shown (with its description when it has variants). Fact "1 of 3
-  sets collected" (`GetFilteredBaseSetsCounts`). Filter: the class, Collected, Not Collected, PvE, PvP.
+  sets collected" (" · n shown" while filtered) (`GetFilteredBaseSetsCounts`). Filter: the class, Collected, Not Collected, PvE, PvP.
   No footer.
 - **Search:** async, as stock: `SetSearch(type, text)` / `ClearSearch(type)` for the view shown (the
   other view's cleared on a switch), the lists again on `TRANSMOG_SEARCH_UPDATED`, the search again on

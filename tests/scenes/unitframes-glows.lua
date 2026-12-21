@@ -23,7 +23,7 @@ assert(P.OverAbsorb:GetAlpha() == 0, "the glow goes with the shield")
 assert(P.powerText:GetText() == "65%", "power percent: " .. tostring(P.powerText:GetText()))
 stub.cvars.statusTextDisplay = "BOTH"
 stub.fire("CVAR_UPDATE", "statusTextDisplay")
-assert(P.powerText:GetText() == "2600 || 65%", "power both: " .. tostring(P.powerText:GetText()))
+assert(P.powerText:GetText() == "2600 |c" .. Polestar.Theme.Hex("textMuted") .. "\194\183 65%|r", "power both: " .. tostring(P.powerText:GetText()))
 stub.cvars.statusTextDisplay = "PERCENT"
 stub.fire("CVAR_UPDATE", "statusTextDisplay")
 -- Every frame of ours carries the stock unit frames' roleset, so the client's

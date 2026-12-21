@@ -7,7 +7,9 @@ local function f(bag) return _G[bag == 0 and "PolestarUIBagsBackpack" or "Polest
 local function point(bag) local p = f(bag).points[1]; return p.point, p.rel, p.x, p.y end
 local function stacked(bag, below, why)
 	local p, rel, x, y = point(bag)
-	local want = below and (select(4, point(below)) + f(below):GetHeight() + 14) or 85
+	local gap = f(below or bag).psGap
+	assert(gap and gap >= 14, "the stack's gap: " .. tostring(gap))
+	local want = below and (select(4, point(below)) + f(below):GetHeight() + gap) or 85
 	assert(p == "BOTTOMRIGHT" and rel == UIParent and x == -10 and math.abs(y - want) < 1e-6, why .. ": bag " .. bag .. " at " .. tostring(p) .. " " .. tostring(x) .. ", " .. tostring(y) .. " (want 85+ " .. want .. ")")
 end
 local function k(bag) return f(bag):GetEffectiveScale() / UIParent:GetEffectiveScale() end

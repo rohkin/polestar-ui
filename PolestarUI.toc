@@ -69,5 +69,6 @@ Addons\ForeverQuestTintData.lua
 Addons\ForeverQuestTint.lua
 Addons\TalentsForever.lua
 Addons\WhatsTraining.lua
+Layouts.lua
 Settings.lua
 Setup.lua

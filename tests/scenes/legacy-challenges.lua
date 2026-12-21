@@ -5,7 +5,7 @@
 stub.pressKey("Y")
 local f = PolestarUILegacy
 assert(f:IsShown() and not LegacySystemFrame:IsShown(), "key")
-assert(f.Title:GetText() == "Warrior", "not the class category: " .. f.Title:GetText())
+assert(f.Title:GetText() == "Challenges: Warrior", "not the class category: " .. f.Title:GetText())
 local v = f.psPages.challenges
 local function shown() local t = {} for _, r in ipairs(v.rows) do if r:IsShown() then t[#t + 1] = r end end return t end
 assert(#shown() == 3, "rows")
@@ -21,8 +21,8 @@ assert(cat("Classes").psCat.count == 4 and cat("Druid").psCat.parent, "child nam
 cat("Adventure"):Click()
 cat("Explorer"):Click()
 assert(cat("Eastern Kingdoms") and cat("Adventure").psCat.count == 1, "third level")
-assert(f.Title:GetText() == "Warrior", "a group with no challenges of its own was opened")
-assert(not f.Sidebar:IsShown() and f.psNav:IsShown() and f.psNav:GetWidth() == 192, "the categories are a column of the page, no sidebar")
+assert(f.Title:GetText() == "Challenges: Warrior", "a group with no challenges of its own was opened")
+assert(not f.Sidebar:IsShown() and f.psNav:IsShown() and f.psNav:GetWidth() == 222, "the categories are a column of the page, no sidebar")
 stub.modified.CHATLINK, stub.modified.QUESTWATCHTOGGLE = true, true
 stub.chatOpen = true
 shown()[2]:Click()

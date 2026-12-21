@@ -122,6 +122,11 @@ function UnitGetDetailedHealPrediction(unit, _, c)
 	c.absorbs, c.absorbsOver = math.min(d.absorbs or 0, room), (d.absorbs or 0) > room
 end
 
+-- SetAlpha takes a secret from addon code (SimpleRegion/SimpleFrame API:
+-- AllowedWhenTainted): the preview draws what it holds.
+local setAlpha = M.SetAlpha
+function M.SetAlpha(self, a) return setAlpha(self, stub.reveal(a)) end
+
 -- Region:SetAlphaFromBoolean takes a secret boolean from addon code.
 function M.SetAlphaFromBoolean(self, b, yes, no)
 	self.alphaFromBoolean = true
@@ -153,7 +158,15 @@ local unitExists = UnitExists
 function UnitExists(unit) local v = unitExists(unit) if v == nil then return UnitName(unit) ~= nil end return v end
 unitFn("UnitHealth", function(d) return stub.secret(d.health or 0) end, 0)
 unitFn("UnitHealthMax", function(d) return stub.secret(d.max or 1) end, 1)
-unitFn("UnitHealthPercent", function(d) return stub.secret((d.health or 0) / (d.max or 1) * 100) end)
+-- UnitHealthPercent through a curve (C_CurveUtil below) as the client
+-- evaluates it on the 0-1 percent; no curve: the plain 0-100 percent. Secret.
+unitFn("UnitHealthPercent", function(d, _, _, curve)
+	local p = (d.health or 0) / (d.max or 1)
+	if type(curve) == "table" and curve.Evaluate then return stub.secret(curve:Evaluate(p)) end
+	return stub.secret(p * 100)
+end)
+-- The client's max - health, secret (UnitDocumentation: UnitHealthMissing).
+unitFn("UnitHealthMissing", function(d) return stub.secret((d.max or 1) - (d.health or 0)) end, 0)
 unitFn("UnitPowerPercent", function(d) local m = d.powerMax or 0 return stub.secret(m > 0 and (d.power or 0) / m * 100 or 0) end)
 unitFn("UnitPower", function(d) return stub.secret(d.power or 0) end, 0)
 unitFn("UnitPowerMax", function(d) return stub.secret(d.powerMax or 0) end, 0)
@@ -191,6 +204,14 @@ unitFn("UnitIsConnected", function(d) return not d.offline end, false)
 unitFn("UnitIsTapDenied", function(d) return d.tapped == true end, false)
 unitFn("UnitIsVisible", function(d) return d.visible ~= false end, false)
 unitFn("UnitGUID", function(d, unit) return d.guid or ("guid-" .. (d.name or unit)) end)
+-- Range (CompactUnitFrame_UpdateInRange): checked for group members only
+-- (party, partypet), `far` out of range; secret in a fight, as the client's.
+unitFn("UnitInRange", function(d, unit)
+	local checked = unit:find("^party") ~= nil
+	local inRange = checked and not d.far
+	if stub.inCombat then return stub.secret(inRange), stub.secret(checked) end
+	return inRange, checked
+end, false)
 unitFn("UnitAffectingCombat", function(d, unit) if unit == "player" then return stub.inCombat end return d.combat == true end, false)
 -- The status icons' API (stub.units[unit].leader, pvp, ffa, faction, mark,
 -- questBoss, ready, phase, otherParty; stub.resting, stub.lfgRestricted): a
@@ -235,7 +256,28 @@ function UnitName(unit, ...)
 	if d then return d.name end
 	return unitName(unit, ...)
 end
-function UnitThreatSituation(_, unit) local d = data(unit) return d and d.threat or nil end
+-- Threat (UnitThreatSituation, UnitDetailedThreatSituation): stub.units[mob].threat
+-- is the player's status on that mob (0-3), .threatPct its scaled percent
+-- (default by status), .threatBy[unit] another unit's status on it;
+-- stub.units[unit].aggro a unit's own highest status (one argument). With
+-- stub.secretThreat in combat the percent is secret, as on this client.
+function UnitThreatSituation(unit, mob)
+	if mob then
+		local d = data(mob)
+		if not d then return nil end
+		if unit == "player" then return d.threat end
+		return d.threatBy and d.threatBy[unit] or nil
+	end
+	local d = data(unit)
+	return d and d.aggro or nil
+end
+function UnitDetailedThreatSituation(unit, mob)
+	local d = data(mob)
+	if unit ~= "player" or not (d and d.threat) then return nil end
+	local pct = d.threatPct or ({ [0] = 30, 90, 100, 100 })[d.threat] or 0
+	if stub.inCombat and stub.secretThreat then pct = stub.secret(pct) end
+	return d.threat >= 2, d.threat, pct, pct, 0
+end
 function UnitHasVehicleUI(unit) return unit == "player" and stub.vehicle end
 function GetThreatStatusColor(s)
 	local c = ({ { 1, 1, 0.47 }, { 1, 0.6, 0 }, { 1, 0, 0 } })[s] or { 0.69, 0.69, 0.69 }
@@ -243,6 +285,27 @@ function GetThreatStatusColor(s)
 end
 SetPortraitTexture = SetPortraitTexture or function(tex) tex:SetTexture(132355) end
 GameTooltip_SetDefaultAnchor = GameTooltip_SetDefaultAnchor or noop
+-- The client's curves (C_CurveUtil, Blizzard_SharedXMLBase/CurveConstants.lua):
+-- Linear between points, Step holding a point's value up to the next.
+Enum.LuaCurveType = Enum.LuaCurveType or { Linear = 0, Step = 1, Cosine = 2, Cubic = 3 }
+local CURVE = {}
+CURVE.__index = CURVE
+function CURVE.SetType(c, t) c.type = t end
+function CURVE.AddPoint(c, x, y) c.points[#c.points + 1] = { x, y }; table.sort(c.points, function(a, b) return a[1] < b[1] end) end
+function CURVE.Evaluate(c, x)
+	local p = c.points
+	if x <= p[1][1] then return p[1][2] end
+	for i = 2, #p do
+		if x < p[i][1] then
+			if c.type == Enum.LuaCurveType.Step then return p[i - 1][2] end
+			local a, b = p[i - 1], p[i]
+			return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+		end
+	end
+	return p[#p][2]
+end
+C_CurveUtil = rawget(_G, "C_CurveUtil") or {}
+C_CurveUtil.CreateCurve = rawget(C_CurveUtil, "CreateCurve") or function() return setmetatable({ points = {}, type = Enum.LuaCurveType.Linear }, CURVE) end
 CurveConstants = CurveConstants or { ScaleTo100 = {} }
 PowerBarColor = PowerBarColor or {
 	MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 }, ENERGY = { r = 1, g = 1, b = 0 },

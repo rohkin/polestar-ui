@@ -30,15 +30,16 @@ end
 assert(not mv.specs.PolestarUIPartyFrame1 and not mv.specs.PolestarUIBossFrame2, "a box per member")
 -- First places: centred on the stock boxes, at the compact default size (the boss body at the bosses' scale).
 local px, py = at(P)
-assert(near(px, PlayerFrame.Selection:GetLeft()) and near(py, PlayerFrame.Selection:GetTop() - 13) and P:GetHeight() == 40 and P:GetWidth() == 192, "player not seeded on its box")
-assert(PolestarUIPetFrame:GetHeight() == 24 and PolestarUITargetToT:GetHeight() == 20 and P1 == nil, "the pet's and target of target's default sizes")
+local sel = PlayerFrame.Selection
+assert(near(px, sel:GetLeft() + (sel:GetWidth() - 220) / 2) and near(py, sel:GetTop() - (sel:GetHeight() - 32) / 2) and P:GetHeight() == 32 and P:GetWidth() == 220, "player not seeded on its box")
+assert(PolestarUIPetFrame:GetHeight() == 18 and PolestarUITargetToT:GetHeight() == 18 and PolestarUIFocusFrame:GetWidth() == 150 and PolestarUIFocusFrame:GetHeight() == 22 and P1 == nil, "the pet's, focus's and target of target's default sizes")
 assert(PolestarUIDB.places.Modern.PolestarUIPlayerFrame, "the seed not saved")
 assert(near(Boss:GetScale(), 0.75), "bosses not at their scale: " .. Boss:GetScale())
 -- Party and bosses stacked in their holders by us: one size, 10 apart.
 P1, P2, B2 = PolestarUIPartyFrame1, PolestarUIPartyFrame2, PolestarUIBossFrame2
-assert(P1:GetParent() == Party and select(2, P2:GetPoint(1)) == Party and select(5, P2:GetPoint(1)) == -(53 + 10) and P2:GetHeight() == 53, "party not stacked")
-assert(select(5, B2:GetPoint(1)) == -(66 + 10) and B2:GetScale() == 1, "bosses not stacked")
-assert(Party:GetHeight() == 4 * 53 + 3 * 10 and Boss:GetHeight() == 5 * 66 + 4 * 10, "holder sizes")
+assert(P1:GetParent() == Party and select(2, P2:GetPoint(1)) == Party and select(5, P2:GetPoint(1)) == -(34 + 10) and P2:GetHeight() == 34 and P2:GetWidth() == 140, "party not stacked")
+assert(select(5, B2:GetPoint(1)) == -(30 + 10) and B2:GetScale() == 1 and B2:GetWidth() == 200, "bosses not stacked")
+assert(Party:GetHeight() == 4 * 34 + 3 * 10 and Boss:GetHeight() == 5 * 30 + 4 * 10, "holder sizes")
 -- Each group moves with its box.
 stub.dragPlace("PolestarUIPlayerFrame", 40, -20)
 local x, y = at(P)
@@ -72,16 +73,16 @@ assert(near(x, px + 40) and near(y, py - 20) and P:GetScale() == 1, "Modern's pl
 -- A size per group (the Unit frames tab's sliders), per layout: the frame and its box (a holder: the stack) follow; false resets.
 local uf = ns.modules.unitframes
 uf.SetSize("player", 260, 60)
-assert(P:GetWidth() == 260 and P:GetHeight() == 60 and P.portrait:GetWidth() == 58 and mv.refreshes, "the player's size")
+assert(P:GetWidth() == 260 and P:GetHeight() == 60 and not P.portrait:IsShown() and mv.refreshes, "the player's size (no portrait at first)")
 uf.SetSize("party", nil, 70)
-assert(P2:GetHeight() == 70 and select(5, P2:GetPoint(1)) == -(70 + 10) and Party:GetHeight() == 4 * 70 + 3 * 10 and Party:GetWidth() == 120, "the party's size or stack")
+assert(P2:GetHeight() == 70 and select(5, P2:GetPoint(1)) == -(70 + 10) and Party:GetHeight() == 4 * 70 + 3 * 10 and Party:GetWidth() == 140, "the party's size or stack")
 stub.switchLayout(4) -- never seen: a copy
 assert(P:GetHeight() == 60, "a new layout's size not copied")
 stub.switchLayout(3) -- seen before: its own
-assert(P:GetHeight() == 40, "Raid took Modern's size")
+assert(P:GetHeight() == 32, "Raid took Modern's size")
 uf.SetSize("player", nil, 50)
 uf.SetSize("player", false, false)
-assert(P:GetHeight() == 40 and PolestarUIDB.unitSizes.Raid.player == nil, "reset")
+assert(P:GetHeight() == 32 and PolestarUIDB.unitSizes.Raid.player == nil, "reset")
 stub.switchLayout(1)
 assert(P:GetHeight() == 60, "Modern's size lost after Raid's")
 uf.SetSize("player", false, false)

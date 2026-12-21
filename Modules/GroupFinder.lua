@@ -128,7 +128,8 @@ function G.Paint()
 	local p = G.pages[page]
 	local fact, right, left, height = p.paint(f)
 	W.ShellTabs(f, nil)
-	W.ShellTitle(f, LFG_TITLE or "Group Finder", fact and (subject() .. " · " .. fact) or subject())
+	-- The rail is icons only: the title names the page (as Legacy's and Collections' do).
+	W.ShellTitle(f, label(page), fact and (subject() .. " · " .. fact) or subject())
 	paintFooter(right or {}, left or {})
 	W.ShellBody(f, height or f.psViewH)
 end

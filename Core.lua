@@ -389,6 +389,13 @@ local function compactPlace(f)
 		local room = mainW - pad - x - 12 - (filter and 36 or 0)
 		f.Search:SetWidth(math.max(120, math.min(200, room)))
 	end
+	-- The body's scroll bar in the pad's gutter, clear of the window's border: its right edge half the pad in
+	-- (Polestar's stands 4 + 2 in), its whole strip (W.ScrollBarRoom: a game look's wider bar and arrows) 2
+	-- short of the content; never nearer the edge than Polestar's. The body (BodyWidth + 2 pads) is wider than
+	-- the view by that: only its right pad is cut.
+	local bar = W.ScrollBarRoom and W.ScrollBarRoom(f.Scroll) or 8
+	local inset = math.max(4, math.min(math.floor(pad / 2) - 2, pad - 2 - bar))
+	f.Scroll:SetPoint("BOTTOMRIGHT", f.Content, "BOTTOMRIGHT", -inset, 4)
 end
 
 do
@@ -452,6 +459,43 @@ function ns.Compact(f)
 	compactPlace(f)
 end
 
+-- The filter button at tab weight (docs/DESIGN.md, "The Game Window Shell"):
+-- its glyph alone, no box, in the tab labels' resting colour; in the accent
+-- while a filter or search is on (W.SetIconState's psActive) or its menu is
+-- open. ns.SearchInFilter and ns.TopNav give it to f.psFilter; a window's own
+-- filter button takes it through ns.FilterLook(b) (and no editbox skin).
+local filterLooks, filterHooked = setmetatable({}, { __mode = "k" }), false
+local function filterGlyph(b)
+	local W, Theme = Polestar.Widgets, Polestar.Theme
+	local lit = rawget(b, "psActive") or W.MenuShown(b)
+	W.Color(b.Icon, lit and "accent" or (Theme.Kit() and "tabRest" or "textDim"), b:IsEnabled() and 1 or 0.35)
+end
+local function filterGlyphs() for b in pairs(filterLooks) do filterGlyph(b) end end
+function ns.FilterLook(b)
+	if filterLooks[b] then return b end
+	local W = Polestar.Widgets
+	if not filterHooked then
+		filterHooked = true
+		hooksecurefunc(W, "SetIconState", function(x) if filterLooks[x] then filterGlyph(x) end end)
+		-- The shared menu opened on one (or another owner), or put away.
+		hooksecurefunc(W, "ShowMenu", function()
+			local m = PolestarMenu
+			if m and not rawget(m, "psFilterLook") then
+				m.psFilterLook = true
+				m:HookScript("OnHide", filterGlyphs)
+			end
+			filterGlyphs()
+		end)
+		Polestar.Theme.OnChanged(filterGlyphs, true)
+	end
+	filterLooks[b] = true
+	-- Its own hover and leave colour the glyph first (iconHover, icon).
+	b.psOnEnter = function(self) if W.MenuShown(self) then W.Color(self.Icon, "accent") end end
+	b.psOnLeave = filterGlyph
+	filterGlyph(b)
+	return b
+end
+
 -- The search inside the filter's dropdown (the tab row keeps its room for the
 -- tabs): f.psFilter, a "sliders" button (made here unless the window has one),
 -- opens `menu(button)` (default: the search alone), which shows its rows
@@ -471,8 +515,8 @@ function ns.SearchInFilter(f, menu)
 		f.psFilter:SetScript("OnClick", click)
 	else
 		f.psFilter = W.IconButton(f.TabRow, "sliders", 30, "Search and filter", click, 14)
-		Polestar.Theme.Skin(f.psFilter, "editbox")
 	end
+	ns.FilterLook(f.psFilter)
 	f.psFilter.psTip = "Search and filter"
 	f.Search:Hide()
 	f.Search:HookScript("OnEnterPressed", function() W.HideMenu() end)
@@ -637,7 +681,8 @@ end
 -- has no sidebar (ns.Plain); its pages are W.ShellTabs, each keeping a nav
 -- row's state, and the search (f.Search, and f.psFilter when the window has
 -- one) moves to the tab row's right end. items: { key, label, icon (a game
--- texture, cropped), count, dot, locked, tip }: a locked tab recedes and its
+-- texture, cropped), glyph (a Polestar glyph name, tinted glyphColor, else as
+-- the nav's idle glyphs: the setup's step checks), count, dot, locked, tip }: a locked tab recedes and its
 -- click does nothing; `tip` (its tooltip under the label) says why. `active`
 -- nil marks none (a search across every page).
 -- The tabs are measured from their labels: a text setting changed with the window open (the size button's
@@ -680,6 +725,7 @@ function ns.TopNav(f, items, active, onSelect)
 			f.Search:ClearAllPoints()
 		end
 		if filter then
+			ns.FilterLook(filter)
 			filter:SetParent(f.TabRow)
 			filter:ClearAllPoints()
 			filter:SetPoint("RIGHT", f.TabRow, "RIGHT", -pad, 0)
@@ -691,7 +737,7 @@ function ns.TopNav(f, items, active, onSelect)
 	local locked, icons = {}, 0
 	for _, it in ipairs(items) do
 		locked[it.key] = it.locked
-		if it.icon or it.locked then icons = icons + 1 end
+		if it.icon or it.glyph or it.locked then icons = icons + 1 end
 	end
 	-- The row's room (Polestar's tabs give up padding, down to 16 each, to fit it), less what our icons add.
 	if f.psCompact then f.psTabRoom = function() return tabRoom(f) - 22 * icons end end
@@ -722,7 +768,9 @@ function ns.TopNav(f, items, active, onSelect)
 				t:HookScript("OnLeave", W.HideTooltip)
 			end
 			-- A locked page without a stock icon wears the lock glyph.
-			local icon = it.icon or (it.locked and Theme.Media("lock"))
+			local glyph = it.glyph or (it.locked and "lock")
+			local icon = it.icon or (glyph and Theme.Media(glyph))
+			t.psNavIcon:SetSize(it.glyph and 12 or 16, it.glyph and 12 or 16)
 			t.psNavIcon:SetShown(icon and true or false)
 			t.psNavIcon:SetTexture(icon)
 			if it.icon then
@@ -732,7 +780,7 @@ function ns.TopNav(f, items, active, onSelect)
 			elseif icon then
 				t.psNavIcon:SetTexCoord(0, 1, 0, 1)
 				-- A glyph in Polestar's idle glyph colour, as its nav rows and rail (the "icon" token, Polestar 0.4.0 on).
-				W.Color(t.psNavIcon, "icon")
+				W.Color(t.psNavIcon, it.glyphColor or "icon")
 			end
 			local count = it.count and it.count ~= 0 and not it.dot
 			t.psNavCount:SetText(count and it.count or "")
@@ -882,11 +930,16 @@ end
 
 -- W.ShellFooter, its buttons back on at full alpha: the footer reuses them page
 -- to page, and one greyed on the last page would stay greyed. The caller greys
--- its own after (ns.SetEnabled).
+-- its own after (ns.SetEnabled). W.ShellFooter has just set each one's
+-- psPrimary from its spec and painted it: a primary dimmed on the last page
+-- (psDimPrimary) is forgotten, not made primary again.
 function ns.Footer(f, left, right)
 	Polestar.Widgets.ShellFooter(f, left, right)
 	for _, side in pairs(f.footerButtons) do
-		for _, b in ipairs(side) do ns.SetEnabled(b, true) end
+		for _, b in ipairs(side) do
+			b.psDimPrimary = nil
+			ns.SetEnabled(b, true)
+		end
 	end
 end
 
@@ -931,11 +984,80 @@ end
 -- flyout's border is the window's continued on psRim (its top and bottom from
 -- where the window's end, no left one), and the window's shadow reaches round
 -- the flyout, whose own never shows. Put away, the window is painted again.
--- Called again on each paint of the window's border (the Theme.Border hook
--- below) and full theme change.
+-- Called again on each paint of the window (its psAfterPaint, ns.DockFlyout),
+-- of its border (the Theme.Border hook below) and full theme change.
+-- A look that frames a window in art of its own instead of Theme.Border (the
+-- game's looks' metal, Celestial's ornate frame, other registered skins')
+-- keeps that art in frames in the window's kit store (psSkin.kit; a
+-- registered skin's under kit.api[skin id]), anchored to the window: while
+-- joined, each anchored to the window's right side is held on the flyout's
+-- instead, so the one frame runs round both; the flyout's own art frames are
+-- hidden after each of its paints (flyoutArt). The look's own text there (the
+-- game's looks' title) stays over the window. Art drawn as textures on the
+-- window itself cannot be moved: such a look keeps its frame at the seam.
+local REGION_KINDS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+local function kitRegions(t, fn, depth, seen)
+	for _, v in pairs(t) do
+		if type(v) == "table" and not seen[v] then
+			seen[v] = true
+			if v.GetObjectType then
+				-- fn(region, isFrame, isText)
+				local kind = v:GetObjectType()
+				if v.GetNumPoints then fn(v, not REGION_KINDS[kind], kind == "FontString") end
+			elseif depth < 4 then
+				kitRegions(v, fn, depth + 1, seen)
+			end
+		end
+	end
+end
+-- How far region v's right side lies right of `to`'s, along right anchors; nil when it is not held there.
+local function rightOf(v, to, n)
+	if v == to then return 0 end
+	if n > 6 or not v.GetNumPoints then return nil end
+	for i = 1, v:GetNumPoints() do
+		local p, rel, rp, x = v:GetPoint(i)
+		if rel and p:find("RIGHT") and rp and rp:find("RIGHT") then
+			local o = rightOf(rel, to, n + 1)
+			if o then return o + x end
+		end
+	end
+end
+local function holdRight(fr, from, to)
+	local kit = fr.psSkin and fr.psSkin.kit
+	if not kit then return end
+	local texts = {}
+	kitRegions(kit, function(v, frame, text)
+		if frame then
+			local moved = {}
+			for i = 1, v:GetNumPoints() do
+				local p, rel, rp, x, y = v:GetPoint(i)
+				if rel == from and rp and rp:find("RIGHT") then moved[#moved + 1] = { p, rp, x, y } end
+			end
+			for _, m in ipairs(moved) do v:SetPoint(m[1], to, m[2], m[3], m[4]) end
+		elseif text then
+			texts[#texts + 1] = v
+		end
+	end, 1, {})
+	if to == fr then return end -- put back: the window's repaint places its text again
+	for _, fs in ipairs(texts) do
+		local held = {}
+		for i = 1, fs:GetNumPoints() do
+			local p, rel, rp, x, y = fs:GetPoint(i)
+			local o = rel ~= fr and p:find("RIGHT") and rp and rp:find("RIGHT") and rightOf(rel, to, 1)
+			if o then held[#held + 1] = { p, rp, x + o, y } end
+		end
+		for _, m in ipairs(held) do fs:SetPoint(m[1], fr, m[2], m[3], m[4]) end
+	end
+end
+local function flyoutArt(fly)
+	local kit = fly.psSkin and fly.psSkin.kit
+	if kit then kitRegions(kit, function(v, frame) if frame then v:Hide() end end, 1, {}) end
+end
+
 local function joinFlyout(f, fly)
 	local Theme = Polestar.Theme
 	local on = fly:IsShown()
+	if on then holdRight(f, f, fly) else holdRight(f, fly, f) end
 	local e, rim = f.psBorder, fly.psRim
 	if e and e[1]:IsShown() then
 		local n = f.psBorderSize or 1
@@ -1316,6 +1438,10 @@ end
 -- sends a disabled button its mouse-overs only when asked). A Polestar switch
 -- (W.Switch) dims itself on each Refresh: it is told through
 -- W.SetDisabledWhen, and its reason is its own tooltip while off.
+-- A primary button (W.Button's psPrimary) disabled wears the secondary look
+-- while off (b.psDimPrimary): faded, dark text on the accent fill was
+-- unreadable; enabled again, it is primary again. Both through
+-- W.RepaintButton, so the skin and a theme change paint what it is now.
 function ns.SetEnabled(b, on, why)
 	if rawget(b, "Knob") then
 		if b.psOwnTip == nil then
@@ -1328,6 +1454,12 @@ function ns.SetEnabled(b, on, why)
 	end
 	b:SetEnabled(on and true or false)
 	b:SetAlpha(on and 1 or 0.45)
+	local dim = rawget(b, "psDimPrimary") and true or false
+	if (rawget(b, "psPrimary") or dim) and dim == (on and true or false) then
+		b.psDimPrimary = not on or nil
+		b.psPrimary = on and true or nil
+		Polestar.Widgets.RepaintButton(b)
+	end
 	b.psReason = not on and why or nil
 	if not why or b.psReasonHooked then return end
 	b.psReasonHooked = true
@@ -2070,6 +2202,8 @@ function ns.Doors(module, name, actions, micro, onMicro)
 	-- rule 10). A driver places it over the button by position, out of combat
 	-- only (a secure button cannot be shown or moved in combat).
 	microDoors[#microDoors + 1] = { module = module, micro = micro, o = o }
+	-- Hovering it is hovering the micro menu (its "On hover only" fade, Fader.lua).
+	if ns.Fader then ns.Fader.Link(o, "micromenu") end
 	if microDriver then return end
 	-- One driver for every door: no hook tells us the micro bar moved (Edit Mode, the bar's layout).
 	microDriver = CreateFrame("Frame", nil, UIParent)
@@ -2238,6 +2372,22 @@ function ns.DockFlyout(f, fly)
 	f.psFlyoutJoins = f.psFlyoutJoins or {}
 	table.insert(f.psFlyoutJoins, join)
 	Polestar.Theme.OnChanged(join, true)
+	-- After every paint of either (a look framing the window in its own art,
+	-- joinFlyout): the window's frame held round the flyout, the flyout's own hidden.
+	if not rawget(f, "psFlyoutPaint") then
+		f.psFlyoutPaint = true
+		local after = rawget(f, "psAfterPaint")
+		f.psAfterPaint = function(self)
+			if after then after(self) end
+			for _, fn in ipairs(self.psFlyoutJoins) do fn() end
+		end
+	end
+	local own = rawget(fly, "psAfterPaint")
+	fly.psAfterPaint = function(self)
+		if own then own(self) end
+		flyoutArt(self)
+	end
+	flyoutArt(fly)
 	join()
 end
 hooksecurefunc(Polestar.Theme, "Border", function(fr)
@@ -2268,6 +2418,8 @@ local function offLayer(f)
 	f:SetParent(UIParent)
 	f:SetFrameStrata(strata)
 end
+-- For a window of ours that is neither docked nor floating but must show whatever Polestar's state (the setup).
+ns.OffLayer = offLayer
 hooksecurefunc(Polestar.Widgets, "Modal", function() if PolestarModal:GetParent() ~= UIParent then offLayer(PolestarModal) end end)
 
 -- A window that floats, as the stock bags (no UI panel, so never docked: it
@@ -2450,7 +2602,9 @@ function ns.WindowMenu(f, key, options)
 			tip = (m.reloadOff and "After /reload, the game's own window opens in its place."
 				or micro and "Closes this one and opens the game's own window in its place."
 				or "Its keys open the game's own window from now on.")
-				.. " Type /pui " .. key .. " on to come back." }
+				.. " Type /pui " .. key .. " on to come back."
+				-- The micro door's shift-click (ns.Doors): here, not as a greyed row of the window's own.
+				.. (m.micro and " To open the game's window just once, shift-click its micro button." or "") }
 		items[#items + 1] = item
 		if micro and not InCombatLockdown() then
 			gameDoor = gameDoor or gameWindowDoor()
@@ -2587,8 +2741,10 @@ if not Polestar.GamepadUI() then
 			ns.ShowSettings()
 		elseif key == "setup" then
 			ns.ShowSetup()
+		elseif key == "meter" then
+			ns.Show("damagemeter")
 		elseif not ns.modules[key] then
-			say("/pui opens the settings, /pui setup the first-run setup. Windows (on: Polestar's, off: the game's): /pui <window> on|off, /pui dock on|off, /pui bagdock on|off, /pui move (move the bags, loot window and loot feed; also with Edit Mode), /pui lock")
+			say("/pui opens the settings, /pui setup the first-run setup, /pui meter shows or hides the damage meter. Windows (on: Polestar's, off: the game's): /pui <window> on|off, /pui dock on|off, /pui bagdock on|off, /pui move (move the bags, loot window and loot feed; also with Edit Mode), /pui lock")
 			for _, k in ipairs(ns.order) do say("  " .. k .. ": " .. stateOf(k)) end
 		elseif state == "on" or state == "off" then
 			ns.Switch(key, state == "on")

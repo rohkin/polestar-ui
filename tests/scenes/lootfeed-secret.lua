@@ -18,6 +18,8 @@ local r = shown()[1]
 assert(r.In.plays == 1 and r.SweepAnim.plays == 1 and r.BurstAnim.plays == 1, "no slide, sweep or burst")
 stub.lootLine("You receive loot: " .. stub.lootLink(873) .. ".")
 assert(r.Bump.plays == 1 and r.Swell.plays == 1 and r.SweepAnim.plays == 2, "no bump on a merge")
+assert(r.SweepClip.clips and r.Sweep:GetParent() == r.SweepClip, "the sweep is not clipped to the row")
+for _, a in ipairs({ r.Bump:GetAnimations() }) do assert(a:GetObjectType() ~= "Scale", "the merge scales the row") end
 -- Reduce motion: nothing plays, and a row leaves without fading.
 Polestar.Set("ui.reduceMotion", true)
 stub.lootLine("You receive loot: " .. stub.lootLink(3307) .. ".")

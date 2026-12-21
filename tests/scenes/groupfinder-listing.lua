@@ -44,9 +44,8 @@ for _, k in ipairs({ f.TabRow:GetChildren() }) do if rawget(k, "Label") and k:Is
 assert(back, "no Categories on the tab row")
 back:Click()
 assert(not f.Subtitle:GetText():find(" · ", 1, true) and not back:IsShown() and not f.psListingCat:IsShown(), "back")
--- Ignore level ranges (the tab row's right end): every category.
-local levels
-for _, k in ipairs({ f.TabRow:GetChildren() }) do if rawget(k, "Label") and k:IsShown() and k.Label:GetText() == "Ignore level ranges" then levels = k end end
+-- Ignore level ranges (beside New Player Friendly, in the body): every category.
+local levels = f.psListingLevels
 assert(levels and not levels.Check:GetChecked(), "no level ranges toggle")
 levels:Click()
 assert(stub.cvars.disableSuggestedLevelActivityFilter == "1" and levels.Check:GetChecked() and #cards() == 5, "every category: " .. #cards())

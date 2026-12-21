@@ -40,7 +40,8 @@ local H = ns.HUD
 
 local M = { noun = "unit frames" }
 local KEY = "unitframes"
-local DEFAULTS = { ground = 0.6, portrait = true, powerText = true, sparkle = "stars", smooth = true, trail = true }
+-- The look ("B1 Pure", 2026-12-19): no portraits, no power text, unless chosen.
+local DEFAULTS = { ground = 0.6, portrait = false, powerText = false, smooth = true, trail = true, range = true }
 
 -- The body of a frame on TargetFrameTemplate (the target's, focus's and
 -- bosses'): where Edit Mode lays the target's and focus's Selection box
@@ -91,34 +92,39 @@ local function boss(i) return _G["Boss" .. i .. "TargetFrame"] end
 -- the unit watch, a state driver); its group (one box, one "Placed by") and
 -- default size (the compact look: the stock box's width, slimmer where it is
 -- slim; the Unit frames tab's sliders change it per group); and its look: slim (the name and value on the health
--- bar), a block (party), a target of target's bar, or a line with the name
--- (and level, rank) over the bars; a portrait, the health and power text, the
--- portrait's side.
+-- bar), a block (party), a target of target's bar, or a party pet's bar; a
+-- portrait, the health and power text, the portrait's side; `power`, the
+-- power line's thickness (3 on the main frames, 2 on the small ones; none on
+-- the targets of target and party pets); `gold`, the window border (target,
+-- focus, bosses; the others the quieter divider tone), with the threat
+-- underline; `aggro`, the edge in the threat colour while the unit holds
+-- aggro (the pet, party members and their pets; the player's own: cues).
 local SPECS = {
 	{ unit = "player", name = "PolestarUIPlayerFrame", stock = function() return PlayerFrame end, veil = "system", on = "selection",
-		show = "always", group = "player", w = 192, h = 40, slim = true, portrait = true, text = true, side = "LEFT", vehicle = "vehicle", feedback = { "player", "vehicle" } },
+		show = "always", group = "player", w = 220, h = 32, slim = true, portrait = true, level = true, text = true, power = 3, side = "LEFT", vehicle = "vehicle", feedback = { "player", "vehicle" } },
 	{ unit = "target", name = "PolestarUITargetFrame", stock = function() return TargetFrame end, veil = "system", on = "selection",
-		show = "watch", group = "target", w = 192, h = 40, slim = true, portrait = true, level = true, rank = true, text = true, side = "RIGHT" },
+		show = "watch", group = "target", w = 220, h = 32, slim = true, portrait = true, level = true, rank = true, text = true, power = 3, gold = true, side = "RIGHT" },
+	-- Smaller than the target's: one small row, the percent only (as the pet's).
 	{ unit = "focus", name = "PolestarUIFocusFrame", stock = function() return FocusFrame end, veil = "system", on = "selection",
-		show = "watch", group = "focus", w = 192, h = 40, slim = true, portrait = true, level = true, rank = true, text = true, side = "RIGHT" },
+		show = "watch", group = "focus", w = 150, h = 22, slim = true, portrait = true, level = true, rank = true, text = true, compact = true, power = 2, gold = true, side = "RIGHT" },
 	-- The stock target of target hides with no unit, and while the target
 	-- is dead (TargetOfTargetMixin:Update).
 	{ unit = "targettarget", name = "PolestarUITargetToT", stock = function() return TargetFrameToT end, veil = "fade", on = "frame",
-		show = "[@targettarget,noexists][@target,dead] hide; show", group = "targettarget", w = 120, h = 20, tot = true, side = "LEFT" },
+		show = "[@targettarget,noexists][@target,dead] hide; show", group = "targettarget", w = 110, h = 18, tot = true, side = "LEFT" },
 	{ unit = "focustarget", name = "PolestarUIFocusToT", stock = function() return FocusFrameToT end, veil = "fade", on = "frame",
-		show = "[@focustarget,noexists][@focus,dead] hide; show", group = "focustarget", w = 120, h = 20, tot = true, side = "LEFT" },
+		show = "[@focustarget,noexists][@focus,dead] hide; show", group = "focustarget", w = 110, h = 18, tot = true, side = "LEFT" },
 	-- The pet frame shows the player while the player drives a vehicle, as
 	-- the stock one does (its clicks follow through toggleForVehicle). Slim
 	-- as the player's, smaller as the stock pet frame's box is: small text.
 	{ unit = "pet", name = "PolestarUIPetFrame", stock = function() return PetFrame end, veil = "pet", on = "selection", inset = PET_BODY,
-		show = "watch", group = "pet", w = 112, h = 24, slim = true, portrait = true, text = true, compact = true, side = "LEFT", vehicle = "player", feedback = { "pet", "player" } },
+		show = "watch", group = "pet", w = 110, h = 18, slim = true, portrait = true, text = true, compact = true, power = 2, aggro = true, side = "LEFT", vehicle = "player", feedback = { "pet", "player" } },
 }
 for i = 1, 4 do
 	-- The game hides the party frames in a raid (ShouldShowPartyFrames) and
 	-- when Edit Mode's "Raid-Style Party Frames" is on (then the compact ones show).
 	SPECS[#SPECS + 1] = { unit = "party" .. i, name = "PolestarUIPartyFrame" .. i, stock = function() return member(i) end, veil = "party", on = "frame",
 		stack = { container = function() return PartyFrame end, index = i, height = 53, gap = function() return rawget(PartyFrame, "spacing") or 10 end },
-		show = "[group:raid] hide; [@party" .. i .. ",exists] show; hide", group = "party", w = 120, h = 53, party = true, text = true, side = "LEFT" }
+		show = "[group:raid] hide; [@party" .. i .. ",exists] show; hide", group = "party", w = 140, h = 34, party = true, level = true, text = true, power = 2, aggro = true, side = "LEFT" }
 end
 for i = 1, 4 do
 	-- A member's pet (the game's PartyMemberPetFrameTemplate under its member,
@@ -126,13 +132,14 @@ for i = 1, 4 do
 	-- child (it follows the member's place, scale and alpha).
 	SPECS[#SPECS + 1] = { unit = "partypet" .. i, name = "PolestarUIPartyPetFrame" .. i, owner = "party" .. i, veil = "partypet", on = "owner",
 		stock = function() local m = member(i) return m and rawget(m, "PetFrame") end,
-		show = "[group:raid] hide; [@partypet" .. i .. ",exists] show; hide", group = "partypet", w = 72, h = 16, bar = true, side = "LEFT" }
+		show = "[group:raid] hide; [@partypet" .. i .. ",exists] show; hide", group = "partypet", w = 72, h = 16, bar = true, aggro = true, side = "LEFT" }
 end
 for i = 1, 5 do
 	-- The stock boss frames have no portrait (BossTargetFrameMixin:OnLoad).
+	-- One row as the target's: level and name left, the value right, the power line.
 	SPECS[#SPECS + 1] = { unit = "boss" .. i, name = "PolestarUIBossFrame" .. i, stock = function() return boss(i) end, veil = "system", on = "body",
 		stack = { container = function() return BossTargetFrameContainer end, index = i, height = 100, gap = function() return 10 end },
-		show = "watch", group = "boss", w = 192, h = 66, boss = true, line = true, level = true, rank = true, text = true, side = "RIGHT" }
+		show = "watch", group = "boss", w = 200, h = 30, boss = true, slim = true, level = true, rank = true, text = true, power = 3, gold = true, side = "RIGHT" }
 end
 
 local frames, byUnit = {}, {}
@@ -167,23 +174,70 @@ end
 -- BOTH; NONE, the game's default, is the numbers), shown always with
 -- statusText on, else on mouse-over, as the stock bars do
 -- (TextStatusBarMixin:UpdateTextStringWithValues). Values go straight from
--- the client into SetFormattedText (they are secret).
+-- the client into SetFormattedText (they are secret); BOTH is "84.2K · 78%",
+-- the percent in textMuted by an inline colour code (so the secret still
+-- passes unread).
+--
+-- A party block shows what is missing instead, "-39K" in a muted danger,
+-- only while the member is hurt: UnitHealthMissing (the client's max - health,
+-- secret) into the text, and the text's holder faded at full health by the
+-- client's own curve (UnitHealthPercent through a step curve: 1 below 100%,
+-- 0 at it; SetAlpha takes the secret). A client without either shows the
+-- percent, as before.
+local HURT -- the step curve (built on first use; nil without C_CurveUtil)
+local function hurtCurve()
+	if HURT == nil then
+		HURT = false
+		local C = rawget(_G, "C_CurveUtil")
+		if C and C.CreateCurve and Enum.LuaCurveType then
+			HURT = C.CreateCurve()
+			HURT:SetType(Enum.LuaCurveType.Step)
+			HURT:AddPoint(0, 1)
+			HURT:AddPoint(1, 0)
+		end
+	end
+	return HURT or nil
+end
+
+local function hex(r, g, b) return ("ff%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5) end
+-- The deficit's colour: danger taken halfway to textMuted.
+local function deficitHex()
+	local r, g, b = Theme.Color("danger")
+	local mr, mg, mb = Theme.Color("textMuted")
+	return hex((r + mr) / 2, (g + mg) / 2, (b + mb) / 2)
+end
+
+local function partyText(f, unit, fs)
+	local hold = f.healthHold
+	local missing = UnitHealthMissing and UnitHealthMissing(unit, true)
+	local curve = missing ~= nil and hurtCurve()
+	if not curve then
+		hold:SetAlpha(1)
+		local pct = UnitHealthPercent and CurveConstants and UnitHealthPercent(unit, true, CurveConstants.ScaleTo100)
+		if pct then return fs:SetFormattedText("%.0f%%", pct) end
+		return fs:SetText("")
+	end
+	fs:SetFormattedText("|c%s-%s|r", deficitHex(), AbbreviateNumbers(missing))
+	hold:SetAlpha(UnitHealthPercent(unit, true, curve))
+end
+
 local function healthText(f, unit)
 	local fs = f.healthText
 	if not fs then return end
+	if f.healthHold then f.healthHold:SetAlpha(1) end
 	if ns.Clean(UnitIsConnected(unit)) == false then return fs:SetFormattedText("%s", PLAYER_OFFLINE or "Offline") end
 	if ns.Clean(UnitIsGhost(unit)) then return fs:SetFormattedText("%s", GHOST or "Ghost") end
 	if ns.Clean(UnitIsDead(unit)) then return fs:SetFormattedText("%s", DEAD or "Dead") end
+	if f.spec.party then return partyText(f, unit, fs) end
 	local pct = UnitHealthPercent and CurveConstants and UnitHealthPercent(unit, true, CurveConstants.ScaleTo100)
-	-- A party block always shows its percent.
-	if f.spec.party and pct then return fs:SetFormattedText("%.0f%%", pct) end
 	local mode = GetCVar("statusTextDisplay")
 	if not (GetCVar("statusText") == "1" or f.psHover) then return fs:SetText("") end
-	-- The pet's narrow bar keeps its name: the percent, whatever the mode.
-	if (mode == "PERCENT" or f.spec.compact) and pct then
+	-- The pet's and focus's narrow bars, and a boss's one row, keep their name:
+	-- the percent, whatever the mode.
+	if (mode == "PERCENT" or f.spec.compact or f.spec.boss) and pct then
 		fs:SetFormattedText("%.0f%%", pct)
 	elseif mode == "BOTH" and pct then
-		fs:SetFormattedText("%s || %.0f%%", AbbreviateNumbers(UnitHealth(unit)), pct)
+		fs:SetFormattedText("%s |c%s\194\183 %.0f%%|r", AbbreviateNumbers(UnitHealth(unit)), Theme.Hex("textMuted"), pct)
 	else
 		fs:SetFormattedText("%s / %s", AbbreviateNumbers(UnitHealth(unit)), AbbreviateNumbers(UnitHealthMax(unit)))
 	end
@@ -201,21 +255,21 @@ local function powerText(f, unit)
 	if pct and mode == "PERCENT" then
 		f.powerText:SetFormattedText("%.0f%%", pct)
 	elseif pct then
-		f.powerText:SetFormattedText("%s || %.0f%%", AbbreviateNumbers(UnitPower(unit)), pct)
+		f.powerText:SetFormattedText("%s |c%s\194\183 %.0f%%|r", AbbreviateNumbers(UnitPower(unit)), Theme.Hex("textMuted"), pct)
 	else
 		f.powerText:SetFormattedText("%s", AbbreviateNumbers(UnitPower(unit)))
 	end
 end
 
-local RANKS = { worldboss = "Boss", rareelite = "Rare Elite", elite = "Elite", rare = "Rare" }
--- On a slim bar the rank is a chip on the level ("25+", "25R", "25R+"), so the
+-- The rank is a chip on the level ("25+", "25R", "25R+"), so the
 -- name keeps its room. A world boss's level is "??" (-1), the stock skull's
 -- convention: no letter of its own.
 local CHIPS = { rareelite = "R+", elite = "+", rare = "R" }
 
--- The level's colour as stock's TargetFrameMixin:CheckLevel paints it: the
--- difficulty colour on an attackable unit, gold on a friendly one, the skull's
--- red (impossible) on "??". nil while secret or unknown: the neutral token.
+-- The level's colour as stock's TargetFrameMixin:CheckLevel paints it on an
+-- attackable unit: the difficulty colour, the skull's red (impossible) on
+-- "??". Anyone else (stock's gold on a friend), or while secret or unknown:
+-- nil, the muted textDim, small at the row's left.
 local function levelColor(unit, level)
 	if not level then return end
 	local c
@@ -224,30 +278,75 @@ local function levelColor(unit, level)
 	elseif ns.Clean(UnitCanAttack("player", unit)) then
 		local d = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer and ns.Clean(C_PlayerInfo.GetContentDifficultyCreatureForPlayer(unit))
 		c = d and GetDifficultyColor and GetDifficultyColor(d)
-	elseif ns.Clean(UnitCanAttack("player", unit)) == false then
-		return 1, 0.82, 0
 	end
 	if c then return c.r, c.g, c.b end
 end
 
-local function nameLine(f, unit)
+-- Who a frame stands for, by colour (the B1 look, docs/windows/unitframes.md
+-- "Colours"): a player's class colour (a pet's: its owner's), else the
+-- reaction: an enemy `danger`, a neutral creature `warning`, a friendly NPC
+-- `success`; a player whose class the client keeps secret the light `npc`
+-- blue; gone, offline or tapped by another `textMuted`.
+-- -> r, g, b, kind ("class", "reaction", "friend", "muted", "secret")
+local function identity(f, unit)
+	if ns.Clean(UnitIsDeadOrGhost(unit)) or ns.Clean(UnitIsConnected(unit)) == false or ns.Clean(UnitIsTapDenied(unit)) then
+		local r, g, b = Theme.Color("textMuted")
+		return r, g, b, "muted"
+	end
+	local r, g, b = H.ClassColor(unit)
+	if not r and (unit == "pet" or f.spec.owner) then r, g, b = H.ClassColor(unit == "pet" and "player" or f.spec.owner) end
+	if r then return r, g, b, "class" end
+	if ns.Clean(UnitIsPlayer(unit)) ~= false then
+		r, g, b = Theme.Color("npc")
+		return r, g, b, "secret"
+	end
+	local reaction = ns.Clean(UnitReaction(unit, "player"))
+	if reaction and reaction <= 3 then r, g, b = Theme.Color("danger") return r, g, b, "reaction" end
+	if reaction == 4 then r, g, b = Theme.Color("warning") return r, g, b, "reaction" end
+	r, g, b = Theme.Color("success")
+	return r, g, b, "friend"
+end
+
+-- The missing part: an NPC's reaction tinted (the reaction stronger, a
+-- friend fainter), a gone, offline or tapped unit's muted, at these alphas (a
+-- near-white colour lower: it shouted). A player's (or pet's) is no colour
+-- but the look's `shade` at the ground's opacity: a class tint there met the
+-- dark fill blue on blue (a mage's, 2026-12-20); their class colour is the
+-- name's. -> alpha, tint
+local TRACK = { friend = 0.3, reaction = 0.45, muted = 0.25 }
+local function track(kind, r, g, b)
+	local a = TRACK[kind]
+	if not a then return H.GroundAlpha(H.UNITS), { Theme.Color("shade") } end
+	if 0.299 * r + 0.587 * g + 0.114 * b > 0.85 then a = a * 0.55 end
+	return a, { r, g, b }
+end
+
+-- The level (small, muted, its difficulty colour on an enemy) and the name:
+-- a player's (or pet's) in the class colour, lifted for the ground
+-- (Theme.Legible), an enemy's or neutral creature's in its reaction colour,
+-- anyone else's (a friendly NPC, a secret class) in `text`, a gone or tapped
+-- unit's in `textMuted`. `r, g, b, kind`: identity(f, unit).
+local function nameLine(f, unit, r, g, b, kind)
 	if f.levelText then
 		local level = ns.Clean(UnitEffectiveLevel and UnitEffectiveLevel(unit) or UnitLevel(unit))
-		local r, g, b = levelColor(unit, level)
-		if r then
+		local lr, lg, lb = levelColor(unit, level)
+		if lr then
 			W.Uncolor(f.levelText)
-			f.levelText:SetTextColor(r, g, b, 1)
+			f.levelText:SetTextColor(lr, lg, lb, 1)
 		else
 			W.Color(f.levelText, "textDim")
 		end
 		local lv = level and (level < 1 and "??" or tostring(level)) or ""
 		local class = ns.Clean(UnitClassification(unit)) or ""
-		if f.spec.rank and f.spec.slim then
-			lv = lv .. (CHIPS[class] or "")
-		elseif f.spec.rank and RANKS[class] then
-			lv = lv .. " " .. RANKS[class]
-		end
+		if f.spec.rank then lv = lv .. (CHIPS[class] or "") end
 		f.levelText:SetFormattedText("%s", lv)
+	end
+	if kind == "class" or kind == "reaction" then
+		if kind == "class" and Theme.Legible then r, g, b = Theme.Legible(r, g, b) end
+		W.Uncolor(f.Name)
+		f.Name:SetTextColor(r, g, b, 1)
+	else
+		W.Color(f.Name, kind == "muted" and "textMuted" or "text")
 	end
 	f.Name:SetFormattedText("%s", UnitName(unit) or "")
 end
@@ -256,23 +355,52 @@ end
 -- Painting
 ---------------------------------------------------------------------------
 
--- The edge: the threat the player holds on the unit, in the game's threat
--- colours; the player's own frame in danger while in combat; else the border.
-local function edge(f, unit)
-	local a = H.GroundAlpha(H.UNITS)
-	if unit == "player" or unit == "vehicle" then
-		if f.spec.unit == "player" and ns.Clean(UnitAffectingCombat("player")) then
-			local r, g, b = Theme.Color("danger")
-			return H.PaintGround(f.Ground, a, r, g, b, 1, true)
-		end
+-- The cues (docs/windows/unitframes.md, "Threat"), from the game's threat
+-- status (UnitThreatSituation: 1 more threat than the tank, 2 tanking but
+-- insecure, 3 tanking securely; GetThreatStatusColor's yellow, orange, red).
+-- A status the client keeps secret (or none) shows nothing: colours come from
+-- a clean value only.
+-- - The player's frame: its edge in the threat colour, 2 px, while the player
+--   holds aggro on anything (status 2 or 3); merely in combat, a quieter
+--   `danger` edge (COMBAT_ALPHA); else its divider-tone hairline.
+-- - A pet, party member or party pet: its edge in the threat colour, 2 px,
+--   while it holds aggro.
+-- - Target, focus, bosses: their window border, and a 2 px underline just
+--   under the frame in the player's status on that unit (from 1), with the
+--   threat percent (UnitDetailedThreatSituation's scaled) in that colour
+--   before the health text while the client hands it over clean.
+local COMBAT_ALPHA = 0.45
+local function threatRGB(status)
+	if status and status > 0 and GetThreatStatusColor then return GetThreatStatusColor(status) end
+end
+
+local function cues(f, unit)
+	local a, spec = H.GroundAlpha(H.UNITS), f.spec
+	local aggro = spec.unit == "player" and "player" or (spec.aggro and unit)
+	local status = aggro and ns.Clean(UnitThreatSituation(aggro))
+	if status and status >= 2 then
+		local r, g, b = threatRGB(status)
+		H.PaintGround(f.Ground, a, r, g, b, 1, true, 2)
+	elseif spec.unit == "player" and ns.Clean(UnitAffectingCombat("player")) then
+		local r, g, b = Theme.Color("danger")
+		H.PaintGround(f.Ground, a, r, g, b, COMBAT_ALPHA, true)
 	else
-		local status = ns.Clean(UnitThreatSituation("player", unit))
-		if status and status > 0 and GetThreatStatusColor then
-			local r, g, b = GetThreatStatusColor(status)
-			return H.PaintGround(f.Ground, a, r, g, b, H.THREAT_ALPHA)
-		end
+		H.PaintGround(f.Ground, a)
 	end
-	H.PaintGround(f.Ground, a)
+	local line = f.underline
+	if not line then return end
+	local r, g, b = threatRGB(ns.Clean(UnitThreatSituation("player", unit)))
+	line:SetShown(r ~= nil)
+	local pct = r and UnitDetailedThreatSituation and ns.Clean(select(3, UnitDetailedThreatSituation("player", unit)))
+	-- Emptied, never hidden: the name ends at its left (layout).
+	if not pct then f.threatText:SetText("") end
+	if not r then return end
+	line:SetVertexColor(r, g, b, 1)
+	line:SetHeight(2 * Theme.Pixel(f))
+	if pct then
+		f.threatText:SetTextColor(r, g, b, 1)
+		f.threatText:SetFormattedText("%.0f%%", pct)
+	end
 end
 
 -- The stock frame's alpha, which the game and Edit Mode set: its Opacity
@@ -284,6 +412,23 @@ local function stockAlpha(f)
 	if f.spec.party then return s:GetAlpha() * PartyFrame:GetAlpha() end
 	if f.spec.boss then return BossTargetFrameContainer:GetAlpha() end
 	return s:GetAlpha()
+end
+
+-- A party member or their pet out of range at 45% alpha, about as the game's
+-- raid-style frames fade them (CompactUnitFrame_GetRangeAlpha, 0.5; its
+-- classic party frames do not; 0.45 the B1 look's). The flag is secret in a fight: handed to
+-- SetAlphaFromBoolean unread. The game checks range only for group members,
+-- so the target, focus and pet keep their alpha. `a` is the frame's alpha
+-- in range (the stock frame's times the HUD fade).
+local RANGE_ALPHA = 0.45
+local function setAlpha(f, a)
+	local unit = (f.spec.party or f.spec.owner) and opt("range") and UnitInRange and shown(f)
+	if not unit then return f:SetAlpha(a) end
+	local inRange, checked = UnitInRange(unit)
+	if issecretvalue and issecretvalue(inRange) then
+		return f:SetAlphaFromBoolean(inRange, a, a * RANGE_ALPHA)
+	end
+	f:SetAlpha((checked and not inRange) and a * RANGE_ALPHA or a)
 end
 
 -- Heal prediction as the client works it out (UnitGetDetailedHealPrediction):
@@ -422,26 +567,69 @@ local function readyFinished(list)
 	end)
 end
 
+-- The health fill is dark ("B1 Pure"): the scheme's panelAlt toward its
+-- header sky, a touch lighter at the top (Celestial: #1a2236 under #222b43),
+-- each token laid over the ground by its own alpha first (a see-through
+-- look's panelAlt is white at 6%), so every scheme gets its own. A player's
+-- missing part (the track behind the fill) is the look's `shade` (track), so
+-- the fill must stand clear of it: a look whose fill comes out too close
+-- (the game looks' black panelAlt, Halo's white at 6%) has both stops taken
+-- toward `text` until the bottom one is FILL_LIFT lighter (CIELAB L*) than
+-- `shade`. Celestial's clears it as it is.
+-- A gradient on the fill texture: set on a theme change and when built,
+-- never with a health event (no SetStatusBarColor on it ever, which would
+-- flatten it).
+local FILL_LIFT = 15
+local function lin(c) return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
+local function lightness(r, g, b)
+	local y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+	return y > 0.008856 and 116 * y ^ (1 / 3) - 16 or 903.3 * y
+end
+M.Lightness = lightness
+local function solid(token)
+	local br, bg, bb = Theme.Color("bg")
+	local r, g, b, a = Theme.Color(token)
+	a = a or 1
+	return br + (r - br) * a, bg + (g - bg) * a, bb + (b - bb) * a
+end
+local function mixed(r1, g1, b1, r2, g2, b2, k) return r1 + (r2 - r1) * k, g1 + (g2 - g1) * k, b1 + (b2 - b1) * k end
+local function fillColors()
+	local pr, pg, pb = solid("panelAlt")
+	local sr, sg, sb = solid("sky")
+	local tr, tg, tb = Theme.Color("text")
+	local r1, g1, b1 = mixed(pr, pg, pb, sr, sg, sb, 0.3)
+	local r2, g2, b2 = mixed(pr, pg, pb, sr, sg, sb, 0.7)
+	r2, g2, b2 = mixed(r2, g2, b2, tr, tg, tb, 0.05)
+	local floor, k = lightness(Theme.Color("shade")) + FILL_LIFT, 0
+	while k < 1 and lightness(mixed(r1, g1, b1, tr, tg, tb, k)) < floor do k = k + 0.02 end
+	if k > 0 then
+		r1, g1, b1 = mixed(r1, g1, b1, tr, tg, tb, k)
+		r2, g2, b2 = mixed(r2, g2, b2, tr, tg, tb, k)
+	end
+	return CreateColor(r1, g1, b1, 1), CreateColor(r2, g2, b2, 1)
+end
+local function paintFill(f, low, high)
+	if not low then low, high = fillColors() end
+	f.Health:GetStatusBarTexture():SetGradient("VERTICAL", low, high)
+end
+
 local function paint(f, snap)
 	if not f:IsVisible() then return end
 	local unit = shown(f)
 	if not ns.Clean(UnitExists(unit)) then return end
-	f:SetAlpha(stockAlpha(f) * ns.Fader.K(f)) -- the HUD fade (Modules/Fader.lua) on top
+	setAlpha(f, stockAlpha(f) * ns.Fader.K(f)) -- the HUD fade (Modules/Fader.lua) on top, then the range
 	local smooth = opt("smooth") and not snap and not f.spec.tot
 	local max = UnitHealthMax(unit)
-	-- A party member wears their class colour, whatever Polestar's "Class colour" says.
-	local r, g, b = H.UnitColor(unit, f.spec.party, true)
-	H.SetBarColor(f.Health, r, g, b)
+	-- Who it is (class, reaction): the name wears it, an NPC's missing part too.
+	local r, g, b, kind = identity(f, unit)
 	f.Health:SetMinMaxValues(0, max)
 	local health = UnitHealth(unit)
 	H.SetValue(f.Health, health, smooth)
 	H.SetTrail(f.Health, health, snap, opt("trail"), max)
-	-- The player's frame as a Polestar window's head: its fill is the band's
-	-- sky, the sparkle its stars (gone with Polestar's band off); the rim: paintHead.
-	if f.Health.psSpark then H.PaintSparkle(f.Health, M.Sparkle() ~= "none" and H.Band(H.UNITS), M.Sparkle()) end
-	-- Incoming heals: the fill's own colour, lighter, continuing it.
+	-- Incoming heals: `success`, lighter, continuing the fill over the missing part.
 	local heals, absorbs, over, healAbsorbs, overHeal = prediction(unit)
-	f.Heal:SetStatusBarColor(H.HealColor(r, g, b, 0.7))
+	local hr, hg, hb = Theme.Color("success")
+	f.Heal:SetStatusBarColor(H.HealColor(hr, hg, hb, 0.6))
 	f.Heal:SetMinMaxValues(0, max)
 	f.Heal:SetValue(heals)
 	f.Absorb:SetMinMaxValues(0, max)
@@ -451,7 +639,11 @@ local function paint(f, snap)
 	glow(f.OverAbsorb, over, "text")
 	glow(f.OverHealAbsorb, overHeal, "danger")
 	H.SetBarColor(f.Power, H.PowerColor(unit))
-	H.SetTrack(f.Health, M.MissingTrack())
+	-- The missing part: the "Missing health colour" while one is picked, else
+	-- an NPC's reaction, a player's shade (track).
+	local ma, tint = M.MissingTrack()
+	if not ma then ma, tint = track(kind, r, g, b) end
+	H.SetTrack(f.Health, ma, tint)
 	H.SetTrack(f.Power, H.GroundAlpha(H.UNITS))
 	-- The seam between health and power: the guide window's rule between its parts.
 	f.Sep:SetVertexColor(Theme.Wash("divider"))
@@ -473,8 +665,8 @@ local function paint(f, snap)
 	icons(f, unit)
 	healthText(f, unit)
 	powerText(f, unit)
-	nameLine(f, unit)
-	edge(f, unit)
+	nameLine(f, unit, r, g, b, kind)
+	cues(f, unit)
 	if f.portrait then
 		f.portrait:SetShown(opt("portrait"))
 		-- The model loads again only for another unit (its GUID; while that is
@@ -491,11 +683,20 @@ local function paintAll(snap)
 	for _, f in ipairs(frames) do paint(f, snap) end
 end
 
--- The player's window rim (H.Head, build): on a theme change and a new
--- layout only, never with each health or power event.
-local function paintHead()
-	local f = byUnit.player
-	if f and f.head then H.PaintHead(f.head, true) end
+-- Every frame's dark fill (paintFill): when built and on a theme change only.
+local function paintFills()
+	local low, high = fillColors()
+	for _, f in ipairs(frames) do paintFill(f, low, high) end
+end
+
+-- Only the threat cues (UNIT_THREAT_SITUATION_UPDATE, UNIT_THREAT_LIST_UPDATE):
+-- the frames showing `unit` (all of them for the player's own status, which
+-- the target's, focus's and bosses' underlines read too).
+local function paintCues(unit)
+	for _, f in ipairs(frames) do
+		local u = shown(f)
+		if f:IsVisible() and (unit == "player" or u == unit) and ns.Clean(UnitExists(u)) then cues(f, u) end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -503,21 +704,10 @@ end
 ---------------------------------------------------------------------------
 
 -- What hangs off the fills, sized from the layout's own numbers: the bars'
--- width and the health bar's height (their geometry is secret, rule 3).
-local function sized(f, w, healthH)
+-- width (their geometry is secret, rule 3).
+local function sized(f, w)
 	for _, s in ipairs({ f.Heal, f.Absorb, f.HealAbsorb, f.cost }) do s:SetWidth(w) end
-	if f.Health.psSpark then H.SizeSparkle(f.Health, w, healthH) end
 end
-
--- Our frame's own layout, on the size it is given (the stock box): the
--- portrait square on its side; beside it a line with the level, rank and
--- name, then the health bar (its text at the far end) over the power bar. A
--- target of target is only its name on the health bar.
--- Slim (player, target, focus, pet), a block (party) and a target of target: 1 in
--- (inside the hairline) the portrait square on its side, 1 apart from the
--- health bar, which fills the rest over a power strip (4, a party's 6, a
--- tenth of a taller frame; none on a target of target) under a hairline. Any
--- height the size sliders give.
 
 -- The status icons on the frame's corners and edges, mostly outside it (the
 -- bars and text stay clear), sized to its height (any size the sliders give):
@@ -549,88 +739,75 @@ local function placeIcons(f, h)
 	at(i.happiness, math.max(s, h - 4), side, far, dir * 2, 0)
 end
 
+-- Our frame's own layout, on the size it is given (any size the sliders
+-- give): 1 px in (inside the hairline) the portrait square on its side (with
+-- "3D portraits" on), 1 apart from the health bar, which fills the rest over
+-- the power line (spec.power: 3 on the main frames, 2 on the small ones, more
+-- on a taller frame; none on a target of target or party pet), flush at the
+-- bottom under a 1-unit divider (Sep). On the health bar one row: the level
+-- (small, muted) and the name on the left, the value at the right end (a
+-- party member's deficit before its role icon); on a frame 44 units tall over
+-- the line (26 compact), two: level and name on top, the value bottom right.
 local function layout(f)
 	local w, h = f:GetWidth(), f:GetHeight()
 	if w <= 0 or h <= 0 then return end
 	placeIcons(f, h)
 	local spec = f.spec
-	if spec.slim or spec.party or spec.tot or spec.bar then
-		local left = spec.side == "LEFT"
-		local port = (f.portrait and opt("portrait")) and h - 2 or 0
-		if f.portrait then
-			f.portrait:ClearAllPoints()
-			f.portrait:SetSize(port, port)
-			f.portrait:SetPoint(left and "TOPLEFT" or "TOPRIGHT", f, left and "TOPLEFT" or "TOPRIGHT", left and 1 or -1, -1)
-		end
-		local gap = port > 0 and port + 1 or 0
-		local x0, x1 = 1 + (left and gap or 0), 1 + (left and 0 or gap)
-		local powerH = (spec.tot or spec.bar) and 0 or math.max(spec.party and 6 or 4, math.floor(h * 0.1 + 0.5)) -- a party's 6: easy to read at a glance
-		f.Health:ClearAllPoints()
-		f.Health:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -1)
-		f.Health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, powerH > 0 and powerH + 2 or 1)
-		f.Power:ClearAllPoints()
-		f.Power:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x0, 1)
-		f.Power:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, 1)
-		f.Power:SetHeight(math.max(powerH, 1))
-		f.Power:SetShown(powerH > 0)
-		f.Sep:SetShown(powerH > 0)
-		if not spec.party then
-			-- Tall enough for two rows (a filled box): the level and name on top,
-			-- the value bottom right, each with the bar's width; else one row.
-			local inset = spec.compact and 2 or 4 -- the pet's small text
-			local tall = spec.slim and f.healthText and h - powerH >= (spec.compact and 26 or 44)
-			if f.levelText then f.levelText:ClearAllPoints() end
-			f.Name:ClearAllPoints()
-			if f.healthText then f.healthText:ClearAllPoints() end
-			if tall then
-				if f.levelText then f.levelText:SetPoint("TOPLEFT", f.Health, "TOPLEFT", 4, -inset) end
-				f.Name:SetPoint("TOPLEFT", f.levelText or f.Health, f.levelText and "TOPRIGHT" or "TOPLEFT", 4, f.levelText and 0 or -inset)
-				f.Name:SetPoint("TOPRIGHT", f.Health, "TOPRIGHT", -inset, -inset)
-				f.healthText:SetPoint("BOTTOMRIGHT", f.Health, "BOTTOMRIGHT", -inset, inset)
-			else
-				if f.levelText then f.levelText:SetPoint("LEFT", f.Health, "LEFT", 4, 0) end
-				f.Name:SetPoint("LEFT", f.levelText or f.Health, f.levelText and "RIGHT" or "LEFT", 4, 0)
-				f.Name:SetPoint("RIGHT", f.healthText or f.Health, f.healthText and "LEFT" or "RIGHT", -4, 0)
-				if f.healthText then f.healthText:SetPoint("RIGHT", f.Health, "RIGHT", -inset, 0) end
-			end
-		end
-		sized(f, w - x0 - x1, h - 1 - (powerH > 0 and powerH + 2 or 1))
-		return
-	end
-	f.Sep:Hide()
-	local pad = 2
-	local inner = h - 2 * pad
-	local port = (f.portrait and opt("portrait")) and inner or 0
-	local powerH = math.max(3, math.floor(inner * 0.22 + 0.5))
-	local left = f.spec.side == "LEFT"
+	local left = spec.side == "LEFT"
+	-- Every inset is one physical pixel (px): in units (1 is ~0.9 px at 0.65
+	-- on 1080p) an edge landed a pixel off.
+	local px = Theme.Pixel(f)
+	local sl, sr = px, px
+	local port = (f.portrait and opt("portrait")) and h - 2 * px or 0
 	if f.portrait then
 		f.portrait:ClearAllPoints()
 		f.portrait:SetSize(port, port)
-		f.portrait:SetPoint(left and "TOPLEFT" or "TOPRIGHT", f, left and "TOPLEFT" or "TOPRIGHT", left and pad or -pad, -pad)
+		f.portrait:SetPoint(left and "TOPLEFT" or "TOPRIGHT", f, left and "TOPLEFT" or "TOPRIGHT", left and sl or -sr, -px)
 	end
-	local x0, x1 = pad + (left and (port > 0 and port + pad or 0) or 0), pad + ((not left) and (port > 0 and port + pad or 0) or 0)
-	local line = f.spec.line and (inner >= 40 and 16 or 13) or 0
-	if line > 0 then
-		if f.levelText then
-			f.levelText:ClearAllPoints()
-			f.levelText:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + 2, -pad - 1)
-		end
-		f.Name:ClearAllPoints()
-		if f.levelText then
-			f.Name:SetPoint("LEFT", f.levelText, "RIGHT", 4, 0)
-		else
-			f.Name:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + 2, -pad - 1)
-		end
-		f.Name:SetPoint("RIGHT", f, "TOPRIGHT", -x1 - 2, -pad - line / 2)
-	end
+	local gap = port > 0 and port + 1 or 0
+	local x0, x1 = sl + (left and gap or 0), sr + (left and 0 or gap)
+	local powerH = spec.power and math.max(spec.power, math.floor(h * 0.06 + 0.5)) or 0
 	f.Health:ClearAllPoints()
-	f.Health:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -pad - line)
-	f.Health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, pad + powerH + 1)
+	f.Health:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -px)
+	f.Health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, powerH > 0 and powerH + px + 1 or px)
 	f.Power:ClearAllPoints()
-	f.Power:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x0, pad)
-	f.Power:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, pad)
-	f.Power:SetHeight(powerH)
-	sized(f, w - x0 - x1, h - 2 * pad - line - powerH - 1)
+	f.Power:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x0, px)
+	f.Power:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, px)
+	f.Power:SetHeight(math.max(powerH, 1))
+	f.Power:SetShown(powerH > 0)
+	f.Sep:SetShown(powerH > 0)
+	local inset = (spec.compact or spec.tot or spec.bar) and 3 or 5 -- the small frames' small text
+	local tall = spec.slim and f.healthText and h - powerH >= (spec.compact and 26 or 44)
+	if f.levelText then f.levelText:ClearAllPoints() end
+	f.Name:ClearAllPoints()
+	if f.healthText then f.healthText:ClearAllPoints() end
+	if tall then
+		if f.levelText then f.levelText:SetPoint("TOPLEFT", f.Health, "TOPLEFT", inset, -inset) end
+		f.Name:SetPoint("TOPLEFT", f.levelText or f.Health, f.levelText and "TOPRIGHT" or "TOPLEFT", f.levelText and 3 or inset, f.levelText and 0 or -inset)
+		f.Name:SetPoint("TOPRIGHT", f.Health, "TOPRIGHT", -inset, -inset)
+		f.healthText:SetPoint("BOTTOMRIGHT", f.Health, "BOTTOMRIGHT", -inset, inset)
+		if f.threatText then
+			f.threatText:ClearAllPoints()
+			f.threatText:SetPoint("RIGHT", f.healthText, "LEFT", -4, 0)
+		end
+	else
+		if f.levelText then f.levelText:SetPoint("LEFT", f.Health, "LEFT", inset, 0) end
+		f.Name:SetPoint("LEFT", f.levelText or f.Health, f.levelText and "RIGHT" or "LEFT", f.levelText and 3 or inset, 0)
+		-- Before the health text, the threat percent (empty while none).
+		if f.threatText then
+			f.threatText:ClearAllPoints()
+			f.threatText:SetPoint("RIGHT", f.healthText, "LEFT", -4, 0)
+		end
+		local after = f.threatText or f.healthText
+		f.Name:SetPoint("RIGHT", after or f.Health, after and "LEFT" or "RIGHT", after and -4 or -inset, 0)
+		if f.healthText and f.role then
+			-- A party member's deficit ends before its role icon (top right).
+			f.healthText:SetPoint("RIGHT", f.Health, "RIGHT", -inset - 14, 0)
+		elseif f.healthText then
+			f.healthText:SetPoint("RIGHT", f.Health, "RIGHT", -inset, 0)
+		end
+	end
+	sized(f, w - x0 - x1)
 end
 
 local function onEnter(self)
@@ -741,6 +918,9 @@ local function build(spec, parent)
 	ClickCastFrames[f] = true
 	f.Ground = H.Ground(f)
 	f.Ground.look = H.UNITS -- the unit frames' own look (their override, else the Frames look)
+	-- The window border (gold in Celestial) on target, focus and bosses only;
+	-- the others the guide window's divider tone (H.QuietEdge).
+	f.Ground.quiet = not spec.gold
 	if spec.portrait then f.portrait = H.Portrait(f, spec.slim, H.UNITS) end
 	if spec.feedback then feedbackText(f) end
 	-- A target of target has no events of its own (UNIT_TARGET only says it
@@ -757,10 +937,11 @@ local function build(spec, parent)
 	end
 	f.Health = H.Bar(f, true)
 	f.Health:SetClipsChildren(true) -- the heal and absorb segments end at the bar's ends
-	if spec.unit == "player" then H.Sparkle(f.Health) end
-	f.Heal = H.Segment(f.Health) -- coloured as the fill (paint)
-	f.Absorb = H.Segment(f.Heal, "text", 0.55)
-	f.HealAbsorb = H.Segment(f.Health, "shade", 0.55, true) -- health that heals must fill first: the fill darkened
+	f.Heal = H.Segment(f.Health) -- coloured in paint
+	-- Over the coloured missing part: shields a light segment, heal absorbs a
+	-- red eating into the dark fill (health that heals must fill first).
+	f.Absorb = H.Segment(f.Heal, "text", 0.45)
+	f.HealAbsorb = H.Segment(f.Health, "danger", 0.4, true)
 	-- The end glows (paint), over the segments: in Polestar's look a 2-unit
 	-- strip inside the bar's end, where stock's 16-unit glow overhangs it.
 	local glows = CreateFrame("Frame", nil, f.Health)
@@ -786,50 +967,59 @@ local function build(spec, parent)
 	f.Sep:SetTexture(Theme.Media("white"))
 	f.Sep:SetPoint("TOPLEFT", f.Health, "BOTTOMLEFT", 0, 0)
 	f.Sep:SetPoint("BOTTOMRIGHT", f.Power, "TOPRIGHT", 0, 0)
-	local small = spec.compact or spec.party or spec.bar
-	local on = spec.line and f or f.Health
-	f.Name = H.Text(on, small and "small" or "label", "text")
+	local small = spec.compact or spec.tot or spec.bar
+	f.Name = H.Text(f.Health, small and "small" or "label", "text")
 	ns.NameFont(f.Name) -- a name in any script (Cyrillic, Hangul, Chinese), never read: it is secret in combat
-	if spec.level then f.levelText = H.Text(on, "small", "textDim") end
+	if spec.level then f.levelText = H.Text(f.Health, "small", "textDim") end
 	if spec.text then
-		f.healthText = H.Text(f.Health, small and "small" or "number", spec.party and "textDim" or "text")
-		f.healthText:SetJustifyH("RIGHT")
+		-- A party member's deficit in a holder of its own, faded at full health
+		-- (partyText): a string's alpha is its colour's, which a repaint sets.
+		local host = f.Health
 		if spec.party then
-			f.healthText:SetPoint("BOTTOMRIGHT", f.Health, "BOTTOMRIGHT", -3, 3)
-		else
-			f.healthText:SetPoint("RIGHT", f.Health, "RIGHT", spec.compact and -2 or -4, 0)
-			-- Same right edge as the health value, centred on the power bar (on the slim 4 px
-			-- strip it overhangs). Its own unclipped frame above both bars, so neither the
-			-- bar's clipping nor the health bar hides it.
+			f.healthHold = CreateFrame("Frame", nil, f.Health)
+			f.healthHold:SetAllPoints(f.Health)
+			host = f.healthHold
+		end
+		f.healthText = H.Text(host, small and "small" or "number", "text")
+		f.healthText:SetJustifyH("RIGHT")
+		if not spec.party then
+			-- Same right edge as the health value, centred on the power line (it
+			-- overhangs the thin line: off by default). Its own unclipped frame above
+			-- both bars, so neither the bar's clipping nor the health bar hides it.
 			local over = CreateFrame("Frame", nil, f)
 			over:SetAllPoints(f.Power)
 			over:SetFrameLevel(math.max(f.Health:GetFrameLevel(), f.Power:GetFrameLevel()) + 5)
 			f.powerText = H.Text(over, "small", "textDim")
 			f.powerText:SetJustifyH("RIGHT")
-			f.powerText:SetPoint("RIGHT", f.Power, "RIGHT", spec.compact and -2 or -4, 0)
+			f.powerText:SetPoint("RIGHT", f.Power, "RIGHT", spec.compact and -3 or -5, 0)
 		end
 	end
 	if spec.party then
 		-- The role icon where the game's own is (12 units, 5 in from the top
-		-- right of the member frame); the name ends before it.
+		-- right of the member frame); the deficit ends before it (layout).
 		f.role = f.Health:CreateTexture(nil, "OVERLAY")
 		f.role:SetSize(12, 12)
 		f.role:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
 		f.role:Hide()
-		f.Name:SetPoint("TOPLEFT", f.Health, "TOPLEFT", 3, -3)
-		f.Name:SetPoint("RIGHT", f.role, "LEFT", -2, 0)
-	end -- a slim frame's and a target of target's text: layout()
-	if spec.unit == "player" then
-		-- The window rim and its light (H.Head, no band: the health fill is the
-		-- band), on a frame of ours over the bars.
-		local top = CreateFrame("Frame", nil, f)
-		top:SetAllPoints(f)
-		top:SetFrameLevel(f.Health:GetFrameLevel() + 4)
-		f.head = H.Head(top, f, { band = false, size = function() return f:GetSize() end, look = H.UNITS })
+	end -- the texts' places: layout()
+	if spec.gold then
+		-- The threat underline (cues): 2 px just under the frame, in the player's
+		-- threat status colour on the unit; the percent before the health text,
+		-- inside the frame (the name ends at its left: layout).
+		f.underline = ns.Crisp(f:CreateTexture(nil, "OVERLAY"))
+		f.underline:SetTexture(Theme.Media("white"))
+		f.underline:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, 0)
+		f.underline:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, 0)
+		f.underline:SetHeight(2)
+		f.underline:Hide()
+		f.threatText = H.Text(f.Health, "small", "text")
+		W.Uncolor(f.threatText) -- in the threat colour (cues)
+		f.threatText:SetJustifyH("RIGHT")
+		f.threatText:SetText("")
 	end
 	local want = ICONS[spec.group]
 	if want then
-		-- The status icons (icons, placeIcons), on a frame of ours over the bars and the rim.
+		-- The status icons (icons, placeIcons), on a frame of ours over the bars.
 		local over = CreateFrame("Frame", nil, f)
 		over:SetAllPoints(f)
 		over:SetFrameLevel(f.Health:GetFrameLevel() + 8)
@@ -882,6 +1072,7 @@ local function build(spec, parent)
 	f:HookScript("OnSizeChanged", layout)
 	f:HookScript("OnShow", function(self) self.psPortraitOf = nil; paint(self, true) end)
 	layout(f)
+	paintFill(f)
 	frames[#frames + 1] = f
 	byUnit[spec.unit] = f
 	return f
@@ -1124,13 +1315,23 @@ local PIECES = {
 M.PIECES = PIECES
 local holders, placers, firstOf = {}, {}, {}
 
+-- The party's gap: GAP, or while its pets can show (the "showPartyPets"
+-- option, or the dev show-all mode, which stands them in without it) room
+-- for a pet (hung 4 under its member) and 8 under it.
+local settledGap
+local function partyGap()
+	if not (GetCVarBool("showPartyPets") or ns.ShowingAll()) then return GAP end
+	local _, ph = M.Size("partypet")
+	return 4 + ph + 8
+end
+
 -- Our own size and stack, placed by Polestar (out of combat): a holder
 -- takes its members' stack, so Move frames' box follows.
 local function settle(f)
 	local spec = f.spec
 	local w, h = M.Size(spec.group)
-	-- The party stacks further apart with its pets shown, as PartyFrame's spacing (26).
-	local gap = spec.party and GetCVarBool("showPartyPets") and 26 or GAP
+	local gap = GAP
+	if spec.party then gap = partyGap(); settledGap = gap end
 	if spec.stack then
 		f:SetScale(1)
 		f:ClearAllPoints()
@@ -1201,7 +1402,9 @@ end
 -- Polestar with no unit stands in the same way, so its box has a frame.
 local function standIn(f)
 	local spec = f.spec
-	if moving and ns.Enabled(KEY) and not byEditMode(spec.group) and spec.show ~= "always" and not ns.Clean(UnitExists(spec.unit)) then
+	local all = ns.ShowingAll() -- dev only (ns.ShowAll, Movers.lua): every frame, whatever the options
+	if moving and ns.Enabled(KEY) and (all or not byEditMode(spec.group)) and spec.show ~= "always" and not ns.Clean(UnitExists(spec.unit)) then
+		if all then return true end
 		if spec.owner and not GetCVarBool("showPartyPets") then return false end
 		return not ((spec.party or spec.owner) and partyStandsDown())
 	end
@@ -1248,7 +1451,6 @@ function M.Apply()
 		for _, fn in pairs(placers) do fn() end
 		place()
 		paintAll()
-		paintHead()
 	end
 end
 
@@ -1275,11 +1477,16 @@ function M.SetSize(group, w, h)
 end
 
 -- Stand-ins while Move frames is up; their unit (an attribute) waits out a fight.
+-- Show-all (it calls this too) stands the party's pets in: the party restacks for them.
 local function onMoveMode(on)
 	moving = on
 	if not ns.Enabled(KEY) then return end
-	if InCombatLockdown() then return ns.AfterCombat(function() for _, f in ipairs(frames) do preview(f) end end, "unitframes:standin") end
-	for _, f in ipairs(frames) do preview(f) end
+	local function apply()
+		for _, f in ipairs(frames) do preview(f) end
+		if settledGap and partyGap() ~= settledGap then settleAll() end
+	end
+	if InCombatLockdown() then return ns.AfterCombat(apply, "unitframes:standin") end
+	apply()
 end
 
 ---------------------------------------------------------------------------
@@ -1292,6 +1499,7 @@ local UNIT_EVENTS = {
 	"UNIT_MODEL_CHANGED", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED",
 	"UNIT_THREAT_SITUATION_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PHASE", "UNIT_ENTERED_VEHICLE",
 	"UNIT_EXITED_VEHICLE", "UNIT_TARGET", "UNIT_PET", "PLAYER_FLAGS_CHANGED", "INCOMING_SUMMON_CHANGED", "UNIT_OTHER_PARTY_CHANGED", "UNIT_HAPPINESS",
+	"UNIT_IN_RANGE_UPDATE", "UNIT_THREAT_LIST_UPDATE",
 }
 local ALL_EVENTS = {
 	"PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
@@ -1350,6 +1558,19 @@ local function onEvent(_, event, unit, _, spellID)
 		end
 		return
 	end
+	if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
+		-- Only the threat cues. A threat list fires for every unit with one (the
+		-- nameplates' too): only a frame with an underline showing it cares.
+		if event == "UNIT_THREAT_LIST_UPDATE" and not (byUnit[unit] and byUnit[unit].underline) then return end
+		return paintCues(unit)
+	end
+	if event == "UNIT_IN_RANGE_UPDATE" then
+		-- Only the alpha: the range fade (its payload is secret; asked again).
+		for _, f in ipairs(frames) do
+			if f:IsVisible() and shown(f) == unit then setAlpha(f, stockAlpha(f) * ns.Fader.K(f)) end
+		end
+		return
+	end
 	if event == "UNIT_HAPPINESS" or (event == "UNIT_PET" and unit == "player") then
 		-- The game's happiness icon sets its tooltip scripts again (PetHappinessIndicatorMixin:UpdateHappiness): its mouse stays off.
 		C_Timer.After(0, function()
@@ -1388,7 +1609,7 @@ local function onEvent(_, event, unit, _, spellID)
 		return paintAll(snap)
 	end
 	if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_ROLES_ASSIGNED"
-		or event == "UNIT_THREAT_SITUATION_UPDATE" or event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT"
+		or event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT"
 		or event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
 		return paintAll(snap)
 	end
@@ -1418,6 +1639,8 @@ end
 function M.Enable()
 	if not built then
 		built = true
+		-- The stars are gone (the B1 look): a saved Stars choice is dropped.
+		if PolestarUIDB.unitframes then PolestarUIDB.unitframes.sparkle = nil end
 		for _, piece in ipairs(PIECES) do
 			if piece.holder then
 				local spec = specOf(piece.group)
@@ -1434,7 +1657,7 @@ function M.Enable()
 		-- The HUD fade at rest (Modules/Fader.lua); a frame hanging off another (the target's target) fades with it.
 		for _, f in ipairs(frames) do
 			if not f.spec.owner then
-				ns.Fader.Add(f, KEY, "rest", function(k) if f:IsVisible() then f:SetAlpha(stockAlpha(f) * k) end end)
+				ns.Fader.Add(f, KEY, "rest", function(k) if f:IsVisible() then setAlpha(f, stockAlpha(f) * k) end end)
 			end
 		end
 		ns.OnMoveMode(onMoveMode)
@@ -1443,7 +1666,6 @@ function M.Enable()
 			if not ns.Enabled(KEY) then return end
 			if InCombatLockdown() then pending = true else settleAll() place() end
 		end)
-		paintHead() -- here too: M.Apply waits out a fight
 		driver = CreateFrame("Frame")
 		for _, e in ipairs(UNIT_EVENTS) do driver:RegisterEvent(e) end
 		for _, e in ipairs(ALL_EVENTS) do driver:RegisterEvent(e) end
@@ -1465,9 +1687,9 @@ function M.Enable()
 			paintAll()
 		end, M)
 		Theme.OnChanged(function()
+			paintFills() -- the dark fill is a texture of ours: whatever the switch
 			if not ns.Enabled(KEY) then return end
 			paintAll()
-			paintHead()
 		end)
 		Polestar.On("SETTING_CHANGED", function(path)
 			if (path == M.MISSING or path == "") and ns.Enabled(KEY) then paintAll() end
@@ -1492,29 +1714,23 @@ end
 
 M.Option, M.SetOption = opt, setOpt
 
--- The player's sparkle (the "Stars" setting): "stars" (Celestial's four-pointed
--- stars, the default), "band" (the band's constellation) or "none". A save
--- from when it was a switch: true (on) is the default, false "none".
-M.SPARKLES = { { value = "stars", text = "Four-pointed stars" }, { value = "band", text = "Band constellation" }, { value = "none", text = "None" } }
-function M.Sparkle()
-	local v = opt("sparkle")
-	if v == true then return DEFAULTS.sparkle end
-	if v == false then return "none" end
-	return v
-end
-
--- The missing-health colour (a Polestar colour setting with an opacity, { r, g, b, a }; unset: nil): alpha, tint for H.SetTrack.
+-- The missing-health colour (a Polestar colour setting with an opacity,
+-- { r, g, b, a }): alpha, tint for H.SetTrack, over every frame's own
+-- track; unset: nil (an NPC's reaction tint, a player's shade: track).
 M.MISSING = "polestarui.missingHealth"
 -- Polestar's options page drops a row whose key has no default (Options.lua `available`): false = unset.
 if Polestar.RegisterDefaults then Polestar.RegisterDefaults("polestarui", { missingHealth = false }) end
 function M.MissingTrack()
 	local c = Polestar.Get(M.MISSING)
-	if type(c) ~= "table" or type(c[1]) ~= "number" then return H.GroundAlpha(H.UNITS), nil end
+	if type(c) ~= "table" or type(c[1]) ~= "number" then return nil end
 	return c[4] or 1, { c[1], c[2], c[3] }
 end
 
 local function buildOptions()
 	local f = ns.Shell(OPTIONS, { sidebar = 0, width = 520, height = 360 })
+	-- Off Polestar's layer (as the setup), so it shows while Polestar is hidden;
+	-- before CloseOnEscape, which skips a window under the hidden layer.
+	ns.OffLayer(f)
 	ns.Plain(f)
 	ns.WindowMenu(f, KEY)
 	Polestar.CloseOnEscape(OPTIONS)
@@ -1528,14 +1744,14 @@ local function buildOptions()
 		y = y + (r:GetHeight() > 0 and r:GetHeight() or W.RowH())
 		return r
 	end
-	f.portrait = row(W.Toggle(body, "3D portraits", nil, "The unit's model in a square beside the bars.", nil,
+	f.portrait = row(W.Toggle(body, "3D portraits", nil, "The unit's model in a square beside the bars (off at first).", nil,
 		{ get = function() return opt("portrait") end, set = function(v) setOpt("portrait", v) end }))
-	f.powerText = row(W.Toggle(body, "Power text", nil, "The unit's power as a number, shown as the game's Status Text options show the health.", nil,
+	f.powerText = row(W.Toggle(body, "Power text", nil, "The unit's power as a number over its power line (off at first), shown as the game's Status Text options show the health.", nil,
 		{ get = function() return opt("powerText") end, set = function(v) setOpt("powerText", v) end }))
-	f.sparkle = row(W.Dropdown(body, "Stars", nil, M.SPARKLES, "The stars at the right end of your health bar: four-pointed stars, the header band's constellation, or none.", nil,
-		{ get = M.Sparkle, set = function(v) setOpt("sparkle", v) end, reset = true }))
 	f.smooth = row(W.Toggle(body, "Smooth bars", nil, "Health and power glide to a new value instead of jumping.", nil,
 		{ get = function() return opt("smooth") end, set = function(v) setOpt("smooth", v) end }))
+	f.range = row(W.Toggle(body, "Fade out of range", nil, "Party members and their pets out of range at 45% opacity, as the game's raid-style frames show them.", nil,
+		{ get = function() return opt("range") end, set = function(v) setOpt("range", v) end }))
 	f.trail = row(W.Toggle(body, "Damage trail", nil, "Health just lost stays red for a moment, then drains away.", nil,
 		{ get = function() return opt("trail") end, set = function(v) setOpt("trail", v) end }))
 	W.ShellBody(f, y)
@@ -1546,7 +1762,7 @@ function M.Show()
 	page = page or buildOptions()
 	page:Show()
 	if page.portrait.Refresh then page.portrait:Refresh() end
-	for _, k in ipairs({ "powerText", "sparkle", "smooth", "trail" }) do
+	for _, k in ipairs({ "powerText", "smooth", "trail", "range" }) do
 		if page[k].Refresh then page[k]:Refresh() end
 	end
 end

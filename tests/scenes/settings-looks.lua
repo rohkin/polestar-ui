@@ -2,7 +2,7 @@
 --@ roots: GeneralDockManager, ChatFrame1, ChatFrame1ButtonFrame, ChatFrame1Tab, ChatFrame2Tab, PolestarUIDamageMeter1, PolestarUIPlayerFrame
 --@ stubs: stub_chat.lua, stub_damagemeter.lua
 --@ saved: PolestarUIDB = { hudFade = false, chatFade = false }
--- Chat, the damage meter and the unit frames each have a tab on our page: their options, and "<Element> look", an override of the Frames look for that element alone (band, rim, border, shadow, ground). Off (the default) they follow the Frames look; on, they start from what they wear and change alone, live. Shown: the chat at 60% ground (no band or rim rows: its head is the guide window's plain row, as the meter's), the meter (no band or rim: its head is the guide window's plain row) without its shadow and edged white, the player's frame without its rim at 30% ground.
+-- Chat, the damage meter and the unit frames each have a tab on our page: their options, and "<Element> look", an override of the Frames look for that element alone (band, rim, border, shadow, ground). Off (the default) they follow the Frames look; on, they start from what they wear and change alone, live. Shown: the chat at 60% ground (no band or rim rows: its head is the guide window's plain row, as the meter's), the meter (no band or rim: its head is the guide window's plain row) without its shadow and edged white, the player's frame (no band, stars or rim: a plain dark frame, so no rows for them either) without its shadow at 30% ground.
 local ns, T, H = PolestarUI, Polestar.Theme, PolestarUI.HUD
 local function near(a, b) return math.abs(a - b) < 1e-6 end
 local in_ = {}
@@ -24,11 +24,11 @@ local ROWS = { "Starlit band", "Accent rim", "Window border", "Border", "Border 
 for _, s in ipairs({ chat, meter, units }) do
 	assert(s["Override Polestar's look"].get() == false, "an element overrides by default")
 	for _, k in ipairs(ROWS) do
-		-- The meter's and the chat's heads are the guide window's plain row: no band or rim rows.
-		if s ~= units and (k == "Starlit band" or k == "Accent rim") then assert(not s[k], "a plain head has a " .. k .. " row")
+		-- The meter's and the chat's heads are the guide window's plain row, the unit frames plain dark frames: no band or rim rows.
+		if k == "Starlit band" or k == "Accent rim" then assert(not s[k], "a plain head has a " .. k .. " row")
 		else assert(s[k] and s[k].disabled(), k .. ": missing, or not greyed while following") end
 	end
-	assert((s ~= units or s["Starlit band"].get() == true) and s["Background"].get() == math.floor(T.GroundAlpha() * 100 + 0.5), "following does not show Polestar's values")
+	assert(s["Background"].get() == math.floor(T.GroundAlpha() * 100 + 0.5), "following does not show Polestar's values")
 end
 -- The meter's own option: Rows, guide lines by default.
 assert(in_["Damage meter/Damage meter"] and in_["Damage meter/Damage meter"]["Rows"].get() == "lines", "the meter's Rows option is missing, or not guide lines by default")
@@ -56,10 +56,9 @@ end
 local function band(f) return art(f, "band") end
 local function rim(f) return art(f, "white", "OVERLAY") end
 local function shadow(f) return art(f, "shadow") end
-local function playerRim() local n = 0 for _, t in ipairs(P.head.rim) do if t:IsVisible() then n = n + 1 end end return n end
 local function alpha(t) return select(4, t:GetVertexColor()) end
-local function all() return band(dock) == 0 and rim(dock) == 0 and shadow(dock) == 16 and band(box) == 0 and rim(box) == 0 and shadow(box) == 16 and playerRim() == 4 and shadow(P) == 16 and PolestarUI.HUD.SparkleShown(P.Health) end
-assert(all(), "not Polestar's head and shadow on all three to start with")
+local function all() return band(dock) == 0 and rim(dock) == 0 and shadow(dock) == 16 and band(box) == 0 and rim(box) == 0 and shadow(box) == 16 and band(P) == 0 and rawget(P, "head") == nil and shadow(P) == 16 end
+assert(all(), "not Polestar's shadow on all three (or a band on the player's frame) to start with")
 local ground = T.GroundAlpha()
 assert(near(alpha(P.Ground.fill), ground), "the player's ground is not Polestar's")
 
@@ -87,24 +86,17 @@ local _, mr, mg, mb = H.Edge(H.METER)
 local _, cr = H.Edge(H.CHAT)
 assert(mr == 1 and mg == 1 and mb == 1 and near(cr, (T.Color("windowBorder"))), "the meter's border colour is not its own, or the chat took it")
 
--- The unit frames: the rim off, the stars off, the ground at 30%, alone.
+-- The unit frames: the shadow off, the ground at 30%, alone.
 units["Override Polestar's look"].set(true)
-units["Accent rim"].set(false)
+units["Window shadow"].set(false)
 units["Background"].set(30)
 stub.advance(0.3)
-assert(playerRim() == 0, "the player's rim stays")
+assert(shadow(P) == 0 and shadow(dock) == 16, "the player's shadow stays (or the chat's went with it)")
 assert(near(alpha(P.Ground.fill), 0.3) and near(H.GroundAlpha(H.CHAT), 0.6) and near(H.GroundAlpha(H.FRAMES), ground), "the unit frames' ground is not their own, or the others took it")
-units["Starlit band"].set(false)
+units["Window shadow"].set(nil) -- a row's reset: Polestar's value now
 stub.advance(0.3)
-assert(not PolestarUI.HUD.SparkleShown(P.Health), "the player's stars stay with the unit frames' band off")
-units["Starlit band"].set(nil) -- a row's reset: Polestar's value now
-stub.advance(0.3)
-assert(PolestarUI.HUD.SparkleShown(P.Health) and PolestarUIDB.hudLook.unitframes.band == true, "a row's reset is not Polestar's value")
--- Polestar's own settings still rule what an override leaves alone... and no longer what it holds.
-Polestar.Set("ui.rim", false)
-stub.advance(0.3)
-assert(playerRim() == 0, "an override's rim follows Polestar's")
-Polestar.Set("ui.rim", nil)
+assert(shadow(P) == 16 and PolestarUIDB.hudLook.unitframes.shadow == true, "a row's reset is not Polestar's value")
+units["Window shadow"].set(false)
 stub.advance(0.3)
 
 -- Reset (the toggle's): each follows Polestar again, its own values kept for the next time.
@@ -126,7 +118,7 @@ Polestar.UI = hadUI
 -- Shown: each override on again, with its own values.
 for _, s in ipairs({ chat, meter, units }) do s["Override Polestar's look"].set(true) end
 stub.advance(0.3)
-assert(near(H.GroundAlpha(H.CHAT), 0.6) and shadow(box) == 0 and playerRim() == 0 and near(alpha(P.Ground.fill), 0.3), "the overrides' own values did not come back")
+assert(near(H.GroundAlpha(H.CHAT), 0.6) and shadow(box) == 0 and shadow(P) == 0 and near(alpha(P.Ground.fill), 0.3), "the overrides' own values did not come back")
 stub.assertNoErrors()
 
 --@ panel

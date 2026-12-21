@@ -59,11 +59,11 @@
 <rect x="38" y="87" width="21" height="1" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="38" y="68" width="1" height="19" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="58" y="68" width="1" height="19" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="65" y="85" width="273" height="3" fill="rgb(255,255,255)" fill-opacity="0.12" clip-path="url(#p0c0)"/>
+<rect x="65" y="85" width="273" height="3" fill="url(#p0g0)" opacity="1" clip-path="url(#p0c0)"/>
 <g clip-path="url(#p0c0)"><g transform="translate(65 78.32) scale(0.005859)" fill="rgb(155,162,185)" fill-opacity="1"><use href="#gInter-Mediumttf-1342" x="0"/></g></g>
 <g clip-path="url(#p0c0)"><g transform="translate(75.98 78.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1"><use href="#gInter-Mediumttf-411" x="0"/><use href="#gInter-Mediumttf-670" x="1337"/><use href="#gInter-Mediumttf-852" x="2569"/><use href="#gInter-Mediumttf-507" x="3361"/><use href="#gInter-Mediumttf-736" x="4524"/><use href="#gInter-Mediumttf-736" x="5040"/></g></g>
 <g clip-path="url(#p0c0)"><g transform="translate(278.5 78.32) scale(0.005859)" fill="rgb(247,248,253)" fill-opacity="1"><use href="#gInter-Mediumttf-1346" x="0"/><use href="#gInter-Mediumttf-1342" x="1344"/><use href="#gInter-Mediumttf-1343" x="2194"/><use href="#gInter-Mediumttf-271" x="3456"/></g></g>
 <g clip-path="url(#p0c0)"><g transform="translate(311 78.32) scale(0.005859)" fill="rgb(155,162,185)" fill-opacity="1"><use href="#gInter-Mediumttf-1349" x="0"/><use href="#gInter-Mediumttf-1502" x="1290"/><use href="#gInter-Mediumttf-1351" x="1911"/><use href="#gInter-Mediumttf-271" x="3200"/></g></g>
-<rect x="65" y="85" width="273" height="3" fill="rgb(255,255,255)" fill-opacity="0.12" clip-path="url(#p0c0)"/>
-<rect x="65" y="85" width="273" height="3" fill="url(#p0g0)" opacity="1" clip-path="url(#p0c0)"/>
 </g>
 </svg>

@@ -20,16 +20,15 @@ answers `MacroFrame` (its `CloseButton` serves the switch-back button).
   body)` and `DeleteMacro(i)` as the stock buttons call them; `CreateMacro`
   and `EditMacro` answer the macro's new index (macros sort by name).
   Redraw on `UPDATE_MACROS`.
-- **Shell:** 640×560 on the compact grid (`ns.Compact`), no sidebar, no search
+- **Shell:** 640×590 on the compact grid (`ns.Compact`), no sidebar, no search
   (the stock window has none).
 - **Nav:** the stock tabs as two top tabs (`ns.TopNav`): General Macros
   ("11/120") and "<name> Specific Macros" ("2/30"), the stock labels (`GENERAL_MACROS`,
-  `CHARACTER_SPECIFIC_MACROS`). Band: the page's label; subtitle "12 of 120
-  macros." or "Full: 120 of 120 macros."
+  `CHARACTER_SPECIFIC_MACROS`). Band: "Macros" (the tabs name the page); subtitle "N free slots" or "No free slots" (the count is on the tab chip).
 - **Main column:** the stock icon grid (`MacroSelector`) at the top, two rows in its
-  own scroll (each macro a well with its name under it, the selected one
-  in the accent); only the macros themselves, not the stock window's empty
-  disabled slots (the count says how many are left). Under it the selected
+  own scroll (80 px cells: each macro a well with its name under it, two lines, the full name in the tooltip; the selected one
+  in the accent) showing every slot of the tab, the free ones as inert empty wells like the stock
+  disabled buttons. An unnamed macro reads "(no name)" muted. Under it the selected
   macro: its icon well (click or drag picks it up, `PickupMacro`, as the
   stock `SelectedMacroButton`), its name, "General macro" or "Character
   macro", and Change name/icon (`CHANGE_MACRO_NAME_ICON`). Then "Enter macro

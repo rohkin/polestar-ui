@@ -41,7 +41,7 @@ assert(rows[1].psMount.name == "Brown Horse" and rows[1].Star:IsShown() and rows
 assert(f.footerButtons.right[1].Label:GetText() == "Mount" and f.footerButtons.right[1]:IsEnabled(), "mount button")
 local function tile(i) local t = f.psStrip.tiles[i]; return t.Num:GetText(), t.Cap:GetText() end
 -- The summary strip in the shell's pinned slot (as Polestar's Characters page): collected, usable here, favourites; the tab row's fact only what a filter shows.
-assert(f.psStrip:IsShown() and select(1, tile(1)) == "7" and select(2, tile(1)) == "mounts collected" and select(2, tile(2)) == "usable here"
+assert(f.psStrip:IsShown() and select(1, tile(1)) == "7" and select(2, tile(1)):find("^of %d+ mounts collected$") and select(2, tile(2)) == "usable here"
 	and select(2, tile(3)):find("^favourite"), "summary strip")
 assert(f.psStatus:GetText() == "" and f.psStatus:GetParent() == f.TabRow and f.psPreviewH == PolestarUI.STRIP_H + 24, "status: " .. f.psStatus:GetText())
 assert(f.Title:GetText() == "Collections" and f.Subtitle:GetText() == "Mounts", "band")

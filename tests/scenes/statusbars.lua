@@ -41,7 +41,8 @@ local function near(a, b) return math.abs(a - b) < 0.01 end
 -- and stays ours after the game's own OnUpdate sets its fill again at full
 -- alpha (no event): ours is a level over the game's StatusBar.
 local rep = Second.bars[REP]
-local function color(bar) local r, g, b = fillOf(bar):GetVertexColor(); return r, g, b end
+-- The guide line's fill starts at its colour times 0.8 (lit toward its end).
+local function color(bar) local g = fillOf(bar).gradient; return g.min[1] / 0.8, g.min[2] / 0.8, g.min[3] / 0.8 end
 local function is(bar, token)
 	local r, g, b = color(bar)
 	local tr, tg, tb = T.Color(token)
@@ -86,13 +87,8 @@ local function tintOf(bar)
 		if l == "BACKGROUND" and sub == 2 then return r end
 	end
 end
-do
-	local t = tintOf(rep)
-	local r, g, b, a = t:GetVertexColor()
-	local tr, tg, tb = T.Color("success")
-	assert(t:IsShown() and near(r, tr) and near(g, tg) and near(b, tb) and near(a, 0.3), "the reputation track is not tinted green")
-	assert(not tintOf(Main.bars[XP]):IsShown(), "the experience track is tinted")
-end
+-- Reputation is the guide line too: no tinted track, no ticks.
+assert(not tintOf(rep):IsShown() and not tintOf(Main.bars[XP]):IsShown() and ticks(rep) == 0, "the reputation bar keeps the boxed look")
 stub.advance(0.2)
 assert(rep.StatusBar:GetStatusBarTexture():GetAlpha() == 1, "the stub did not reset the game's fill")
 assert(ours(rep):IsVisible() and fillOf(rep):IsShown() and ours(rep):GetFrameLevel() > rep.StatusBar:GetFrameLevel(), "the game's reset fill is not covered")

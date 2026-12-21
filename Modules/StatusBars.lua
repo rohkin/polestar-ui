@@ -71,6 +71,7 @@ local REST_ALPHA = 0.4
 local LINE_H, LINE_TRACK, LINE_REST = 4, 0.18, 0.35
 local FILL_LO, FILL_HI = 0.8, 0.3
 
+local lineText -- the guide line's text (below)
 local looks = setmetatable({}, { __mode = "k" }) -- stock bar -> our frame under it and its pieces
 
 -- Container -> true while the game fades it in (its FadeInAnimation).
@@ -153,7 +154,8 @@ local function look(c, kind, bar)
 	local box = Polestar.CreateFrameUnder("Frame", nil, bar)
 	box:SetAllPoints(bar)
 	box:SetFrameLevel(sb:GetFrameLevel() + 1)
-	l = { line = (rawget(bar, "barIndex") == XP or rawget(bar, "isExpBar")) and true or nil, box = box, sb = sb, track = tex(box, "BACKGROUND"), edges = ns.Hairlines(box, box), shadow = H.Shadow(box, box, 8), ticks = {} }
+	-- Every kind is the guide line (reputation, honor... beside the experience it shares a container with).
+	l = { line = true, kind = kind, xp = (rawget(bar, "barIndex") == XP or rawget(bar, "isExpBar")) and true or nil, box = box, sb = sb, track = tex(box, "BACKGROUND"), edges = ns.Hairlines(box, box), shadow = H.Shadow(box, box, 8), ticks = {} }
 	l.track:SetAllPoints(box)
 	-- The fill, its stars and the previews inside the outline: on a frame
 	-- (art, as wide as the bar) in a frame clipped to the box less the
@@ -226,6 +228,11 @@ local function look(c, kind, bar)
 		l.info:SetPoint("TOPRIGHT", l.track, "BOTTOMRIGHT", 0, -4)
 	end
 	looks[bar] = l
+	-- A kind other than experience writes its line's text as its value moves (no event for every kind:
+	-- the StatusBar's own OnValueChanged, a widget script hook, no key written).
+	if not l.xp then
+		sb:HookScript("OnValueChanged", function() if ns.Enabled(KEY) and l.color then lineText(l) end end)
+	end
 	-- Painted in the frame the game shows the bar (its first show after login too).
 	bar:HookScript("OnShow", function() if ns.Enabled(KEY) then paint(c, kind, bar, l) end end)
 	-- A left-click on the reputation bar opens our Character window on its
@@ -335,13 +342,55 @@ end
 local guideText -- Polestar's guide-level mark's label (below)
 
 -- The guide line's text (clean values only: secret or none keeps the last).
-local function lineText(l)
+-- Experience: "Level 41" | "62% · 12.4k to 42 · rested +20%". Reputation:
+-- the faction | its standing, the percent and what is left to the next
+-- standing. Any other kind: its name | the percent (the game's StatusBar).
+local function percentOf(l)
+	local lo, hi = l.sb:GetMinMaxValues()
+	lo, hi = ns.Clean(lo), ns.Clean(hi)
+	local v = ns.Clean(l.sb:GetValue())
+	if not (lo and hi and v and hi > lo) then return end
+	return math.floor((v - lo) / (hi - lo) * 100), hi - v
+end
+
+local KIND_NAME = { [HONOR] = "HONOR", [ARTIFACT] = "ARTIFACT_POWER", [AZERITE] = "AZERITE_POWER" }
+
+local function repText(l, hex)
+	local d = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
+	local name = d and ns.Clean(d.name)
+	if not name then return end
+	local reaction = ns.Clean(d.reaction)
+	local lo, hi, cur = ns.Clean(d.currentReactionThreshold), ns.Clean(d.nextReactionThreshold), ns.Clean(d.currentStanding)
+	l.level:SetFormattedText("%s", name)
+	local standing = reaction and rawget(_G, "FACTION_STANDING_LABEL" .. reaction)
+	local info
+	if lo and hi and cur and hi > lo then
+		info = ("|cff%s%d%%|r"):format(hex, math.floor((cur - lo) / (hi - lo) * 100))
+		local nextLabel = reaction and rawget(_G, "FACTION_STANDING_LABEL" .. (reaction + 1))
+		if nextLabel then info = info .. ("  \194\183  %s to %s"):format(short(hi - cur), nextLabel) end
+	else
+		local pct = percentOf(l)
+		info = pct and ("|cff%s%d%%|r"):format(hex, pct) or ""
+	end
+	if standing then info = standing .. (info ~= "" and "  \194\183  " .. info or "") end
+	l.info:SetFormattedText("%s", info)
+end
+
+function lineText(l)
+	local c = l.color
+	local hex = hexOf(c[1], c[2], c[3])
+	if not l.xp then
+		if l.kind == REP then return repText(l, hex) end
+		local pct, left = percentOf(l)
+		if not pct then return end
+		l.level:SetFormattedText("%s", rawget(_G, KIND_NAME[l.kind] or "") or "")
+		l.info:SetFormattedText("|cff%s%d%%|r  \194\183  %s to go", hex, pct, short(left))
+		return
+	end
 	local level = ns.Clean(UnitLevel("player"))
 	local cur, max = ns.Clean(UnitXP("player")), ns.Clean(UnitXPMax("player"))
 	if not (level and cur and max and max > 0) then return end
 	local rest = ns.Clean(GetXPExhaustion and GetXPExhaustion()) or 0
-	local c = l.color
-	local hex = hexOf(c[1], c[2], c[3])
 	l.level:SetFormattedText("Level %d", level)
 	local info = ("|cff%s%d%%|r  \194\183  %s to %d"):format(hex, math.floor(cur / max * 100), short(max - cur), level + 1)
 	-- The rested share, rounded; none under 1% (a few hundred XP read "rested +0%").

@@ -56,12 +56,15 @@ local function group(v, i, spec)
 	g = { Head = W.SectionHeader(v), Panel = spec.plain and CreateFrame("Frame", nil, v) or W.RowPanel(v), rows = {} }
 	g.Head:SetPoint("RIGHT", v, "RIGHT", 0, 0)
 	g.Panel:SetPoint("RIGHT", v, "RIGHT", 0, 0)
+	-- The chevron stands on the page's left pad, the heading after it (12 + 6),
+	-- so it clears the window's border.
+	g.Head.Text:SetPoint("BOTTOMLEFT", g.Head, "BOTTOMLEFT", 18, 10)
 	g.Chevron = W.Tex(g.Head, "ARTWORK", "chevron-down", "textDim")
 	g.Chevron:SetSize(12, 12)
 	g.Chevron:SetPoint("RIGHT", g.Head.Text, "LEFT", -6, 0)
-	-- The click area spans the chevron in the gutter and the heading.
+	-- The click area spans the chevron and the heading.
 	g.Hit = CreateFrame("Button", nil, g.Head)
-	g.Hit:SetPoint("TOPLEFT", g.Head, "TOPLEFT", -24, 0)
+	g.Hit:SetPoint("TOPLEFT", g.Head, "TOPLEFT", 0, 0)
 	g.Hit:SetPoint("BOTTOMRIGHT", g.Head, "BOTTOMRIGHT", 0, 0)
 	g.Hit:SetScript("OnClick", function() if g.toggle then fold(g.toggle) end end)
 	g.Hit:SetScript("OnEnter", function() W.Color(g.Chevron, "text") end)
@@ -417,7 +420,19 @@ pages.TokenFrame = pageOf(function(v)
 		end
 	end
 	v.psSub = count(n, "currency", "currencies")
-	return paintList(v, groups, currencySpec)
+	-- None yet: one muted line, there being nothing to list or choose.
+	if n == 0 then
+		if not v.psNone then
+			v.psNone = W.Text(v, "note", "textMuted")
+			v.psNone:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -8)
+		end
+		v.psNone:SetText("No currencies yet")
+		v.psNone:Show()
+	elseif v.psNone then
+		v.psNone:Hide()
+	end
+	local y = paintList(v, groups, currencySpec)
+	return n == 0 and 32 or y
 end)
 
 ---------------------------------------------------------------------------

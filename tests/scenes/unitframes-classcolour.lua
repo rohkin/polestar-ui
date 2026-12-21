@@ -22,18 +22,23 @@ stub.unitWatch()
 for i = 1, 4 do stub.fire("UNIT_HEALTH", "party" .. i) end
 stub.fire("UNIT_PET", "player")
 stub.advance(0.3)
-local function rgb(f) local c = f.Health.barColor return c[1], c[2], c[3] end
+-- The class colour is the name's (lifted by Theme.Legible; a pet's: its owner's), never the missing part, which
+-- keeps the shade under every class; the fill stays dark. A boss (an NPC) has no class colour, its missing part danger.
 local T = Polestar.Theme
-local r, g, b = T.ClassColor("PRIEST")
-local x, y, z = rgb(PolestarUITargetFrame)
-assert(x == r and y == g and z == b, "the priest's bar is not in the priest's class colour")
-
-x, y, z = rgb(PolestarUIPartyFrame2)
-r, g, b = T.ClassColor("MAGE")
-assert(x == r and y == g and z == b, "the mage's bar is not in the mage's class colour")
-x, y, z = rgb(PolestarUIPetFrame)
-r, g, b = T.Color("sky")
-assert(x == r and y == g and z == b, "a pet takes the header blue")
+local function nameColor(f) local r, g, b = f.Name:GetTextColor() return r, g, b end
+local sr, sg, sb = T.Color("shade")
+for _, c in ipairs({ { PolestarUITargetFrame, "PRIEST" }, { PolestarUIPartyFrame2, "MAGE" }, { PolestarUIPetFrame, "DEATHKNIGHT" }, { PolestarUIFocusFrame, "ROGUE" } }) do
+	local f, r, g, b = c[1], T.ClassColor(c[2])
+	r, g, b = T.Legible(r, g, b)
+	local x, y, z = nameColor(f)
+	assert(x == r and y == g and z == b, f:GetName() .. "'s name is not in the " .. c[2] .. " colour (a pet: its owner's)")
+	x, y, z = f.Health.Track:GetVertexColor()
+	assert(x == sr and y == sg and z == sb, f:GetName() .. "'s missing part is class tinted")
+end
+assert(rawget(PolestarUITargetFrame, "ClassStripe") == nil, "a class stripe is back")
+local x, y, z = PolestarUIBossFrame1.Health.Track:GetVertexColor()
+local r, g, b = T.Color("danger")
+assert(x == r and y == g and z == b, "the boss's missing health is not danger")
 --@ panel
 --@ title: Unit frames, Class colour on: hunter, shaman, paladin
 --@ roots: PolestarUIPlayerFrame, PolestarUITargetFrame, PolestarUIFocusFrame

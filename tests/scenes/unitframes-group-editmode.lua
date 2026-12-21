@@ -12,7 +12,8 @@ assert(PolestarUIPetFrame:IsShown(), "pet stands in")
 -- The player drags the party box: ours follow.
 stub.moveSystem(PartyFrame, 60, 280)
 stub.advance(0.1)
-assert(select(5, PolestarUIPartyFrame1:GetPoint(1)) == PartyFrame.MemberFrame1:GetTop(), "party follows the drag")
+local m1 = PartyFrame.MemberFrame1
+assert(select(5, PolestarUIPartyFrame1:GetPoint(1)) == m1:GetTop() - (m1:GetHeight() - 34) / 2, "party follows the drag")
 -- Closed: back to their units (none: hidden).
 stub.exitEditMode()
 stub.advance(0.1)

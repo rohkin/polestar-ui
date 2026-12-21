@@ -244,7 +244,7 @@ local function newRow(parent)
 	r.Unplaced:SetTexture(Polestar.Theme.Media("circle"))
 	W.Color(r.Unplaced, "accent")
 	r.Name = W.Text(r, "label", "text")
-	r.Sub = W.Text(r, "small", "textDim")
+	r.Sub = W.Text(r, "note", "textDim")
 	r.Sub:SetPoint("TOPLEFT", well, "RIGHT", 12, -3)
 	r.Sub:SetPoint("RIGHT", r, "RIGHT", -8, 0)
 	for _, t in ipairs({ r.Name, r.Sub }) do t:SetJustifyH("LEFT") end
@@ -395,9 +395,7 @@ end
 function showFilter() ns.FilterMenu(f, (filterItems())) end
 
 local function optionsItems(self)
-	local items = {
-		{ text = "Game's spellbook: shift-click its micro button", disabled = true },
-	}
+	local items = {}
 	for _, p in ipairs(M.pages) do items[#items + 1] = p.option and p.option(self) or nil end
 	return items
 end
@@ -439,7 +437,8 @@ local function refresh()
 	for i, c in ipairs(cats) do tabs[i] = { key = c.key, label = c.label, icon = c.game } end
 	for _, p in ipairs(M.pages) do tabs[#tabs + 1] = { key = p.key, label = p.label, icon = p.icon } end
 	-- The subject (the character) leads the subtitle.
-	local who = ("Level %d %s · "):format(UnitLevel("player"), (UnitClass("player")))
+	local className, classToken = UnitClass("player")
+	local who = ("Level %d %s · "):format(UnitLevel("player"), ns.ClassText(classToken, className))
 	local list = {}
 	for _, p in ipairs(M.pages) do p.hide() end
 	local page = query == "" and pageOf(section)
@@ -453,7 +452,7 @@ local function refresh()
 	elseif query ~= "" then
 		for _, c in ipairs(cats) do spells(c, list, query) end
 		ns.TopNav(f, tabs, nil, function(k) section = k; f.Search:SetText(""); M.Show() end)
-		W.ShellTitle(f, "Search", who .. (#list == 1 and "1 spell" or #list .. " spells") .. " match.")
+		W.ShellTitle(f, "Search", who .. (#list == 1 and "1 spell" or #list .. " spells") .. " match")
 	else
 		local cur
 		for _, c in ipairs(cats) do if c.key == section then cur = c end end
@@ -462,7 +461,7 @@ local function refresh()
 		-- An opened flyout's spells are not counted again.
 		local n = 0
 		for _, s in ipairs(list) do if not s.member then n = n + 1 end end
-		W.ShellTitle(f, "Spellbook", who .. (n == 1 and "1 spell." or n .. " spells."))
+		W.ShellTitle(f, "Spellbook", who .. (n == 1 and "1 spell" or n .. " spells"))
 	end
 	ns.Footer(f, {}, {})
 	W.ShellBody(f, paintList(list))

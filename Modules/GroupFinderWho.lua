@@ -200,20 +200,28 @@ local function newRow(i)
 		C_PartyInfo.InviteUnit(self:GetParent().psInfo.fullName)
 	end)
 	r.Invite:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+	-- Muted at rest, bright with the pointer on the row.
+	r.Invite:SetAlpha(0.4)
+	r.Invite.psOnEnter = function(self) self:SetAlpha(1) end
+	r.Invite.psOnLeave = function(self) if not self:GetParent():IsMouseOver() then self:SetAlpha(0.4) end end
 	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	r:SetScript("OnClick", function(self, button)
 		local name = self.psInfo.fullName
 		if button == "RightButton" then FriendsFrame_ShowDropdown(name, 1) else ChatFrameUtil.SendTell(name) end
 	end)
-	r:SetScript("OnEnter", rowEnter)
-	r:SetScript("OnLeave", W.HideTooltip)
+	r:SetScript("OnEnter", function(self) self.Invite:SetAlpha(1); rowEnter(self) end)
+	r:SetScript("OnLeave", function(self)
+		if not self.Invite:IsMouseOver() then self.Invite:SetAlpha(0.4) end
+		W.HideTooltip()
+	end)
 	rows[i] = r
 	return r
 end
 
 local function paintRows(n, width)
 	local me = ns.Clean(UnitName("player"))
-	local col = math.floor(width * 0.5)
+	-- Race and class need more room than the zone: the zone and guild truncate first.
+	local col = math.floor(width * 0.58)
 	for i = 1, n do
 		local e = fl("GetWhoInfo", i) or {}
 		local r = rows[i] or newRow(i)
@@ -260,8 +268,18 @@ local function build(f)
 		showFilter("root")
 	end, 14)
 	bar.Filter:SetPoint("RIGHT", bar, "RIGHT", -pad, 0)
-	Theme.Skin(bar.Filter, "editbox")
-	bar.Search = W.SearchBox(bar, "Name, zone, guild, race, class or level (60, 10-20)")
+	ns.FilterLook(bar.Filter)
+	bar.Search = W.SearchBox(bar, "Name, zone, guild, class, level")
+	-- The query syntax lives in the box's tooltip (stock WHO's), not its placeholder.
+	bar.Search:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Search players")
+		GameTooltip:AddLine("A name, zone, guild, race, class or level.", 1, 1, 1, true)
+		GameTooltip:AddLine("A level or a range: 60 or 10-20.", 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine("Exact: n-\"name\", z-\"zone\", g-\"guild\", r-\"race\", c-\"class\".", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	bar.Search:HookScript("OnLeave", W.HideTooltip)
 	bar.Search:SetPoint("LEFT", bar, "LEFT", pad, 0)
 	bar.Search:SetPoint("RIGHT", bar.Filter, "LEFT", -6, 0)
 	bar.Search:SetScript("OnEnterPressed", send)

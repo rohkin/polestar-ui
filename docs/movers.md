@@ -89,7 +89,7 @@ so it follows the mode's root frame (`PolestarMovers`, built on the first
 unlock): `HookScript` OnShow/OnHide on it, found by a post-hook on
 `Movers.Unlock` hooked once `Polestar_Options` (loaded on demand, which puts
 its own `Unlock` in place) has loaded (`ADDON_LOADED`, or at login if it
-already is). A fight's pause hides the root, and the samples with it. After
+already is), and by post-hooks on `Unlock`, `Lock` and `Save` (with Polestar's layer hidden, the root's Show/Hide run no scripts). A fight's pause hides the root, and the samples with it (missed while the layer is hidden: no call to hook). After
 the samples show, `Movers.Refresh()` fits the boxes to them. The loot window
 (title and three rows, unless real loot is open; none with
 `lootUnderMouse`), the loot feed (four still rows) and the unit frames
@@ -121,3 +121,133 @@ followed, a combat scale deferred), `unitframes-reload`,
 - Unit frames after an upgrade: where Edit Mode had them, the Frame Size
   kept; the early seed retaken once the layout loads (no jump a second later).
 - A unit frame drag refused in combat; a scale set in combat lands after it.
+
+## Screen layouts (`Layouts.lua`)
+
+The one place we write to Edit Mode, and only on the player's click (setup
+page, Layout tab; `ns.AskLayout` asks first, `ns.ApplyLayout` writes, the
+modal reloads). A preset (`ns.LAYOUTS`: Tank, Physical DPS, Caster DPS,
+Healer, Minimal) is:
+
+- Edit Mode entries over a copy of the Modern preset
+  (`EditModePresetLayoutManager:GetCopyOfPresetLayouts()[1]`): each names its
+  system, index and settings by enum name, looked up at apply time; a name
+  the client lacks is skipped. Saved as the layout "Polestar: UI"
+  (`C_EditMode.SaveLayouts`, `SetActiveLayout`; not protected, out of combat
+  only): the existing one by that name, else a new account layout, else a new
+  character layout (5 per type, `EditModeMaxLayoutsPerType`); both full: a
+  chat line, nothing written.
+- Our places for it (`places[ns.LayoutKey(name, type)]`: the unit frame
+  pieces replaced whole, the damage meter and loot feed set, the rest kept),
+  `unitSizes` for it replaced, `unitPlacement` cleared (ours placed by
+  Polestar), `placesLayout` set to it so the reload does not copy another.
+- UI scale 0.65 (`useUiScale`, `uiScale`): the offsets are UI units at that
+  scale (UIParent 1182 high), centre and edge anchored so a wider screen only
+  spreads the edges.
+
+What every preset also sets: the main bar's art, end caps and page arrows off
+(`HideBarArt`, `HideBarScrolling`, the end caps' `Hidden`); the personal
+resource display down to the class resource (`HideHealth`, `HidePower`: the
+player frame has both); the HUD tooltip on the right inset, 8 over the loot
+window's header (64 + 260 + 32 + 8 = 364 up; written as a number: the loot
+window is any chat window, or none, and Edit Mode anchors only to a frame that
+exists); the micro menu at 75% under the chat and the bag bar at 75% under the
+loot window, both on the bars' foot (20 up, as the main bar); the pet bar
+centred 8 over bar 3 (169 up), the stance bar 10 left of it (anchored to
+`PetActionBar`: some classes show both), the possess bar centred in their
+place; side bars 4 and 5 as 6x2 blocks either side of bars 2 and 3 (437 off
+the middle, 68 up), and under each a one-row strip of 12 half-size icons
+(bars 6 and 7, `ExtraBar1`/`ExtraBar2`: Icon Size 50%, stored as its slider
+step 0, padding 2, always shown, empty buttons too) 4 under its block,
+anchored to it (bar 6 `TOPRIGHT` to `MultiBarRight`'s `BOTTOMRIGHT`, bar 7
+`TOPLEFT` to `MultiBarLeft`'s `BOTTOMLEFT`: the player's own setup, read in
+game), their feet ~42 up, over the bottom row's; Minimal hides all four; bar
+8 (`ExtraBar3`) has no place and is hidden in every preset. The game's own
+switches for bars 2 to 8 (Action Bars options; off: the bar shows in no
+layout, on: it shows wherever the layout left it) are decided by every preset,
+so it looks the same on every character: `ns.ApplyLayout` sets all seven
+(`SetActionBarToggles`, one call, only when one changes; not
+`Settings.SetValue("PROXY_SHOW_ACTIONBAR_N")`, whose callbacks would show and
+hide the protected bars as our code; the reload shows them). A bar is on where
+the preset names it and its last `VisibleSetting` is not `Hidden`, else off
+(`ns.LayoutBarToggles(p)`): Tank, Physical, Caster and Healer bars 2 to 7 on
+and 8 off; Minimal bars 2 and 3 on (shown in fights) and 4 to 8 off; the tracked buff bars (`CooldownViewer` `BuffBar`, growing up from
+their foot) 10 left of the boss column, feet level, over every preset's focus
+row; the buffs' top on the minimap's top
+(anchored to `Minimap`), the debuffs under them; the swing timers placed in
+every preset, in fights only for Tank and Physical DPS (melee and hunters:
+the Ranged timer is the auto shot's), `Hidden` for Caster DPS and Healer, and
+for Minimal picked as it is written (a setting value may be a function,
+resolved in `ns.LayoutSystems`): hidden for a Mage, Warlock or Priest, in
+fights for the rest; the damage meter set to swap with the loot window (with
+none, at its place: the right inset, 64 up, over the bag bar), and the loot window
+(if there is one) the chat's mirror (`Chat.lua` `M.PlaceLootWindow`); and
+Polestar's guide window (top left, its top on the minimap's), arrow (top centre),
+dungeon tracker (the guide window's corner) and instance tracker (under the
+minimap) through `Polestar.Set("ui.pos")` / `("nav.arrowPos")` /
+`("trackers.dungeon.pos")` / `("maps.trackerPos")` (its settings, live; not
+Polestar's documented API: feature-detected).
+
+One inset from each side edge, `EDGE` (32): on the left the chat (its floor:
+Edit Mode keeps the chat's box, its tab column included, on screen, so it
+shows ~32 in), the micro menu (29: its first plate stands 3 in at 75%), the
+party and raid frames and the guide window; on the right the loot window (the
+chat's mirror), the bag bar, the loot feed and the minimap (its cluster moved
+4 in from the corner: Modern's map stands 28 in; the buffs follow it).
+
+The unit frames are worked out from the player's and the target's centres and
+the preset's sizes (`units()`; the frames' own sizes where it names none): a
+place is a centre off UIParent's, so nothing of ours anchors to another frame
+and the anchoring is done there. The target of target 10 right of the target,
+tops level; the focus over the target, left edges level, with room for its
+first aura line (the row hangs 3 under it and wraps downward, 26 high) and 10
+more between; the focus target beside the focus as the target of target
+beside the target; the pet 10 under the player, left edges level (Tank: 10
+left of it, tops level: the resource and cooldowns are under it). The party
+holder's left on `EDGE` (members 44 apart, 62 while their pets can show:
+the "showPartyPets" option or the dev show-all mode, `UnitFrames.lua`
+`partyGap`, restacked on `CVAR_UPDATE` and as show-all starts or stops, out of
+combat); the boss column (5 x 30 + 4 x 10 high, 200 wide) 10 left of the loot
+feed (300 wide on the right inset), level with it, its foot over every preset's
+focus target. Sizes: Tank player and
+target 250x36, target of target 140x22; Minimal player and target 170x26,
+focus 130x20, targets of target and pet 100x16; the others the frames' own.
+
+Game settings (`ns.GAME_CVARS`, `ns.ApplyGameSettings`; the setup page's
+step, as ElvUI's installer's CVars page): ElvUI's CVars that suit us, each
+only where the client has it (`GetCVar` not nil), live.
+
+Caster DPS is Physical DPS without swing timers and with the cast bar at
+Edit Mode's largest Bar Size (`EditModeCastBarSetting.BarSize`, 150%: stored
+as its slider step, (150 - 100) / 10 = 5). The game scales the bar (ours is
+its child, `Modules/CastBars.lua`, so it follows) and keeps the anchor's
+offsets in UIParent's units: centred at -263, its top 9 under the Utility
+cooldowns' foot (-246), where Physical's sits at -368 over the pet bar.
+
+The middle column is stacked 8 or more apart from the heights measured in game
+(UI units at 0.65): resource display 15, Essential 50, Utility 30, buff icons
+40, swing timers 15 (18 apart), the cast bar 5.5 over its centre to 14.5 under
+(times its Bar Size), the pet bar's top 392 under the middle (the cast bar's
+foot 8 over it). Physical and Caster: buff icons -95, resource -140, Essential
+-183, Utility -231. Tank: resource -170, Utility -202, Essential -250, swing
+timers from -291, cast bar -368, its buff icons under the pet (top right at
+-135, -143: the column under the player holds no more). Healer: buff icons -48,
+resource -84 (over the party row), cast bar -273, Utility -311, Essential -359.
+Minimal: buff icons -60 (over the focus row: between the slim frames it stood
+3 from the focus), resource -131, Essential -206 and Utility -254 (8 under the
+frames' feet: wider than the gap between them), swing timers from -285, cast
+bar -342. `layouts-roles` checks every pair of these, the unit frames, the boss
+column, the loot feed and the side blocks for 8 apart (each side block with its
+strip as one piece: the strip's 4 under it is the player's choice).
+
+`ns.SuggestedLayout()`: the preset for the player's class and specialization,
+marked on the setup's layout step ("Suggested for you" and the primary Use button) and the Layout
+tab's start when none was applied. `C_SpecializationInfo.GetSpecializationInfo`'s
+role (TANK, HEALER), then for a DAMAGER its primary stat (Intellect: Caster
+DPS), else its spec ID (Balance, Elemental) or class; with no specialization
+(none picked, `IsSpecSelectionEnabled` false, no API, no role) the class
+alone: Priest Healer, Mage and Warlock Caster DPS, the rest Physical DPS.
+
+`PolestarUIDB.layoutPreset` is the one last applied: the Layout tab's
+dropdown starts on it, and "Use layout" on it puts it back as it started.
+An older "dps" reads as Physical DPS (`ns.LayoutPreset`).

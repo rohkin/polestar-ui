@@ -12,7 +12,8 @@ applied. Not protected, but refused in combat and while
 - **Shell:** 780×650 on the compact grid (`ns.Compact`), no sidebar.
 - **Tabs:** the stock spec tabs on top (`ns.TopNav`), Primary and Secondary
   (`DUAL_SPEC_PRIMARY`/`SECONDARY`): the active spec's tab with the dot,
-  the other with its points spent as the count. Until dual spec is learnt
+  neither with a count (the dot and a count never share a tab, and the points
+  spent are in each tree's heading). Until dual spec is learnt
   (`GetNumSpecGroups() > 1`) Secondary is locked, as the stock tab: the lock
   glyph, receding, a click does nothing, and its tooltip is the stock
   `TALENT_SPEC_LOCKED`. The filter at the tab row's right end, the search
@@ -23,21 +24,20 @@ applied. Not protected, but refused in combat and while
   spec's talents…"), never the level-10 line, and refreshes when it is made.
 - **Search:** as the stock frame's, a talent matches on its name or its
   description; the others recede to 25%, and the subtitle counts the matches
-  ("7 talents match."). The stock search options under the search in
+  ("7 talents match"). The stock search options under the search in
   the filter's dropdown (a 30px `sliders` square on the search field's well,
   as the Spellbook's), lit while one is on or a search runs, kept for the session as stock: "Hide
   passives" (`C_Spell.IsSpellPassive` talents never match) and "Show ranks"
   (each match's chip shows its ranks of the most, "2/3", widening to fit),
   then "Clear filters" while one is on.
 - **Main column:** title "Talents", subtitle the character first ("Level 24
-  Mage · "), then the points left ("12 points to spend.", "Every point is spent."), then "Your changes are not applied
-  yet." while something is staged, and "Applying your talents…" while Apply
+  Mage · "), then the points left ("12 points to spend", "Every point is spent"; no closing stop, the class name in its class colour), then ". Your changes are not applied yet" while something is staged, and "Applying your talents…" while Apply
   runs. Viewing the spec that is not active, the
-  subtitle says so ("Not your active spec.") and the footer's primary action
+  subtitle says so ("Not your active spec") and the footer's primary action
   is "Activate" (the stock `SetActiveSpecGroup`), the trees read-only.
 - **Art:** the class's talent art, as the stock frame shows it
   (`talent-background-<class>`, one atlas, a panel per tree), fills the main
-  column under the tab row at 85%, under a wash of Polestar's sky at 55%: full
+  column under the tab row at 50% (dimmer than the unlearned icons, so the nodes lead), under a wash of Polestar's sky at 55%: full
   width, the middle band of its height (its aspect kept), so each panel sits
   behind its tree. Both fade to nothing over 160px at the column's left and
   right edges, and over 80px either side of each seam between the art's
@@ -66,8 +66,8 @@ applied. Not protected, but refused in combat and while
   75% otherwise (a prerequisite missing, no point to spend, the inactive
   spec). The rank (the
   points in it, "3") is in Number text on a solid 18px chip (the bg ground,
-  its 1px border in the node's state colour) centred on the well's
-  bottom-right corner, shown once learnt: legible over any icon. Prerequisites are the client's
+  its 1px border in the node's state colour) tucked into the well's
+  bottom-right corner (2px outside it at most), shown once learnt: legible over any icon. Prerequisites are the client's
   edges, drawn as 2px lines under the nodes from edge to edge (bottom to top down a column, side to side along a row, never through an icon's middle), coloured as the stock arrows: the accent once met, textMuted while open, textOff while the target's tier is closed (never the border wash: at its alpha only the long lines showed between the icons).
 - **Node:** on the active spec, click puts a point in and right-click takes
   one back, as the stock buttons allow (`canPurchaseRank`, `canRefundRank`):
@@ -114,7 +114,6 @@ applied. Not protected, but refused in combat and while
   on; read in `pcall`, redrawn on its `PLAN_CHANGED`/`GAME_CHANGED`. Its
   Apply is never called. Its gold planned-rank badges are not drawn. Code in
   `Addons/TalentsForever.lua` (docs/addons.md).
-- **Options:** first in the "..." menu, a disabled line saying the micro button's
-  shift-click opens the game's talents (its search and inspect, until ours has
-  them: the Nothing Lost Rule).
+- **Options:** the "..." menu has no hint row; "Use game window" carries the
+  micro button's shift-click in its tooltip.
 

@@ -21,9 +21,15 @@ assert(w.template == "ContainerFrameItemButtonTemplate" and w:GetParent():GetID(
 assert(#w.points == 1 and w.points[1].point == "TOPLEFT", "the template's own anchor kept")
 assert(well(5, 6) and well(4, 12), "a bag missing from the grid")
 assert(not (well(-2, 1) and well(-2, 1):IsShown()) and not f.psStrip:IsShown(), "the keyring or the bag slots shown with their toggles off")
--- The toggles: the keyring joins the grid, the equipped bags the tab row; the glyphs turn gold.
+-- The toggles: the keyring joins the grid, the equipped bags the tab row; the glyphs turn gold (muted while off).
+local function tone(b, token)
+	local r, g, bl = b.Icon:GetVertexColor()
+	local tr, tg, tb = Polestar.Theme.Color(token)
+	return math.abs(r - tr) + math.abs(g - tg) + math.abs(bl - tb) < 1e-3
+end
+assert(tone(f.psKeys, "textMuted") and tone(f.psSlots, "textMuted"), "a toggle off not muted")
 f.psKeys:Click()
-assert(well(-2, 1) and well(-2, 1):IsShown() and f.psKeys.psActive and PolestarUIDB.bags.keys, "the keyring toggle")
+assert(well(-2, 1) and well(-2, 1):IsShown() and f.psKeys.psActive and PolestarUIDB.bags.keys and tone(f.psKeys, "accent"), "the keyring toggle")
 f.psSlots:Click()
 assert(f.psStrip:IsShown() and f.psSlots.psActive, "the bag slots toggle")
 -- The template's script uses and picks up.

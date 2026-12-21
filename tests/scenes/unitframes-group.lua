@@ -17,14 +17,21 @@ stub.advance(0.1)
 local P1, P4, Pet, B1, B3 = PolestarUIPartyFrame1, PolestarUIPartyFrame4, PolestarUIPetFrame, PolestarUIBossFrame1, PolestarUIBossFrame3
 assert(Pet:IsShown() and P1:IsShown() and PolestarUIPartyFrame3:IsShown() and not P4:IsShown(), "pet and party shown by unit")
 assert(B1:IsShown() and PolestarUIBossFrame2:IsShown() and not B3:IsShown(), "bosses shown by unit")
--- Each sits on its stock frame: the pet's Edit Mode box, the party member, the boss frame's body.
-assert(select(4, Pet:GetPoint(1)) == PetFrame.Selection:GetLeft(), "pet on its box")
+-- Each sits centred on its stock frame at its own size: the pet's Edit Mode
+-- box, the party member, the boss frame's body (inset 20, 16, 20, 18).
+local function mid(l, w, ww) return l + (w - ww) / 2 end
+local function midY(t, h, wh) return t - (h - wh) / 2 end
+assert(select(4, Pet:GetPoint(1)) == mid(PetFrame.Selection:GetLeft(), PetFrame.Selection:GetWidth(), 110) and Pet:GetWidth() == 110 and Pet:GetHeight() == 18, "pet on its box")
 local m1 = PartyFrame.MemberFrame1
-assert(select(4, P1:GetPoint(1)) == m1:GetLeft() and select(5, P1:GetPoint(1)) == m1:GetTop() and P1:GetWidth() == m1:GetWidth(), "party member 1 on its frame")
-assert(select(5, PolestarUIPartyFrame2:GetPoint(1)) == PartyFrame.MemberFrame2:GetTop(), "party member 2 under it")
-assert(select(4, B1:GetPoint(1)) == Boss1TargetFrame:GetLeft() + 20 and B1:GetScale() == 0.75, "boss on its frame's body, at its scale")
+assert(select(4, P1:GetPoint(1)) == mid(m1:GetLeft(), m1:GetWidth(), 140) and select(5, P1:GetPoint(1)) == midY(m1:GetTop(), m1:GetHeight(), 34)
+	and P1:GetWidth() == 140 and P1:GetHeight() == 34, "party member 1 on its frame")
+local m2 = PartyFrame.MemberFrame2
+assert(select(5, PolestarUIPartyFrame2:GetPoint(1)) == midY(m2:GetTop(), m2:GetHeight(), 34), "party member 2 under it")
+local bl, bw = Boss1TargetFrame:GetLeft() + 20, Boss1TargetFrame:GetWidth() - 40
+assert(select(4, B1:GetPoint(1)) == mid(bl, bw, 200) and B1:GetWidth() == 200 and B1:GetHeight() == 30 and B1:GetScale() == 0.75, "boss on its frame's body, at its scale")
 -- A boss the game has not shown yet stands where its container will put it.
-assert(select(5, B3:GetPoint(1)) == Boss3TargetFrame:GetTop() - 16, "boss 3 placed before it shows: " .. tostring(select(5, B3:GetPoint(1))) .. " " .. Boss3TargetFrame:GetTop())
+local b3h = Boss3TargetFrame:GetHeight() - 16 - 18
+assert(select(5, B3:GetPoint(1)) == midY(Boss3TargetFrame:GetTop() - 16, b3h, 30), "boss 3 placed before it shows: " .. tostring(select(5, B3:GetPoint(1))) .. " " .. Boss3TargetFrame:GetTop())
 -- The stock pieces veiled (happiness too: ours draws it); the frames themselves kept.
 assert(PetPortrait:GetAlpha() == 0 and PetFrameHealthBar:GetAlpha() == 0 and PetFrameHappiness:GetAlpha() == 0 and PetFrame:IsShown(), "pet veiled")
 assert(not PetFrameHealthBar:IsMouseMotionEnabled() and not PetFrameManaBar:IsMouseMotionEnabled(), "the pet's faded bars still take the mouse")
@@ -37,7 +44,9 @@ assert(not m1.HealthBarContainer.HealthBar:IsMouseMotionEnabled() and not m1.Man
 assert(Boss1TargetFrame.TargetFrameContainer:IsShown() == false, "boss veiled")
 -- Texts: a dead member, an offline one, a boss's ?? level.
 assert(PolestarUIPartyFrame2.healthText:GetText() == "Dead" and PolestarUIPartyFrame3.healthText:GetText() == "Offline", "dead and offline")
-assert(B1.levelText:GetText() == "?? Boss", "boss level: " .. tostring(B1.levelText:GetText()))
+assert(B1.levelText:GetText() == "??", "boss level: " .. tostring(B1.levelText:GetText()))
+-- One row: level, name, health text; the rank a chip, no second line.
+assert(PolestarUIBossFrame2.levelText:GetText() == "21+" and select(2, B1.Name:GetPoint(1)) == B1.levelText, "boss on one row, rank a chip on the level: " .. tostring(PolestarUIBossFrame2.levelText:GetText()))
 assert(issecretvalue(P1.HealAbsorb:GetValue()), "heal absorb handed over")
 -- A party member in another group: the game fades its frame; ours follow.
 stub.secure(function() PartyFrame.MemberFrame3:SetAlpha(0.6) end)

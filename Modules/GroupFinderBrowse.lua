@@ -633,10 +633,10 @@ local function build(frame)
 	refresh = W.IconButton(row, "reload", 30, "Refresh", function() doSearch() end, 14)
 	refresh:SetPoint("RIGHT", row, "RIGHT", -f.psPad, 0)
 	if refresh.SetMotionScriptsWhileDisabled then refresh:SetMotionScriptsWhileDisabled(true) end
-	Theme.Skin(refresh, "editbox")
+	ns.FilterLook(refresh)
 	optButton = W.IconButton(row, "sliders", 30, "Options", function(self) optionsMenu(self) end, 14)
 	optButton:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
-	Theme.Skin(optButton, "editbox")
+	ns.FilterLook(optButton)
 	panel = CreateFrame("Frame", nil, f.Body)
 	panel:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -TOP)
 	panel:SetPoint("RIGHT", f.Body, "RIGHT", -f.psPad, 0)
@@ -689,12 +689,12 @@ local function paint()
 		sortResults(list)
 		height = TOP + paintList(list) + 16
 	end
-	-- The footer: Send Message and Group Invite on the selection; Unlist is the game's window.
+	-- The footer (the first right-hand button sits rightmost, so the primary Send Message is first): Send Message and Group Invite on the selection; Unlist is the game's window.
 	local sel = selected and result(selected)
 	local right = {
+		{ label = SEND_MESSAGE or "Send Message", onClick = function() whisper(result(selected)) end, opts = { primary = true }, on = sel ~= nil, why = "Select a listing first." },
 		{ label = GROUP_INVITE or "Group Invite", onClick = function() invite(result(selected)) end, on = canInvite(sel),
 			why = not sel and "Select a listing first." or sel.numMembers ~= 1 and "Only a solo player can be invited: whisper a group's leader." or "Only the leader or an assistant can invite." },
-		{ label = SEND_MESSAGE or "Send Message", onClick = function() whisper(result(selected)) end, opts = { primary = true }, on = sel ~= nil, why = "Select a listing first." },
 	}
 	local left = {}
 	if entry() and leads() then

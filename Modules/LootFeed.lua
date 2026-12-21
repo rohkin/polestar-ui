@@ -188,6 +188,13 @@ local function makeRow()
 	local clip = CreateFrame("Frame", nil, row)
 	clip:SetAllPoints(row)
 	clip:SetClipsChildren(true)
+	row.SweepClip = clip
+	-- A merge: the row's ground brightens for a moment (no scaling: it would poke past the feed's edge).
+	row.Glint = clip:CreateTexture(nil, "OVERLAY")
+	row.Glint:SetTexture(WHITE)
+	row.Glint:SetBlendMode("ADD")
+	row.Glint:SetAllPoints(clip)
+	row.Glint:SetAlpha(0)
 	row.Sweep = CreateFrame("Frame", nil, clip)
 	row.Sweep:SetSize(48, ROW_H)
 	row.Sweep:SetPoint("RIGHT", clip, "LEFT")
@@ -223,12 +230,11 @@ local function makeRow()
 	row.drift = g:CreateAnimation("Translation"); row.drift:SetDuration(0.3)
 	g:SetScript("OnFinished", function() release(row) end)
 	row.Out = g
-	g = row:CreateAnimationGroup() -- a merge: the row bumps
-	local up = g:CreateAnimation("Scale"); up:SetScaleFrom(1, 1); up:SetScaleTo(1.04, 1.04); up:SetDuration(0.08); up:SetOrder(1)
-	local down = g:CreateAnimation("Scale"); down:SetScaleFrom(1.04, 1.04); down:SetScaleTo(1, 1); down:SetDuration(0.12); down:SetOrder(2)
+	g = row:CreateAnimationGroup() -- a merge: the ground brightens, inside the row's box
+	local up = g:CreateAnimation("Alpha"); up:SetTarget(row.Glint); up:SetFromAlpha(0.16); up:SetToAlpha(0); up:SetDuration(0.25)
 	row.Bump = g
 	g = row.Count:CreateAnimationGroup() -- the count swells back to size
-	local swell = g:CreateAnimation("Scale"); swell:SetScaleFrom(1.6, 1.6); swell:SetScaleTo(1, 1); swell:SetDuration(0.25); swell:SetSmoothing("OUT")
+	local swell = g:CreateAnimation("Scale"); swell:SetOrigin("LEFT", 0, 0); swell:SetScaleFrom(1.3, 1.3); swell:SetScaleTo(1, 1); swell:SetDuration(0.25); swell:SetSmoothing("OUT")
 	row.Swell = g
 	g = row.Sweep:CreateAnimationGroup()
 	local on = g:CreateAnimation("Alpha"); on:SetFromAlpha(1); on:SetToAlpha(1); on:SetDuration(0.5)

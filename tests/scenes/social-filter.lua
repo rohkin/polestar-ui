@@ -32,7 +32,7 @@ local function is(name, token)
 	return row(name).Pip:IsShown() and math.abs(c[1] - w[1]) < 0.01 and math.abs(c[2] - w[2]) < 0.01
 end
 assert(is("Aelric", "success") and is("Brannoc", "warning") and is("Mira", "warning") and is("Jon", "danger") and is("Eldric", "textMuted"), "pips")
-assert(not row("Favorites 0/1").Pip:IsShown(), "pip on a heading")
+assert(not row("Favorites · 0 of 1 online").Pip:IsShown(), "pip on a heading")
 -- Invite: a friend in WoW only; the app and offline ones show it disabled.
 assert(row("Mira").Invite:IsShown() and row("Mira").Invite:IsEnabled(), "invite in WoW")
 assert(not row("Jon").Invite:IsEnabled() and not row("Eldric").Invite:IsEnabled(), "invite out of WoW")
@@ -42,9 +42,9 @@ assert(stub.invited == "Aelric", "invite button")
 row("Mira").Invite:Click()
 assert(stub.invited == 2, "Battle.net invite")
 -- Groups fold from their heading, at once.
-stub.RunScript(row("Friends 5/7"), "OnClick", "LeftButton")
-assert(row("Friends 5/7") and not row("Mira") and not row("Aelric") and row("Sefa"), "fold")
-stub.RunScript(row("Friends 5/7"), "OnClick", "LeftButton")
+stub.RunScript(row("Friends · 5 of 7 online"), "OnClick", "LeftButton")
+assert(row("Friends · 5 of 7 online") and not row("Mira") and not row("Aelric") and row("Sefa"), "fold")
+stub.RunScript(row("Friends · 5 of 7 online"), "OnClick", "LeftButton")
 assert(row("Mira"), "unfold")
 -- The Filter menu: Status, Interests and Roles; no Delves on this game type.
 f.psFilter:Click()
@@ -55,7 +55,7 @@ menuRow("Away"):Click()
 assert(stub.searchInfo == nil, "restricted search for presence")
 assert(PolestarMenu:IsShown() and menuRow("Away").psItem.checked, "menu closed on a pick")
 assert(row("Mira") and row("Brannoc") and not row("Jon") and not row("Aelric") and not row("Sefa"), "away filter")
-assert(row("Friends 2/2") and not row("Favorites 0/1"), "group counts follow the filter")
+assert(row("Friends · 2 of 2 online") and not row("Favorites · 0 of 1 online"), "group counts follow the filter")
 assert(f.psFilter.psActive and f.psFilter.psTip == "Search and filter (1 on)", "filter count")
 -- A tag keeps Battle.net friends only.
 menuRow("Away"):Click()

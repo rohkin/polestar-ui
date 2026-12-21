@@ -48,7 +48,7 @@ local function row(name)
 		if r:IsShown() and r.Name and r.Name:GetText() == name then return r end
 	end
 end
-assert(rowsInOrder() == "Favorites 0/1,Sefa,Friends 5/7,Mira,Jon,Aelric,Brannoc,Corwyn,Dovaline,Eldric", "order: " .. rowsInOrder())
+assert(rowsInOrder() == "Favorites · 0 of 1 online,Sefa,Friends · 5 of 7 online,Mira,Jon,Aelric,Brannoc,Corwyn,Dovaline,Eldric", "order: " .. rowsInOrder())
 assert(row("Sefa").Fav:IsShown() and row("Sefa").Fav.atlas == "friends-icon-favorites-dis" and not row("Mira").Fav:IsShown(), "favorite mark")
 -- The star follows the name even on a row not laid out yet (its name's GetWidth still 0).
 local _, _, _, starX = row("Sefa").Fav:GetPoint(1)
@@ -62,7 +62,7 @@ assert(select(2, x(row("Mira").Client)) == select(2, x(row("Jon").Client)) and r
 -- Each row a card of its own (Polestar's Characters page): a single line
 -- sits centred, two lines either side of the centre; where they are in a
 -- second column, the same x on every row.
-assert(row("Aelric").Ground:IsShown() and not row("Friends 5/7").Ground:IsShown(), "cards, plain headings")
+assert(row("Aelric").Ground:IsShown() and not row("Friends · 5 of 7 online").Ground:IsShown(), "cards, plain headings")
 assert(row("Aelric").Name:GetPoint(1) == "BOTTOMLEFT" and row("Aelric").Sub:GetPoint(1) == "TOPLEFT", "two-line row")
 -- Names and notes sit on a font family: the engine draws each script in its face, nothing reads the name.
 assert((row("Aelric").Name):GetFontObject() and (row("Aelric").Name):GetFontObject().members and (row("Aelric").Sub):GetFontObject() and (row("Aelric").Sub):GetFontObject().members, "friend name not on the font family")

@@ -10,14 +10,14 @@ assert(f:IsShown() and not MacroFrame:IsShown(), "the stock window stayed open")
 ShowMacroFrame()
 assert(f:IsShown(), "a second /macro closed it")
 -- General first, the first macro selected, its body and the stock counter.
-assert(tostring(f.Title:GetText()) == "General Macros", "not on General: " .. tostring(f.Title:GetText()))
-assert(tostring(f.Subtitle:GetText()) == "12 of 120 macros.", "the count: " .. tostring(f.Subtitle:GetText()))
+assert(tostring(f.Title:GetText()) == "Macros", "not on General: " .. tostring(f.Title:GetText()))
+assert(tostring(f.Subtitle:GetText()) == "108 free slots", "the count: " .. tostring(f.Subtitle:GetText()))
 assert(f.psEdit:GetText() == "/assist [@focus]", "the first macro's body: " .. tostring(f.psEdit:GetText()))
 assert(f.psCount:GetText() == "16/255 Characters Used", "the counter: " .. tostring(f.psCount:GetText()))
 assert(not f.psSave:IsEnabled() and not f.psCancel:IsEnabled(), "Save or Cancel on with nothing typed")
 local cells = {}
 for _, c in ipairs({ f.psGrid.Child:GetChildren() }) do if c.psIndex and c:IsShown() then cells[c.psIndex] = c end end
-assert(#cells == 12, "the grid: " .. #cells)
+assert(#cells == 120 and not cells[12].psFree and cells[13].psFree, "the grid: " .. #cells)
 
 -- Typed, Save and Cancel come on; picking another macro saves it, as stock.
 local e = f.psEdit
@@ -68,7 +68,7 @@ assert(not f:IsShown() and stub.macros.general[3][3]:find("Thunderfury", 1, true
 
 -- Delete asks first, in Polestar's dialog.
 ShowMacroFrame()
-assert(tostring(f.Title:GetText()) == "General Macros" and f.psName:GetText() == "Assist", "opens on the general macros' first")
+assert(tostring(f.Title:GetText()) == "Macros" and f.psName:GetText() == "Assist", "opens on the general macros' first")
 f.footerButtons.left[1]:Click()
 assert(PolestarModal:IsShown() and tostring(PolestarModal.Box.Title:GetText()) == "Delete Assist?", "no confirm")
 PolestarModal.Box.Action:Click()

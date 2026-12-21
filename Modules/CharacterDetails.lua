@@ -17,7 +17,7 @@ local function refresh() if ns.RefreshCharacter then ns.RefreshCharacter() end e
 local function detailView(holder, nChecks)
 	local sf = W.Scroll(holder)
 	sf:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-	sf:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, (nChecks or 0) * CHECK_H + (nChecks and nChecks > 0 and 24 or 0))
+	sf:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, (nChecks or 0) * CHECK_H + (nChecks and nChecks > 0 and 24 or 12))
 	sf.Child:SetWidth(PANE_W - 4)
 	sf.c = ns.QuestRewards(sf.Child, { x = 24, width = PANE_W - 48,
 		tip = function(t)
@@ -161,7 +161,13 @@ ns.CharacterPanes.currency = { page = "TokenFrame", label = CURRENCY or "Currenc
 		local i, d = ns.CharacterCurrency()
 		if not d then
 			sf.psTitle = CURRENCY or "Currency"
-			return sf.Finish("Choose a currency to see its details.")
+			-- Nothing to choose when the list holds no currency (the page says so).
+			local any = false
+			for k = 1, C_CurrencyInfo.GetCurrencyListSize() do
+				local e = C_CurrencyInfo.GetCurrencyListInfo(k)
+				if e and not e.isHeader then any = true break end
+			end
+			return sf.Finish(any and "Choose a currency to see its details." or nil)
 		end
 		local c = sf.c
 		sf.psTitle = d.name
