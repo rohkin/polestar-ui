@@ -54,7 +54,7 @@ assert(hp:IsShown() and hr == sh.r and hb == sh.b, "our health fill is not in th
 assert(bar:GetAlpha() == 0 and ours.ignoreParentAlpha and ours.points[1].rel == GameTooltip, "our bar is not in the head over the faded game's")
 local edge = ours:GetChildren()
 assert(edge.points[2].rel == bar:GetStatusBarTexture(), "our fill does not follow the game's")
-stub.units.focus = { name = "Hard Rohk", level = 20, class = "WARRIOR", player = true, reaction = 5, guild = "Clan Fieldmountain", faction = "Horde", race = "Troll" }
+stub.units.focus = { name = "Hard", surname = "Rohk", guid = "guid-Hard Rohk", level = 20, class = "WARRIOR", player = true, reaction = 5, guild = "Clan Fieldmountain", faction = "Horde", race = "Troll" }
 stub.tipLines.focus = { { "Hard Rohk", 1, 1, 1 }, { "Clan Fieldmountain", 1, 1, 1 }, { "Level 20 Troll (Player)", 1, 1, 1 }, { "Warrior", 1, 1, 1 }, { "Horde", 1, 1, 1 } }
 stub.allies["guid-Hard Rohk"] = true
 local t = CreateFrame("GameTooltip", "PolestarUITestTip", UIParent, "GameTooltipTemplate")
@@ -62,7 +62,7 @@ stub.tooltipArt(t) -- an addon's GameTooltipTemplate: the look on its first fill
 t:SetOwner(o, "ANCHOR_BOTTOMRIGHT", 0, -170)
 -- Until the game loads the allies (we never request them: restricted) the name is in its class colour.
 stub.tipUnit(t, "focus")
-assert(colour(card(t)["Hard Rohk"], RAID_CLASS_COLORS.WARRIOR), "an ally lit before the data is ready")
+assert(card(t)["Hard Rohk"] and colour(card(t)["Hard Rohk"], RAID_CLASS_COLORS.WARRIOR), "an ally lit before the data is ready") -- Forever's surname joined to the name
 stub.alliesReady = true
 stub.tipUnit(t, "focus")
 local tt = card(t)

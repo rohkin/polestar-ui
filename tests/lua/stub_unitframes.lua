@@ -66,7 +66,7 @@ function M.SetWidth(self, w)
 end
 
 ---------------------------------------------------------------------------
--- Units: stub.units[unit] = { name, level, class (file), player, reaction,
+-- Units: stub.units[unit] = { name, surname, level, class (file), player, reaction,
 -- classification, health, max, power, powerMax, powerType, dead, ghost,
 -- offline, tapped, threat, heals, absorbs, combat, visible }
 ---------------------------------------------------------------------------
@@ -253,7 +253,7 @@ DEFAULT_READY_CHECK_STAY_TIME = rawget(_G, "DEFAULT_READY_CHECK_STAY_TIME") or 1
 local unitName = UnitName
 function UnitName(unit, ...)
 	local d = stub.units[unit] or (unit == "vehicle" and data(unit))
-	if d then return d.name end
+	if d then return d.name, d.surname end -- surname: Forever's second name (nil: none)
 	return unitName(unit, ...)
 end
 -- Threat (UnitThreatSituation, UnitDetailedThreatSituation): stub.units[mob].threat

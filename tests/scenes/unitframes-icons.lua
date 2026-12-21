@@ -38,7 +38,7 @@ assert(PlayerFrame:IsShown() and pc:IsShown(), "stock frames kept")
 
 -- Ours, on our frames.
 local p, t, i1, i2 = P.icons, T.icons, M1.icons, M2.icons
-assert(p.status:IsShown() and p.status:GetAtlas() == "UI-HUD-UnitFrame-Player-Rest-Flipbook" and (p.loop.plays or 0) > 0, "resting zZ")
+assert(p.rest:IsShown() and not p.status:IsShown() and p.rest:GetAtlas() == "UI-HUD-UnitFrame-Player-Rest-Flipbook" and (p.loop.plays or 0) > 0, "resting zZ")
 assert(p.leader:IsShown() and p.leader:GetAtlas() == "UI-HUD-UnitFrame-Player-Group-LeaderIcon", "leader crown")
 assert(p.pvp:IsShown() and p.pvp:GetAtlas() == "UI-HUD-UnitFrame-SmallCircle-Horde", "player PvP")
 assert(p.raid:IsShown() and p.raid.raidIndex == 8, "player raid mark")
@@ -52,16 +52,16 @@ assert(PolestarUIPetFrame.icons.happiness, "the pet's happiness is the game's te
 -- Placed by Polestar: ours stand apart from the stock frames.
 assert(P:GetLeft() ~= nil and p.status:GetPoint(1) == "CENTER" and select(2, p.status:GetPoint(1)) == P, "icons hang on our frame")
 
--- Combat: the swords replace the zZ; the loop stops.
+-- Combat: the swords replace the zZ; the loop stops (two textures, so the flipbook crop never reaches the swords).
 stub.inCombat = true
 stub.fire("PLAYER_REGEN_DISABLED")
-assert(p.status:IsShown() and p.status:GetAtlas() == "UI-HUD-UnitFrame-Player-CombatIcon", "combat swords")
+assert(p.status:IsShown() and not p.rest:IsShown() and p.status:GetAtlas() == "UI-HUD-UnitFrame-Player-CombatIcon", "combat swords")
 stub.inCombat = false
 stub.fire("PLAYER_REGEN_ENABLED")
-assert(p.status:GetAtlas() == "UI-HUD-UnitFrame-Player-Rest-Flipbook", "back to resting")
+assert(p.rest:IsShown() and not p.status:IsShown() and p.rest:GetAtlas() == "UI-HUD-UnitFrame-Player-Rest-Flipbook", "back to resting")
 stub.resting = false
 stub.fire("PLAYER_UPDATE_RESTING")
-assert(not p.status:IsShown(), "no zZ out of an inn")
+assert(not p.rest:IsShown() and not p.status:IsShown(), "no zZ out of an inn")
 stub.resting = true
 stub.fire("PLAYER_UPDATE_RESTING")
 
@@ -92,4 +92,4 @@ PolestarUI.Switch("unitframes", true)
 stub.unitWatch()
 stub.advance(0.3)
 assert(veiled(0), "veiled again")
-assert(p.status:IsShown() and p.ready:IsShown(), "ours again")
+assert(p.rest:IsShown() and p.ready:IsShown(), "ours again")

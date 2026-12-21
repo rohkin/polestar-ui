@@ -115,6 +115,8 @@ HUD kit (`ns.HUD`, `Modules/HUD.lua`; takes secret values, follows every scheme 
 Values
 - `ns.SkillModifier(d)` (`Modules/CharacterPages.lua`): a skill line's bonus, Defense's with its gear bonus; none or the last clean one while secret.
 - `ns.PlayerText(fn)`: the player's name (`UnitName`, `UnitPVPName`) as last read out of combat.
+- `ns.UnitNameText(unit)`: format and args for `SetFormattedText`: the name with Forever's surname (`UnitName`'s second value, joined by `CHARACTERNAME_SURNAME_SEPARATOR`; the player's dropped while `C_PlayerInfo.ShouldDisplaySurname()` is false); takes secrets.
+- `ns.UnitFullName(unit)`: the same as one string (`ns.PlayerText(ns.UnitFullName)` for the player); a secret part gives a secret value back.
 - `ns.Say(msg)`: a chat line prefixed "Polestar: UI".
 - `ns.ClassText(token, text)`: `text` in its class colour (`RAID_CLASS_COLORS[token]`) lifted by `Theme.Legible`, as a `|cff..|r` string; plain for no or a secret token.
 - `ns.Clean(v)`: nil if secret (combat). `ns.Num(v)`: 0 if secret. `ns.GridCell(list)`: smallest grid step of positions (sorts the list).

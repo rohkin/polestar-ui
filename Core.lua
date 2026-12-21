@@ -1210,6 +1210,47 @@ function ns.PlayerText(fn)
 	return knownName[fn] or nil
 end
 
+-- A unit's name as the game shows it. On Forever a character has a surname:
+-- UnitName's second value is it (no realm), and the game joins the two with
+-- CHARACTERNAME_SURNAME_SEPARATOR (the Camelot NameUtil's
+-- FormatUnitNameForDisplay, behind GetUnitName). The player's own name drops
+-- it while C_PlayerInfo.ShouldDisplaySurname() is false, as the stock unit
+-- frame does. Either part can be secret in combat (docs/CLIENT.md, rule 3):
+-- never compared or joined in Lua then; a secret surname counts as present.
+local function isSecret(v) return issecretvalue and issecretvalue(v) or false end
+local function surnameOf(unit)
+	local name, surname = UnitName(unit)
+	if not isSecret(surname) and (surname == nil or surname == "") then return name, nil end
+	if unit == "player" or (UnitIsUnit and ns.Clean(UnitIsUnit(unit, "player"))) then
+		if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() and C_PlayerInfo and C_PlayerInfo.ShouldDisplaySurname and not C_PlayerInfo.ShouldDisplaySurname() then
+			return name, nil
+		end
+	end
+	return name, surname
+end
+local function separator()
+	local c = Constants and Constants.CharacterNameSeparatorConsts
+	return c and c.CHARACTERNAME_SURNAME_SEPARATOR or " "
+end
+
+-- The format and its args for SetFormattedText (takes secrets).
+function ns.UnitNameText(unit)
+	local name, surname = surnameOf(unit)
+	if not isSecret(name) and name == nil then return "%s", "" end
+	if not isSecret(surname) and surname == nil then return "%s", name end
+	return "%s%s%s", name, separator(), surname
+end
+
+-- The joined name as one string; a secret part gives back a secret value (so
+-- ns.Clean and ns.PlayerText treat the name as secret); nil for no name.
+function ns.UnitFullName(unit)
+	local name, surname = surnameOf(unit)
+	if isSecret(name) or name == nil then return name end
+	if isSecret(surname) then return surname end
+	if surname == nil then return name end
+	return name .. separator() .. surname
+end
+
 -- Player-written text (names, notes) in any script, without reading it: a
 -- font family (CreateFontFamily) holds Polestar's face for Latin and the
 -- client's own faces for Cyrillic, Hangul and Chinese, and the engine picks

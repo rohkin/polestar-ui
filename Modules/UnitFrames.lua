@@ -348,7 +348,7 @@ local function nameLine(f, unit, r, g, b, kind)
 	else
 		W.Color(f.Name, kind == "muted" and "textMuted" or "text")
 	end
-	f.Name:SetFormattedText("%s", UnitName(unit) or "")
+	f.Name:SetFormattedText(ns.UnitNameText(unit))
 end
 
 ---------------------------------------------------------------------------
@@ -521,15 +521,10 @@ local function icons(f, unit)
 	if i.status then
 		-- PlayerFrame_UpdateStatus: in combat the crossed swords, else resting the zZ loop.
 		local combat, rest = ns.Clean(UnitAffectingCombat("player")), not ns.Clean(UnitAffectingCombat("player")) and IsResting()
-		if not rest then i.loop:Stop() end
-		-- Set only when it changes: a new atlas would restart the playing flipbook on every health event.
-		local atlas = combat and "UI-HUD-UnitFrame-Player-CombatIcon" or "UI-HUD-UnitFrame-Player-Rest-Flipbook"
-		if i.statusAtlas ~= atlas then
-			i.statusAtlas = atlas
-			i.status:SetAtlas(atlas)
-		end
-		i.status:SetShown((combat or rest) and true or false)
-		if rest and not i.loop:IsPlaying() then i.loop:Play() end
+		i.status:SetShown(combat and true or false)
+		i.rest:SetShown(rest and true or false)
+		-- Play only when stopped: a restart on every health event would keep the flipbook on its first frame.
+		if not rest then i.loop:Stop() elseif not i.loop:IsPlaying() then i.loop:Play() end
 	end
 	if i.ready then
 		local st = f.psReady
@@ -730,6 +725,7 @@ local function placeIcons(f, h)
 	end
 	at(i.raid, s, "CENTER", "TOP", 0, out)
 	at(i.status, s * 1.25, "CENTER", "TOP" .. side, -dir * out, out)
+	at(i.rest, s * 1.25, "CENTER", "TOP" .. side, -dir * out, out)
 	at(i.leader, s, "CENTER", "TOP" .. side, dir * s * 1.25, out)
 	at(i.pvp, s, "CENTER", "BOTTOM" .. side, -dir * out, -out)
 	at(i.quest, s, "CENTER", "BOTTOM" .. side, dir * s * 1.25, -out)
@@ -1033,8 +1029,13 @@ local function build(spec, parent)
 		if i.raid then i.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons") end
 		if i.quest then i.quest:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Boss-Quest") end
 		if i.status then
-			-- The zZ flipbook, as PlayerFrame.xml's PlayerRestLoopAnim.
-			i.loop = i.status:CreateAnimationGroup()
+			-- The swords and the zZ flipbook are two textures, as PlayerFrame.xml's AttackIcon and
+			-- PlayerRestLoop: one texture would keep the flipbook's cell crop under the swords.
+			i.status:SetAtlas("UI-HUD-UnitFrame-Player-CombatIcon")
+			i.rest = over:CreateTexture(nil, "OVERLAY")
+			i.rest:SetAtlas("UI-HUD-UnitFrame-Player-Rest-Flipbook")
+			i.rest:Hide()
+			i.loop = i.rest:CreateAnimationGroup()
 			i.loop:SetLooping("REPEAT")
 			local fb = i.loop:CreateAnimation("FlipBook")
 			fb:SetDuration(1.5)
@@ -1655,8 +1656,9 @@ function M.Enable()
 		end
 		for _, piece in ipairs(PIECES) do register(piece) end
 		-- The HUD fade at rest (Modules/Fader.lua); a frame hanging off another (the target's target) fades with it.
+		-- Not the party frames: they show only in a group, where the group's health is wanted at a glance.
 		for _, f in ipairs(frames) do
-			if not f.spec.owner then
+			if not f.spec.owner and not f.spec.party then
 				ns.Fader.Add(f, KEY, "rest", function(k) if f:IsVisible() then setAlpha(f, stockAlpha(f) * k) end end)
 			end
 		end

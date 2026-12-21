@@ -5,7 +5,7 @@ stub.cvars.statusTextDisplay = "BOTH"
 stub.units.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 1830, max = 2400, heals = 300, power = 45, powerMax = 100, powerType = 1, reaction = 5 }
 stub.units.target = { name = "Kurzen", level = 25, health = 12400, max = 20000, power = 900, powerMax = 1200, powerType = 0, reaction = 2, classification = "elite", threat = 3 }
 stub.units.targettarget = stub.units.player
-stub.units.focus = { name = "Paxton", level = 26, class = "PRIEST", player = true, health = 2000, max = 2000, absorbs = 400, power = 3000, powerMax = 4000, powerType = 0, reaction = 5 }
+stub.units.focus = { name = "Paxton", surname = "Vale", level = 26, class = "PRIEST", player = true, health = 2000, max = 2000, absorbs = 400, power = 3000, powerMax = 4000, powerType = 0, reaction = 5 }
 stub.units.focustarget = { name = "Kobold Miner", level = 23, health = 0, max = 800, dead = true, reaction = 4 }
 stub.fire("PLAYER_TARGET_CHANGED")
 stub.fire("PLAYER_FOCUS_CHANGED")
@@ -60,6 +60,18 @@ kr, kg, kb = P.Name:GetTextColor()
 assert(kr == lw[1] and kg == lw[2] and kb == lw[3], "the player's name is not in the class colour")
 kr, kg, kb = T.Name:GetTextColor()
 assert(kr == dr and kg == dg and kb == db, "the enemy's name is not in danger")
+-- Forever's surname (UnitName's second value) follows the first name, as stock's GetUnitName joins them.
+assert(PolestarUIFocusFrame.Name:GetText() == "Paxton Vale", "the focus's surname: " .. tostring(PolestarUIFocusFrame.Name:GetText()))
+-- The player's own drops it while the game says not to show it (stock's player frame); a secret surname still counts, unread.
+stub.units.player.surname = "Rohk"
+assert(PolestarUI.UnitFullName("player") == "Testchar Rohk", "the player's full name")
+local regional, display = rawget(_G, "RegionalUniqueNamesEnabled"), C_PlayerInfo.ShouldDisplaySurname
+RegionalUniqueNamesEnabled, C_PlayerInfo.ShouldDisplaySurname = function() return true end, function() return false end
+assert(select("#", PolestarUI.UnitNameText("player")) == 2 and PolestarUI.UnitFullName("player") == "Testchar", "the player's surname shown against ShouldDisplaySurname")
+RegionalUniqueNamesEnabled, C_PlayerInfo.ShouldDisplaySurname = regional, display
+stub.units.player.surname = stub.secret("Rohk")
+assert(issecretvalue(PolestarUI.UnitFullName("player")) and select("#", PolestarUI.UnitNameText("player")) == 4, "a secret surname dropped or read")
+stub.units.player.surname = nil
 -- No stars, no rim: nothing of Media/star4 or the band on the player's frame.
 for _, r in ipairs({ P.Health:GetRegions() }) do assert(not tostring(r.GetTexture and r:GetTexture()):find("star4") and not tostring(r.GetTexture and r:GetTexture()):find("band%-stars"), "a star on the health bar: " .. tostring(r:GetTexture())) end
 assert(rawget(P, "head") == nil and rawget(P.Health, "Sparkle") == nil, "the player's frame still has a head or stars: " .. tostring(rawget(P, "head")) .. tostring(rawget(P.Health, "Sparkle")))

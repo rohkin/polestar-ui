@@ -345,7 +345,7 @@ local function buildGear(body, width, pad)
 	-- Hooked: the template has its own mouse scripts.
 	m:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(playerText(UnitName) or "")
+		GameTooltip:SetText(playerText(ns.UnitFullName) or "")
 		ns.TooltipHint("Drag to turn, scroll to zoom, right-drag to move. Drop an item here to wear it.")
 		GameTooltip:Show()
 	end)
@@ -891,7 +891,7 @@ function refresh()
 	if gear then
 		-- The stock sheet's title (UnitPVPName: the chosen title with the
 		-- name) and level line; the shell cuts either with an ellipsis.
-		W.ShellTitle(f, playerText(UnitPVPName) or playerText(UnitName) or CHARACTER or "Character", levelLine(level) .. " · " .. repairLine())
+		W.ShellTitle(f, playerText(UnitPVPName) or playerText(ns.UnitFullName) or CHARACTER or "Character", levelLine(level) .. " · " .. repairLine())
 	end
 	ns.Footer(f, {}, {})
 	local panes = #panesOf(section) > 0
@@ -914,7 +914,7 @@ function refresh()
 		if on then
 			h = paintPage(v)
 			-- The player leads the subtitle.
-			local who = playerText(UnitName)
+			local who = playerText(ns.UnitFullName)
 			for _, s in ipairs(SECTIONS) do
 				if s.key == key then W.ShellTitle(f, s.label, who and v.psSub and (who .. " · " .. v.psSub) or who or v.psSub) end
 			end
@@ -975,7 +975,7 @@ function M.Enable()
 		warming = false
 		if InCombatLockdown() then return end
 		if not f then build() end
-		playerText(UnitName)
+		playerText(ns.UnitFullName)
 		playerText(UnitPVPName)
 		for _, holder in pairs(f.psStats.panes) do paintPane(holder) end
 		for _, v in pairs(f.psPages) do paintPage(v) end

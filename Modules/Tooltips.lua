@@ -535,7 +535,7 @@ local function hasWord(text, word) return word and (" " .. text .. " "):find(" "
 local function unitCard(tip, unit, data, u)
 	local l, lines = looks[tip], type(data) == "table" and data.lines
 	if not (l and l.card and type(lines) == "table" and tip:GetName()) or rawget(tip, "IsEmbedded") then return end
-	local name = ns.Clean(UnitName(unit))
+	local name = ns.Clean(ns.UnitFullName(unit))
 	if not name then return end
 	local h = #lines
 	for i, d in ipairs(lines) do
@@ -659,7 +659,7 @@ local function unitLines(tip, unit, data)
 	-- before the game's Show, so the tooltip fits them.
 	local tu = unit .. "target"
 	if ns.Clean(UnitExists(tu)) then
-		local who = ns.Clean(UnitIsUnit(tu, "player")) and (YOU or "You") or ns.Clean(UnitName(tu))
+		local who = ns.Clean(UnitIsUnit(tu, "player")) and (YOU or "You") or ns.Clean(ns.UnitFullName(tu))
 		if who then
 			local r, g, b = unitRGB(tu)
 			local lr, lg, lb = tipRGB("textMuted")

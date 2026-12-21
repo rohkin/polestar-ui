@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Names show with their surname, as the game shows them: unit frames, nameplates, unit tooltips and their "Target:" line, and your name in the Character, Bags and Social windows (your own frame drops it when the game is set not to show it).
+
 ## 0.4.0
 
 - Screen layouts to start from, on the setup page and the settings' Layout tab: Tank, Physical DPS (melee and hunters, swing timers in fights), Caster DPS (no swing timers, a larger cast bar under the cooldowns), Healer (no swing timers) and Minimal (swing timers only for a class that swings). The setup marks the one for your class and specialization, and a layout picked as DPS before is Physical DPS. Each lays out the whole screen for its role in an Edit Mode layout named "Polestar: UI" (action bars, chat, loot window and feed, micro menu and bag bar, cast bar, cooldowns, resource bar, tracked buffs, unit frames and their sizes, the damage meter, tooltips, Polestar's guide window, arrow and trackers), hides the game's bar art, sets UI scale to 0.65 and switches every action bar on or off as it uses them, so it looks the same on every character. A reload finishes it, your other layouts stay, and "Use layout" puts the one you use back as it started (it goes into a character layout when all five account layouts are taken).

@@ -114,6 +114,10 @@ auras then, and read none (`secret()` in Auras.lua).
 The player's own name (`UnitName("player")`, `UnitPVPName`) is secret in
 combat too: `GameTooltip:SetText` refuses it. Read it through `ns.PlayerText`,
 which keeps the last name read out of combat.
+On Forever `UnitName`'s second value is the character's surname, not a
+realm: a name is read through `ns.UnitNameText` (into `SetFormattedText`) or
+`ns.UnitFullName` (`ns.PlayerText(ns.UnitFullName)`), which join it without
+comparing a secret part.
 
 An NPC's name (`UnitName("npc")`, `"pet"`, `"questnpc"`) can come secret too
 (Trainer, s448): every NPC window reads it through `ns.Clean` and leaves the

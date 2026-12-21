@@ -1316,7 +1316,7 @@ local function title(v, free, total)
 	if v.compact then
 		return v.f.Title:SetText(bagName(v.bag))
 	end
-	v.f.Subtitle:SetText(ns.PlayerText(UnitName) or "")
+	v.f.Subtitle:SetText(ns.PlayerText(ns.UnitFullName) or "")
 	local used = total - free
 	v.used:SetText(("|c%s%d|r of %d used"):format(Theme.Hex("text"), used, total))
 	v.free:SetText(("%d free"):format(free))

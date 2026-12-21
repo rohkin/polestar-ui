@@ -5,7 +5,7 @@ not pointed at" and "Combat opacity"): the HUD steps back when it is not needed.
 
 | Group | Pieces | Fades | Shown |
 |---|---|---|---|
-| Combat (`rest`) | our unit frames, the action bars (main, the `MultiBar*` bars, stance, pet, possess) | at rest: out of a fight, no target, no cast | in a fight, with a target, while casting |
+| Combat (`rest`) | our unit frames (not the party frames: a group keeps them at full), the action bars (main, the `MultiBar*` bars, stance, pet, possess) | at rest: out of a fight, no target, no cast | in a fight, with a target, while casting |
 | Info (`fight`) | the minimap, the experience bars, the micro menu, the bag bar | in a fight | out of a fight |
 
 Every piece is shown while the cursor is on it, while Edit Mode or our Move

@@ -235,7 +235,8 @@ local function label(uf, l)
 		if not r then r, g, b = Theme.Color("textDim") end
 		prefix = ("|cff%02x%02x%02x%s|r "):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), level < 1 and "??" or level)
 	end
-	l.name:SetFormattedText("%s%s", prefix, UnitName(unit) or "")
+	local fmt, a, b, c = ns.UnitNameText(unit) -- with Forever's surname
+	l.name:SetFormattedText("%s" .. fmt, prefix, a, b, c)
 end
 
 -- Heal prediction as the unit frames work it out (UnitFrames.lua's
