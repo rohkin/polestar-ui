@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bags and bank in categories: Clean up shows the sorted result at once, instead of leaving empty spaces until you close and reopen the window.
+- Bags: a Bag groups window (the bags' "..." menu, a heading's "Edit group..." and "New group...", or Manage in the settings) opens beside the bags and lists every group: rename, colour, reorder (arrows or drag), add your own, and give each group an items list, one item per line: shift-click items in from your bags, drop them on the list, or type their names. Listed items stay in their group before any search; items dropped on a heading land in the same list. The old name and search dialog is gone.
+- Bags: the built-in groups are fully editable: change the rule that fills each one (in the search syntax, with Reset; an empty rule keeps only the items you list), or delete any of them but Other and Empty, their items going to the next group that fits. "Remove built-in groups" in the Bag groups window's menu leaves only your own; deleted groups come back from "Restore" there or "Deleted groups" in the bags' menu. "Hide group" is now "Delete group".
+- Bags: the bag strip works as the game's bag slots: drag a bag off to move or take it off, drop a bag on a slot to equip it or an item to put it in; a bag being moved shows grey.
 - Names show with their surname, as the game shows them: unit frames, nameplates, unit tooltips and their "Target:" line, and your name in the Character, Bags and Social windows (your own frame drops it when the game is set not to show it).
 
 ## 0.4.0

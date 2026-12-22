@@ -32,6 +32,18 @@ stub.fire("BAG_UPDATE", 6)
 stub.advance(0.05)
 assert(f.psLaidOut == laid + 1 and well(6, 4).psCat == "weapon" and not well(6, 4).psFreeShown and well(6, 4):GetAlpha() == 1, "the item put in was not grouped")
 assert(well(6, 1).psFreeShown, "the free entry not on the first empty slot")
+-- Clean up: a slot it empties leaves no gap.
+local sword = stub.bankTabs[0][1].items[4]
+GetCVarBool = (function(o) return function(n) if n == "bankConfirmTabCleanUp" then return false end return o(n) end end)(GetCVarBool)
+f.psSort:Click()
+stub.bankTabs[0][1].items[4] = nil
+stub.fire("BAG_UPDATE", 6)
+stub.advance(0.05)
+assert(well(6, 4).psCat == "empty", "Clean up left a gap in the bank")
+stub.advance(1.2)
+stub.bankTabs[0][1].items[4] = sword
+stub.fire("BAG_UPDATE", 6)
+stub.advance(0.05)
 -- The setting (the menu's "Sort into categories", the bags' too) switches the bank back to the grid, and again.
 f.psMenu:Click() -- the menu opens with its item
 Polestar.Widgets.HideMenu()

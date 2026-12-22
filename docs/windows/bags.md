@@ -125,7 +125,20 @@ Made with the `stock-to-polestar` skill.
   `ContainerFrameSettingsManager` (our write would taint it). Combined, a
   right-click on a strip bag opens that bag's menu (stock's combined
   portrait lists every bag as a submenu); the strip's tooltip lists its
-  filters too. Not built: the stock portrait's filter icon.
+  filters too. The strip's wells are the stock bag slots' (2026-12-22): a
+  bag dragged off its well is picked up (`PickupBagFromSlot(inv)` through
+  `ns.Pickup`; never the backpack), and a drop, or a left-click with an item
+  on the cursor, puts it in (`PutItemInBag(inv)`, the backpack's
+  `PutItemInBackpack()`: a bag equips or swaps, an item goes in the bag). A
+  plain left-click does nothing: stock toggles that bag's own window, but
+  here the bag's items already show in this window and our toggle hook
+  would close it. A locked bag (picked up, mid-swap) is drawn desaturated
+  (`IsInventoryItemLocked`), redrawn on `ITEM_LOCK_CHANGED` with no slot
+  (an equipped bag's) while the strip shows. The tooltip ends with a hint:
+  drag to move or take off, drop a bag to equip or an item to put in (the
+  backpack: drop an item), right-click for bag settings. The wells are
+  plain buttons of ours (`ns.ItemWell`), not secure: CLIENT.md's secure
+  button rules do not apply, and the calls are not protected. Not built: the stock portrait's filter icon.
 - **Clean up:** `UI_BAG_SORTING_01`, `C_Container.SortBags`.
 - **"..." menu:** "Combine bags" / "Separate bags" (`combinedBags`), on the
   combined window and the separate backpack's, then "Use game window" (live: ours closes, the game's keys
@@ -195,7 +208,8 @@ Made with the `stock-to-polestar` skill.
   (no item loading), the slot's quest info and
   `C_Container.GetContainerItemEquipmentSetInfo`: a grey quest or
   equipment-set item is never Junk; Recent is our `C_NewItems` set. Before
-  the built-in tests (phase 2): a pin (by item ID), then the custom groups
+  the built-in tests (phase 2): a listed item (a pin: by item ID, then by
+  name; "The Bag groups window" below), then the custom groups' searches
   in the window's order. Each group: a plain `W.SectionHeader` (name and
   count, 30 high), its slots in bag order under it. Groups pack side by
   side (phase 2), in `Cat.Order()`: each as wide as its wells, or its
@@ -234,32 +248,128 @@ Made with the `stock-to-polestar` skill.
   window, or hides them if they show; switching to combined with the
   keyring's window open turns the toggle on.
 - **Groups the player shapes (phase 2, `PolestarUIDB.bags`: `custom`
-  {key = {name, search}}, `pins` {itemID = key}, `names` {key = name},
+  {key = {name, search}}, `pins` {itemID = key}, `pinNames` {lowercased
+  item name = key}, `names` {key = name},
   `collapsed` {key = true}, `order` {keys}; `ns.BagsDB()` makes the
   tables):** a heading takes the mouse: a click folds the group to its
   heading (text muted; the count stays) and back; an item on the cursor
-  (picked up from a well) dropped or clicked on a heading is pinned to that
-  group (not Recent or Empty) and put back (`ClearCursor`); a right-click
-  opens its menu: Fold/Show, Move earlier, Move later, Rename... (a
-  built-in group; empty gives its own name back) or Edit... (a custom one:
-  name and search), Unpin n items, Delete group (custom; asked first, its
-  pins dropped), New group.... "New group..." is in the window's "..."
-  menu too (categories view only): Polestar's dialog with a name and a
-  search field (`PolestarUIBagsGroupEditor`, `ns.ModalWith`); a new group
-  goes first. Any change to groups or pins regroups every bag, recent
+  (picked up from a well) dropped or clicked on a heading is listed in that
+  group (its items list, by item ID; not Recent or Empty) and put back
+  (`ClearCursor`); a right-click opens its menu: Fold/Show, Move earlier,
+  Move later, Edit group... (the Bag groups window on it), Colour, Unpin n
+  items (both pin tables), Delete group (any group but Other and Empty:
+  `Cat.CanDelete`; asked first, `ns.AskDeleteGroup`), New group.... The
+  window's "..." menu has "Manage
+  groups..." and "New group..." (categories view only); "New group..."
+  opens the Bag groups window on a new group of one's own ("New group",
+  then "New group 2"...: `Cat.Add`, first in the order) with its name field
+  taking the keys. The old name and search dialog (`PolestarUIBagsGroupEditor`)
+  is gone. Any change to groups or pins regroups every bag, recent
   items too (`regroup(true)`), through `ns.AfterCombat(.., "bagsRegroup")`:
   in combat it waits for the fight's end. Also (phase 3; `colors` {key =
   token}, `hidden` {key = true}): the heading menu's "Colour" (a second menu
   of Default and the `Cat.COLORS` Theme tokens: accent, success, warning,
   danger, manual, skipped; the heading text follows the scheme through
-  `W.Color`, muted while folded) and "Hide group" (built-in groups but
-  Other and Empty: `Cat.CanHide`; `Cat.Of` skips a hidden group's test and
-  a pin to it, so its items fall to the next match or Other; the window's
-  "..." menu lists a "Hidden groups" heading with a "Show <name>" row each).
+  `W.Color`, muted while folded). **Deleting a group** (2026-12-22; the
+  heading menu's or the Bag groups window's Delete group, asked first: "Its
+  items go to the next group that fits, or Other. Restore it from the
+  window's menu."): a group of one's own is removed with its list
+  (`Cat.Remove`, for good); a built-in one is only marked deleted
+  (`db.hidden[k]`, `Cat.Delete`), keeping its name, colour, rule and list
+  for a restore; it leaves every list (`Cat.Visible()`), and `Cat.Of` skips
+  its rule and its pins, so its items fall to the next match or Other.
+  Other (catches every item no group takes) and Empty (your free slots)
+  cannot be deleted; the delete is greyed with that reason. The bags' "..."
+  menu lists a "Deleted groups" heading with a "Restore <name>" row each
+  (`Cat.Restore`); the Bag groups window's own menu does too. The old "Hide
+  group" and the Shown switch are gone: no one has to keep our groups.
   A heading dragged onto another (`RegisterForDrag`, our frame, dimmed
   while dragged; on drop the heading under the mouse by `IsMouseOver`)
   takes its place (`Cat.MoveTo`); the drop's own mouse-up is ignored
   (`psDragEnd`). Not built: import/export.
+- **The Bag groups window (2026-12-22, `Modules/BagGroups.lua`,
+  `PolestarUIBagGroups`; no module, no stock counterpart):** opened by
+  `ns.ShowBagGroups(key?, new?)`: the bags' "..." menu ("Manage groups...",
+  "New group..."), a heading's "Edit group..." and "New group...", and the
+  "Bag groups" Manage button in the settings' Docking section. A compact
+  shell (`ns.Shell` 720 x 640, `sidebar = 0`, `ns.Plain`, `ns.Compact`, no
+  tab row, `ns.OffLayer` as the bags, `Polestar.CloseOnEscape`), title "Bag
+  groups", a "..." menu left of Close (below), footer Delete group (greyed
+  with the reason on Other and Empty, asked first) and New group (primary). It opens with its bottom right 12 left of the combined window's
+  bottom left when the bags show (else centred); dragged, it stays until it
+  closes, and opens beside the bags again (no saved place: it is a tool
+  window, not a HUD piece). Left (232 wide, its own scroll): every group in
+  `Cat.Visible()` (deleted ones left out), a 32 px row each: the heading's
+  colour as a dot, the name, the count of listed items; the picked
+  row has the selection wash and accent bar (as Mail's); a click picks, a
+  row dragged onto another takes its place (`Cat.MoveTo`), an item dropped
+  on a row is listed in its group. Right (the rest, 24 past a divider): the
+  group's name as a heading with "Built-in group" or "A group of your own"
+  under it and Move earlier/later (chevrons); Name (a built-in group's
+  rename: empty gives its own name back; a custom group's name cannot be
+  emptied); Colour (a button opening the heading palette's menu); Items:
+  one multi-line box, one item per line, with a hint over it; at the foot,
+  "Items matching" with the syntax help, for a group of one's own (its
+  search) and for every built-in group with a rule (all but Other and
+  Empty; Recent's is `#recent`). Recent and Empty show a muted line instead
+  of the box (`Cat.CanList`).
+  **Built-in rules (2026-12-22):** a built-in group's field shows its rule:
+  its own `#key` (`Cat.DefaultRule`, the group's keyword in the search
+  syntax) until changed. An edited rule is kept in `db.rules[k]`
+  (`Cat.SetRule`; text equal to the default, case and spaces ignored, drops
+  the override) and compiled with the search syntax (`Cat.Compile`); with
+  none set the group's own test (`TESTS[k]`) runs, so an untouched group
+  sorts exactly as before. An empty rule matches nothing: the group then
+  holds only its listed items. The built-in groups keep their order of
+  tests (`Cat.PRIORITY`: Quest before Junk, so a grey quest item stays a
+  quest item) whatever their rules. A ghost "Reset" button right of the
+  "Items matching" label, enabled while the rule differs
+  (`Cat.RuleChanged`), puts the default back (`Cat.ResetRule`; the field is
+  set before the regroup, whose refresh saves the field again). Other and
+  Empty have no rule (Other takes what nothing else does; Empty is the free
+  slots).
+  **The "..." menu:** "Remove built-in groups" (asked first: every built-in
+  group but Other and Empty is deleted as above, so only one's own groups
+  and Other/Empty sort the bags), then, with any deleted, a "Restore
+  built-in groups" heading with a "Restore <name>" row each and "Restore
+  all" when more than one is deleted.
+  **The items list (pins):** every group but Recent and Empty has one list,
+  its pins. `db.pins` {itemID = key} (unchanged, so older saves keep theirs)
+  holds the items listed by ID (a shift-clicked link, an item dropped on a
+  heading, a row or the box, a line that is a bare number); `db.pinNames`
+  {lowercased name = key} the ones typed by name (matched against the slot
+  link's name, case ignored, so an item not in the client's cache works).
+  `Cat.Of` checks the ID, then the name, then the custom searches, then the
+  built-in rules (a pin to a deleted group or a group gone is skipped). An
+  item listed in one group and then another moves (one table key: last write
+  wins). The box shows a group's IDs as item links (`C_Item.GetItemInfo`;
+  one not cached shows as its number and is asked for with
+  `C_Item.RequestLoadItemDataByID`, and the box is filled again on its
+  `GET_ITEM_INFO_RECEIVED`, registered only while some ID waits), then its
+  names (lowercased). Parsing (`Cat.ParseItems`): a line with `item:<id>` or
+  a bare number is an ID, any other text (a link's [name], brackets and
+  colour codes dropped) a lowercased name; the group's pins are replaced by
+  the parsed ones (`Cat.SetItems`). `Cat.Listed`, `Cat.Pins`, `Cat.Unpin`
+  and `Cat.Remove` cover both tables.
+  **Saving:** no Save button. A field is saved when it loses the keys (Enter
+  leaves the name and search fields; Escape leaves any, the items box
+  included), when another group is picked or made, before any change the
+  window makes (move, colour, reset, delete, a drop) and when the window
+  hides; each field only if its text changed, into the group it was filled
+  for (`f.psFor`, never one picked since). Items or search changed: the bags
+  group again (`ns.BagsRethink`, Bags.lua's regroup, after a fight in one);
+  a name: laid out again (`ns.BagsRefresh`). Changes made elsewhere (a
+  heading's menu, a drop on a heading) draw the window again through
+  `ns.BagGroupsRefresh` (called from `rethink` and `ns.BagsRefresh`), what
+  was typed saved first.
+  **Shift-click:** a post-hook on `ChatFrameUtil.InsertLink` (as Macros'
+  and Auction's): while the items box has the keys and no chat line is open,
+  an item link goes in at the cursor on a line of its own (a newline before
+  it unless at a line's start, one after it). The bags' slots are the stock
+  template, whose modified click calls the game's `HandleModifiedItemClick`
+  and so `InsertLink`. Known: the game's insert returns false then (it has no
+  chat line), so shift-clicking a stack also opens the game's stack split,
+  as it does for the Auction window's search.
 - **Search (phase 2, `BagCategories.lua`):** both looks' search boxes. Text
   with our syntax (`Cat.IsQuery`: `& | ; ! #`, `q<op>`, `ilvl`) is ours: the
   client's search is cleared and each well dims by our test of its facts
@@ -292,6 +402,10 @@ Made with the `stock-to-polestar` skill.
   whose ID is secret keeps its group). While the window shows, a slot
   emptied stays in its group (a gap: nothing slides under the cursor while
   selling) and a recent item stays Recent; closing ends both.
+  A Clean up ends both at once and shows its result as it goes
+  (`ns.SortWindow`, the bank's too): the client has no "sort done" event, so
+  it lasts until a one-shot timer, restarted by each bag event, runs out 1 s
+  after the last (after the fight if one is on), or the window closes.
 - **Place scale (phase 3):** every bag window's scale is its own (the
   shell's or `buildBag`'s Menu scale) times `ns.PlaceScale("PolestarUIBags")`
   (Settings' "Bags scale" slider; one key for the combined window and all
@@ -347,7 +461,7 @@ Made with the `stock-to-polestar` skill.
 - **Scenes:** `bags`, `bags-docked` (the stack without a gap, drag refused while docked, unlock, a drop kept, `/pui bagdock on` snapping back, the combined window's place and drag), `bags-separate` (keys, bag bar, B, the backpack's search and sort, sizes, the stack, bag settings, a
   dragged window, the menu's swap both ways), `bags-barclick`, `bags-combat`, `bags-npc`,
   `bags-targeting`, `bags-off`, `bags-sort` (the events of a sort, by item
-  reads counted), and the second `auction-bags` panel; `bags-categories` (groups, priority over Junk, headings packed side by side, free tiles, gaps while open, the menu switch, columns), `bags-categories-combat` (an item landing on the free tile mid-fight), `bags-search-syntax`, `bags-search-bind` (binding words, parentheses and the parser, a secret item in combat), `bags-groups-look` (colour, hide and show, heading drag, the place scale), `bags-custom` (a new group, a refused one, pins in and out of combat, unpin, fold, move, rename, delete), `bags-ilvl` (with a stand-in Polestar quest mark through `PaintBagButton`), and `merchant-junk` (Merchant).
+  reads counted), and the second `auction-bags` panel; `bags-categories` (groups, priority over Junk, headings packed side by side, free tiles, gaps while open, the menu switch, columns), `bags-categories-combat` (an item landing on the free tile mid-fight), `bags-search-syntax`, `bags-search-bind` (binding words, parentheses and the parser, a secret item in combat), `bags-groups-look` (colour, a built-in group deleted from its heading (asked) and restored from "Deleted groups", heading drag, the place scale), `bags-custom` (a new group through the Bag groups window, a refused empty name, pins in and out of combat, unpin, fold, move, rename, delete), `bags-groups` (the Bag groups window: beside the bags, a new group's name in focus, name and search saved on leaving, a typed name and a shift-clicked link listed by name and by ID, a link filled in on GET_ITEM_INFO_RECEIVED, a listed item over a search, a built-in rename, a drop on a heading shown in the list and moved by a bare number, a drop on the box, Recent without a box (`#recent`), "Edit group...", built-in rules (Junk's `#junk`, a changed Consumable rule moving an item to Other, Reset, an empty rule keeping only listed items, the default typed back dropping the override), Other and Empty with no rule and their delete reasons, a built-in deleted and restored with its rename, "Remove built-in groups" and "Restore all", a custom delete; stub `stub_baggroups.lua`), `bags-ilvl` (with a stand-in Polestar quest mark through `PaintBagButton`), and `merchant-junk` (Merchant).
 
 ## Plan: the player's bags -> Polestar
 
@@ -583,7 +697,12 @@ are shut): say so in the entry.
     free."; wells are the template, `GetParent():GetID()` is their bag, no
     `bagID` key; B (`stub.pressKey`) opens and closes ours with no stock
     toggle run; a right-click calls `UseContainerItem(bag, slot)`; a new item
-    glows, hover clears it, closing clears all.
+    glows, hover clears it, closing clears all; the strip: six wells (inv
+    31..35), the backpack never picked up, a bag dragged off picked up,
+    locked and drawn grey, dropped on another well put in (`stub.bagPuts`)
+    and coloured again, an empty slot picks nothing, a click with an item on
+    the backpack puts it there, a plain click does nothing (stub recorders
+    `stub.invLocked`, `stub.bagPuts`, `PickupBagFromSlot`).
   - `bags-barclick`: the backpack button's stock `ToggleBackpack` and the
     shift `ToggleAllBags`: ours opens, the stock frame is hidden the same
     frame, its new items still glow in ours; a second click closes ours.

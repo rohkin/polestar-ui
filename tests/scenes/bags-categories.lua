@@ -69,6 +69,35 @@ f:Hide()
 stub.pressKey("B")
 assert(well(0, 6).psCat == "empty" and not H.weapon:IsShown(), "the gap kept past a close")
 assert(well(0, 2).psCat == "armor" and not H.recent:IsShown(), "still recent after a close")
+-- Clean up shows its result as it goes: the items it moves leave no gap, over several passes, until a second after the last bag event.
+local function copy(t) local c = {}; for k, v in pairs(t) do c[k] = v end; return c end
+local had = { [0] = copy(stub.bags[0]), [1] = copy(stub.bags[1]) }
+local function move(from, slot, to, into)
+	stub.bags[to][into], stub.bags[from][slot] = stub.bags[from][slot], nil
+	stub.fire("BAG_UPDATE", from)
+	stub.fire("BAG_UPDATE", to)
+	stub.fire("BAG_UPDATE_DELAYED")
+end
+local sorted = stub.sortedBags
+f.psSort:Click()
+assert(stub.sortedBags == sorted + 1, "Clean up did not sort")
+move(0, 7, 0, 6)
+stub.advance(0.8)
+assert(well(0, 6).psCat == "reagent" and well(0, 7).psCat == "empty", "the sort left a gap")
+move(1, 3, 0, 7)
+stub.advance(0.8)
+assert(well(0, 7).psCat == "tradegoods" and well(1, 3).psCat == "empty" and not well(1, 3):IsShown(), "the sort's second pass left a gap")
+-- Over: a slot emptied by hand is a gap again.
+stub.advance(1.2)
+move(0, 7, 1, 3)
+move(0, 6, 0, 7)
+assert(well(0, 6).psCat == "reagent" and well(0, 6):IsShown(), "no gap after the sort ended")
+stub.bags[0], stub.bags[1] = had[0], had[1]
+stub.fire("BAG_UPDATE", 0)
+stub.fire("BAG_UPDATE", 1)
+stub.fire("BAG_UPDATE_DELAYED")
+f:Hide()
+stub.pressKey("B")
 -- The menu switches to the bags' grid and back.
 local function row(text)
 	for _, r in ipairs(PolestarMenu.rows) do if r:IsShown() and r.psItem and r.psItem.text == text then return r end end

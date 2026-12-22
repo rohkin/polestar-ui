@@ -271,10 +271,15 @@ end
 -- Sorting, asked first unless the player said not to (BankAutoSortButtonMixin,
 -- BankCleanUpConfirmationPopup and its bankConfirmTabCleanUp setting).
 local quiet
+-- While a Clean up runs, a slot it empties leaves no gap (ns.SortWindow, Bags.lua).
+local sorting
 local function cleanUp(bankType)
 	local function sort()
 		PlaySound(SOUNDKIT.UI_BAG_SORTING_01)
+		sorting = sorting or ns.SortWindow("bankSortEnd") -- Bags.lua loads after us
+		sorting.Start()
 		C_Container.SortBank(bankType)
+		if cur.cats and f:IsShown() then paint() end -- the gaps go now
 	end
 	if not GetCVarBool("bankConfirmTabCleanUp") then return sort() end
 	if not quiet then
@@ -499,6 +504,7 @@ local function build()
 		search:SetText("")
 		C_Container.SetItemSearch("")
 		ns.CloseModal(asked)
+		if sorting then sorting.Stop() end
 	end)
 	paintHead()
 	Polestar.CloseOnEscape(NAME)
@@ -884,6 +890,8 @@ local function repaint()
 			local it = paintSlot(w)
 			if not it then free = free + 1 end
 			if w.psFreeShown then tile = w end
+			-- A slot a Clean up emptied: no gap.
+			if cur.cats and not it and sorting and sorting.on and w.psCat ~= "empty" then return paint() end
 			-- Categories: an item put in an empty slot, or another item in a slot's place, lays them out again.
 			if cur.cats and it then
 				local link = ns.Clean(it.hyperlink)
@@ -937,7 +945,10 @@ function M.Enable()
 	for _, e in ipairs({ "BANK_TABS_CHANGED", "BANK_TAB_SETTINGS_UPDATED", "BAG_CONTAINER_UPDATE", "PLAYER_MONEY", "ACCOUNT_MONEY" }) do on(e, function() paint() end) end
 	-- The bank's containers and its bag slots; the player's own bags are the Bags window's.
 	on("BAG_UPDATE", function(bag)
-		if at[bag] or bag == Enum.BagIndex.Characterbanktab or bag == Enum.BagIndex.Accountbanktab then later() end
+		if at[bag] or bag == Enum.BagIndex.Characterbanktab or bag == Enum.BagIndex.Accountbanktab then
+			if sorting then sorting.Touch() end
+			later()
+		end
 	end)
 	on("PLAYERBANKSLOTS_CHANGED", later)
 	on("PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", later)

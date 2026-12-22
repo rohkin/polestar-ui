@@ -2,7 +2,7 @@
 --@ roots: PolestarUIBags
 --@ stubs: stub_bags.lua
 --@ saved: PolestarUIDB = { bags = { view = "categories" } }
--- A heading's menu colours it from a small palette of Theme tokens ("Colour": Accent, Green, Orange, Red, Purple, Cyan, or Default) and hides a built-in group (not Other or Empty): its items fall to the next group that fits (a hidden Armor leaves the chest in Other), and the "..." menu lists "Hidden groups" with a "Show" row each. A heading dragged onto another takes its place (its drop's mouse-up does not fold it); a drag with an item on the cursor does nothing. The window is the Menu scale times the "Bags scale" place scale (ns.PlaceScale("PolestarUIBags")). All of it saved in PolestarUIDB.bags. Shown last: Armor coloured red and moved before Consumables, Consumables hidden.
+-- A heading's menu colours it from a small palette of Theme tokens ("Colour": Accent, Green, Orange, Red, Purple, Cyan, or Default) and deletes a built-in group (not Other or Empty; asked first, kept as PolestarUIDB.bags.hidden): its items fall to the next group that fits (a deleted Armor leaves the chest in Other), and the "..." menu lists "Deleted groups" with a "Restore" row each. A heading dragged onto another takes its place (its drop's mouse-up does not fold it); a drag with an item on the cursor does nothing. The window is the Menu scale times the "Bags scale" place scale (ns.PlaceScale("PolestarUIBags")). All of it saved in PolestarUIDB.bags. Shown last: Armor coloured red and moved before Consumables, Consumables deleted.
 stub.items = {
 	[100] = { 0 }, [101] = { 4, "INVTYPE_CHEST", 58 }, [102] = { 2, "INVTYPE_WEAPON", 5 }, [103] = { 7 },
 }
@@ -40,17 +40,19 @@ assert(db.colors.armor == nil, "Default kept a colour")
 stub.RunScript(H.armor, "OnMouseUp", "RightButton")
 row("Colour"):Click()
 row("Red"):Click()
--- Hide: Armor's chest goes to Other; Other and Empty cannot hide.
+-- Delete: asked first; Armor's chest goes to Other; Other and Empty cannot be deleted.
 stub.RunScript(H.armor, "OnMouseUp", "RightButton")
-row("Hide group"):Click()
-assert(db.hidden.armor and not H.armor:IsShown() and well(2).psCat == "other", "armor not hidden: " .. tostring(well(2).psCat))
+row("Delete group"):Click()
+assert(not db.hidden.armor and PolestarModal:IsShown(), "deleted without asking")
+PolestarModal.Box.Action:Click()
+assert(db.hidden.armor and not H.armor:IsShown() and well(2).psCat == "other", "armor not deleted: " .. tostring(well(2).psCat))
 stub.RunScript(H.other, "OnMouseUp", "RightButton")
-assert(not row("Hide group"), "Other can hide")
+assert(not row("Delete group"), "Other can be deleted")
 PolestarMenu:Hide()
 f.psMenu:Click()
-assert(row("Hidden groups") and row("Show Armor"), "no Hidden groups entry")
-row("Show Armor"):Click()
-assert(not db.hidden.armor and H.armor:IsShown() and well(2).psCat == "armor", "armor not shown again")
+assert(row("Deleted groups") and row("Restore Armor"), "no Deleted groups entry")
+row("Restore Armor"):Click()
+assert(not db.hidden.armor and H.armor:IsShown() and well(2).psCat == "armor", "armor not restored")
 -- Drag: Armor onto Consumables' place.
 local order = PolestarUI.BagCategories.Order()
 assert(order[3] == "consumable" and order[5] == "armor", "default order")
@@ -76,8 +78,9 @@ assert(math.abs(f:GetScale() - 3) < 1e-6 and f.psBase == 2, "the Menu scale lost
 f:SetScale(base)
 PolestarUI.SetPlaceScale("PolestarUIBags", 1)
 assert(f:GetScale() == base, "scale not back")
--- Shown last: Consumables hidden.
+-- Shown last: Consumables deleted.
 stub.RunScript(H.consumable, "OnMouseUp", "RightButton")
-row("Hide group"):Click()
-assert(db.hidden.consumable and well(1).psCat ~= "consumable", "consumables not hidden")
+row("Delete group"):Click()
+PolestarModal.Box.Action:Click()
+assert(db.hidden.consumable and well(1).psCat ~= "consumable", "consumables not deleted")
 stub.assertNoErrors()

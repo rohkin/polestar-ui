@@ -32,6 +32,24 @@ f.psKeys:Click()
 assert(well(-2, 1) and well(-2, 1):IsShown() and f.psKeys.psActive and PolestarUIDB.bags.keys and tone(f.psKeys, "accent"), "the keyring toggle")
 f.psSlots:Click()
 assert(f.psStrip:IsShown() and f.psSlots.psActive, "the bag slots toggle")
+-- The equipped bags move as the stock bag slots: a drag picks a bag up (greyed while on the cursor), a drop on another
+-- slot puts it there (PutItemInBag: a swap), a click with an item puts it in; the backpack is never picked up, takes an
+-- item into its contents (PutItemInBackpack); a plain click does nothing (the bag already shows here).
+local strip = { f.psStrip:GetChildren() }
+assert(#strip == 6 and strip[1].psBag == 0 and strip[2].psInv == 31 and strip[6].psInv == 35, "the strip's wells")
+stub.RunScript(strip[1], "OnDragStart")
+assert(not stub.bagCursor, "the backpack picked up")
+stub.RunScript(strip[2], "OnDragStart")
+assert(stub.bagCursor and stub.invLocked[31] and strip[2].Icon.desaturated, "the bag not picked up, or not greyed on the cursor")
+stub.RunScript(strip[4], "OnReceiveDrag")
+assert(stub.bagPuts[1] == 33 and not stub.bagCursor and not strip[2].Icon.desaturated, "the drop did not put the bag in slot 3, or it stayed grey")
+stub.RunScript(strip[5], "OnDragStart") -- an empty slot: nothing to pick up
+assert(not stub.bagCursor, "an empty bag slot picked something up")
+stub.bagCursor = { "item", 2001 }
+stub.RunScript(strip[1], "OnClick", "LeftButton")
+assert(stub.bagPuts[2] == "backpack" and not stub.bagCursor, "a click with an item on the backpack did not put it in")
+stub.RunScript(strip[3], "OnClick", "LeftButton")
+assert(#stub.bagPuts == 2 and not stub.stockOpener(), "a plain click did something")
 -- The template's script uses and picks up.
 stub.mouseClick(w, {}, "RightButton")
 assert(stub.used[1] and stub.used[1][1] == 0 and stub.used[1][2] == 1, "right-click did not use the item")

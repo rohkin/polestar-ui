@@ -97,7 +97,7 @@ end
 
 ---------------------------------------------------------------------------
 -- The groups the player shapes (PolestarUIDB.bags: order, names, custom,
--- pins, collapsed; ns.BagsDB fills them)
+-- pins, pinNames, collapsed; ns.BagsDB fills them)
 ---------------------------------------------------------------------------
 
 -- Every group's key, in the window's order: the saved order, then any
@@ -127,12 +127,14 @@ function Cat.Name(k)
 	return db.names[k] or (BUILTIN[k] and BUILTIN[k].name) or k
 end
 
--- `k` one place earlier (delta -1) or later (+1); false at an end.
+-- `k` one place earlier (delta -1) or later (+1) among the groups not
+-- deleted (it swaps with the next one shown); false at an end.
 function Cat.Move(k, delta)
 	local order = Cat.Order()
 	for i, x in ipairs(order) do
 		if x == k then
 			local j = i + delta
+			while order[j] and Cat.Hidden(order[j]) do j = j + delta end
 			if j < 1 or j > #order then return false end
 			order[i], order[j] = order[j], order[i]
 			ns.BagsDB().order = order
@@ -140,6 +142,13 @@ function Cat.Move(k, delta)
 		end
 	end
 	return false
+end
+
+-- The groups the window and the bags show: Cat.Order() less the deleted built-in ones.
+function Cat.Visible()
+	local out = {}
+	for _, k in ipairs(Cat.Order()) do if not Cat.Hidden(k) then out[#out + 1] = k end end
+	return out
 end
 
 -- `k` to the place of group `target` (a drag of its heading); false if none.
@@ -165,10 +174,26 @@ function Cat.Color(k)
 	for _, c in ipairs(Cat.COLORS) do if c[1] == t then return t end end
 end
 
--- A built-in group the player hid (all but Other and Empty): its items fall
--- to the next group that fits.
+-- A built-in group the player deleted (all but Other and Empty; saved as
+-- PolestarUIDB.bags.hidden[k], as the "hidden" groups before it): its items
+-- fall to the next group that fits, and it leaves the bags and the Bag
+-- groups window's list. Its name, colour, rule and items list are kept, so a
+-- restore brings it back as it was.
 function Cat.CanHide(k) return BUILTIN[k] ~= nil and k ~= "other" and k ~= "empty" end
 function Cat.Hidden(k) return ns.BagsDB().hidden[k] == true and Cat.CanHide(k) end
+function Cat.CanDelete(k) return Cat.IsCustom(k) or Cat.CanHide(k) end
+-- A custom group goes for good (Cat.Remove); a built-in one is set aside.
+function Cat.Delete(k)
+	if Cat.IsCustom(k) then return Cat.Remove(k) end
+	if Cat.CanHide(k) then ns.BagsDB().hidden[k] = true end
+end
+function Cat.Restore(k) ns.BagsDB().hidden[k] = nil end
+-- The built-in groups that can be deleted, in the window's order.
+function Cat.Builtins()
+	local out = {}
+	for _, k in ipairs(Cat.Order()) do if Cat.CanHide(k) then out[#out + 1] = k end end
+	return out
+end
 
 -- A new custom group, first in the order; returns its key.
 function Cat.Add(name, search)
@@ -186,15 +211,93 @@ end
 function Cat.Remove(k)
 	local db = ns.BagsDB()
 	db.custom[k], db.collapsed[k], db.colors[k] = nil, nil, nil
-	for id, to in pairs(db.pins) do if to == k then db.pins[id] = nil end end
+	Cat.Unpin(k)
 	db.order = Cat.Order()
 end
 
--- The items pinned to group `k`.
+-- A built-in group's own name (a rename aside); nil for a custom one.
+function Cat.OwnName(k) return BUILTIN[k] and BUILTIN[k].name end
+
+-- A built-in group's rule: its own test (TESTS, written as its search
+-- keyword: "#consumable") unless the player wrote another
+-- (PolestarUIDB.bags.rules[k], our search syntax; "" catches only its listed
+-- items). Other (the catch-all) and Empty have none. The built-in groups
+-- keep Cat.PRIORITY's order whatever their rules (Quest before Junk).
+function Cat.HasRule(k) return TESTS[k] ~= nil end
+function Cat.DefaultRule(k) return TESTS[k] and ("#" .. k) or nil end
+function Cat.RuleChanged(k) return TESTS[k] ~= nil and ns.BagsDB().rules[k] ~= nil end
+function Cat.Rule(k)
+	if not TESTS[k] then return end
+	local r = ns.BagsDB().rules[k]
+	if r ~= nil then return r end
+	return Cat.DefaultRule(k)
+end
+-- Saves `text` as group `k`'s rule (its own rule again when equal to it);
+-- returns whether that changed anything.
+function Cat.SetRule(k, text)
+	if not TESTS[k] then return false end
+	local rules = ns.BagsDB().rules
+	text = strtrim(text or "")
+	local v = text:lower() ~= Cat.DefaultRule(k) and text or nil
+	if rules[k] == v then return false end
+	rules[k] = v
+	return true
+end
+function Cat.ResetRule(k) return Cat.SetRule(k, Cat.DefaultRule(k)) end
+
+-- The items listed in a group (its pins): by item ID (db.pins: a link
+-- shift-clicked in, an item dropped on its heading or list) and by name
+-- (db.pinNames: lowercased, typed in; matches an item not in the client's
+-- cache too). One item, one group: listed in another, it moves (last write
+-- wins). Recent and Empty list none.
+function Cat.CanList(k) return Cat.Exists(k) and k ~= "recent" and k ~= "empty" end
+
+-- The items listed in group `k`: its item IDs (ascending) and names (sorted).
+function Cat.Listed(k)
+	local db = ns.BagsDB()
+	local ids, names = {}, {}
+	for id, to in pairs(db.pins) do if to == k then ids[#ids + 1] = id end end
+	for n, to in pairs(db.pinNames) do if to == k then names[#names + 1] = n end end
+	table.sort(ids)
+	table.sort(names)
+	return ids, names
+end
+
+-- Group `k`'s list replaced by `ids` and `names` (Cat.ParseItems).
+function Cat.SetItems(k, ids, names)
+	local db = ns.BagsDB()
+	for id, to in pairs(db.pins) do if to == k then db.pins[id] = nil end end
+	for n, to in pairs(db.pinNames) do if to == k then db.pinNames[n] = nil end end
+	if not Cat.CanList(k) then return end
+	for _, id in ipairs(ids or {}) do db.pins[id] = k end
+	for _, n in ipairs(names or {}) do db.pinNames[n] = k end
+end
+
+function Cat.Unpin(k) Cat.SetItems(k) end
+
+-- An items box's text as item IDs and names, one per line: a line holding
+-- an item link (`item:<id>`) or a bare number is that item's ID; any other
+-- text (a link's [name], brackets and colour codes dropped) a lowercased name.
+function Cat.ParseItems(text)
+	local ids, names, seenID, seenName = {}, {}, {}, {}
+	for line in ((text or "") .. "\n"):gmatch("(.-)\n") do
+		local id = tonumber(line:match("item:(%d+)")) or tonumber(strtrim(line))
+		if id then
+			if not seenID[id] then seenID[id] = true; ids[#ids + 1] = id end
+		else
+			local s = line:match("|h%[(.-)%]|h") or line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+			s = strtrim(s):gsub("^%[(.*)%]$", "%1")
+			s = strtrim(s):lower()
+			if s ~= "" and not seenName[s] then seenName[s] = true; names[#names + 1] = s end
+		end
+	end
+	return ids, names
+end
+
+-- The items listed in group `k` (by ID and by name).
 function Cat.Pins(k)
-	local n = 0
-	for _, to in pairs(ns.BagsDB().pins) do if to == k then n = n + 1 end end
-	return n
+	local ids, names = Cat.Listed(k)
+	return #ids + #names
 end
 
 ---------------------------------------------------------------------------
@@ -358,22 +461,31 @@ function Cat.Compile(text)
 end
 
 -- The group of the item `it` (C_Container.GetContainerItemInfo) in bag, slot:
--- "empty" for none, nil while its ID is secret. A pin first, then the custom
--- groups in the window's order, then the built-in tests.
+-- "empty" for none, nil while its ID is secret. A listed item first (by ID,
+-- then by name: Cat.Listed), then the custom groups' searches in the
+-- window's order, then the built-in groups' rules (their own tests, or the
+-- player's: Cat.Rule) in Cat.PRIORITY's order.
 function Cat.Of(bag, slot, it, recent)
 	if not it then return "empty" end
 	local f = Cat.Facts(bag, slot, it, recent)
 	if not f then return end
 	local db = ns.BagsDB()
 	local pin = db.pins[f.id]
-	if pin and Cat.Exists(pin) and pin ~= "empty" and not Cat.Hidden(pin) then return pin end
+	if pin and Cat.CanList(pin) and not Cat.Hidden(pin) then return pin end
+	pin = f.name ~= "" and db.pinNames[f.name]
+	if pin and Cat.CanList(pin) and not Cat.Hidden(pin) then return pin end
 	for _, k in ipairs(Cat.Order()) do
 		local c = db.custom[k]
 		local test = c and Cat.Compile(c.search)
 		if test and test(f) then return k end
 	end
+	local rules = db.rules
 	for _, k in ipairs(Cat.PRIORITY) do
-		if not Cat.Hidden(k) and TESTS[k](f) then return k end
+		if not Cat.Hidden(k) then
+			local test = TESTS[k]
+			if rules[k] ~= nil then test = Cat.Compile(rules[k]) end
+			if test and test(f) then return k end
+		end
 	end
 	return "other"
 end

@@ -39,11 +39,12 @@ local Cat = ns.BagCategories
 -- PolestarUIDB.bags: the combined window's view ("grid": by bag, "categories"),
 -- its columns, the item level on gear, and Merchant's selling of greys.
 -- Categories the player shapes (BagCategories.lua): custom groups
--- ({ name, search } by key), pins (item ID -> group), renamed built-ins, the
+-- ({ name, search } by key), pins (item ID -> group) and pinNames (a
+-- lowercased item name -> group: a group's items list, Modules/BagGroups.lua), renamed built-ins, the
 -- collapsed groups, their heading colours and hidden groups, and the order (a list of keys; nil: the default).
 -- `slots`, `keys`: the tab row's toggles show the equipped bags and the keyring (both off at first).
 local DEFAULTS = { view = "grid", columns = COLS, ilvl = true, sellJunk = false, slots = false, keys = false, bankSlots = true }
-local TABLES = { "custom", "pins", "names", "collapsed", "colors", "hidden" }
+local TABLES = { "custom", "pins", "pinNames", "names", "collapsed", "colors", "hidden", "rules" }
 local filled
 function ns.BagsDB()
 	local d = PolestarUIDB.bags
@@ -72,6 +73,30 @@ local relayout, restack, assigned, showSettings
 -- closes: nothing slides under the cursor), the bags changed since (BAG_UPDATE).
 local slotCat, gaps, heads, ilvls = {}, {}, {}, {}
 local dirty = { [0] = true, true, true, true, true, true, [-2] = true }
+
+-- A Clean up shows its result as it goes. The client says nothing when a sort
+-- ends, so its window (`on`) lasts until SORT_QUIET s after the last bag event
+-- (a one-shot timer, restarted by Touch), or Stop. It ends after the fight
+-- when one is on, behind the regroup queued before it (`key`).
+local SORT_QUIET = 1
+function ns.SortWindow(key)
+	local s, timer = { on = false }, nil
+	local function disarm()
+		if timer then timer:Cancel(); timer = nil end
+	end
+	local function arm()
+		disarm()
+		timer = C_Timer.NewTimer(SORT_QUIET, function()
+			timer = nil
+			ns.AfterCombat(function() if not timer then s.on = false end end, key)
+		end)
+	end
+	function s.Start() s.on = true; arm() end
+	function s.Touch() if s.on then arm() end end
+	function s.Stop() s.on = false; disarm() end
+	return s
+end
+local sorting = ns.SortWindow("bagsSortEnd")
 
 local function combined() return GetCVar("combinedBags") ~= "0" end
 local function keyring() return C_ActionBar.ShouldShowKeyring() and GetCVarBool("showKeyring") end
@@ -275,11 +300,11 @@ local function mainOpen() return views.main and views.main.f:IsShown() or false 
 -- Groups the slots of every changed bag (dirty), out of combat only. While the
 -- combined window shows in categories, a slot emptied keeps its group (a gap)
 -- and a recent item stays recent, so nothing moves under the cursor; both end
--- as it closes. Returns whether a slot changed group.
+-- as it closes, and neither holds while a Clean up runs. Returns whether a slot changed group.
 -- `force` (the player changed the groups): recent items are grouped again too.
 local function regroup(force)
 	if InCombatLockdown() then return false end
-	local keep, changed = mainOpen() and catView(views.main), false
+	local keep, changed = not sorting.on and mainOpen() and catView(views.main), false
 	for bag in pairs(dirty) do
 		for slot = 1, numSlots(bag) do
 			local k = key(bag, slot)
@@ -318,6 +343,12 @@ local function putWell(w, h, grid, x, y, size)
 	if w.psFreeText then w.psFreeText:Hide() end
 	if w.psFreeShown then w.psFreeShown = nil; UIParent.SetAlpha(w, 1) end
 	w:Show()
+end
+
+-- A well out of the layout: hidden with its free words (a frame on the grid, not on the well).
+local function hideWell(w)
+	w:Hide()
+	if w.psFreeText then w.psFreeText:Hide() end
 end
 
 -- The free entry: an empty slot of its kind standing for all of them (the
@@ -383,7 +414,7 @@ end
 local rethink, headMenu, pinTo
 
 -- A group's heading: a click folds it, a right-click opens its menu, an item
--- dropped on it is pinned there.
+-- dropped on it is listed there (its items list).
 local function makeHead(grid, k)
 	local head = W.SectionHeader(grid, { plain = true })
 	head:SetHeight(HEAD_H)
@@ -420,7 +451,7 @@ local function makeHead(grid, k)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(Cat.Name(self.psKey))
 		local pins = Cat.Pins(self.psKey)
-		if pins > 0 then GameTooltip:AddLine(("%d pinned"):format(pins), nil, nil, nil, true) end
+		if pins > 0 then GameTooltip:AddLine(("%d item%s listed"):format(pins, pins == 1 and "" or "s"), nil, nil, nil, true) end
 		local can = self.psKey ~= "recent" and self.psKey ~= "empty"
 		ns.TooltipHint((ns.BagsDB().collapsed[self.psKey] and "Click to show." or "Click to fold.") .. " Right-click for options. Drag onto another heading to reorder."
 			.. (can and " Drop an item here to keep it in this group." or ""))
@@ -480,7 +511,7 @@ local function layoutGroups(v)
 					end
 				end
 			end
-			for slot = n + 1, #wells[bag] do wells[bag][slot]:Hide() end
+			for slot = n + 1, #wells[bag] do hideWell(wells[bag][slot]) end
 		end
 	end
 	for g = 1, 2 do
@@ -558,7 +589,7 @@ local function layoutGroups(v)
 	end
 	-- Hidden only now: a well shown again in the same pass never runs its OnHide.
 	for bag in pairs(v.has) do
-		for slot = 1, laid[bag] do if not shown[wells[bag][slot]] then wells[bag][slot]:Hide() end end
+		for slot = 1, laid[bag] do if not shown[wells[bag][slot]] then hideWell(wells[bag][slot]) end end
 	end
 	v.f.psHeads = heads
 	v.f.psKeyHead = keyHead
@@ -598,7 +629,7 @@ local function layout(v, place)
 				end
 				if not it then freeBy[g] = (freeBy[g] or 0) + 1 end
 			end
-			if place then for slot = n + 1, #wells[bag] do wells[bag][slot]:Hide() end end
+			if place then for slot = n + 1, #wells[bag] do hideWell(wells[bag][slot]) end end
 		end
 	end
 	if place then
@@ -641,6 +672,22 @@ end
 -- The equipped bags (the main window's first row)
 ---------------------------------------------------------------------------
 
+-- The stock bag slot buttons' moves (Blizzard_MainMenuBarBagButtons,
+-- BaseBagSlotButtonMixin; the backpack's MainMenuBarBackpackMixin): a drag
+-- picks the equipped bag up (PickupBagFromSlot; the backpack never), a drop
+-- or a left-click with an item on the cursor puts it in (PutItemInBag on a
+-- bag slot: a bag is equipped or swapped there, any other item goes in its
+-- contents; PutItemInBackpack on the backpack). None is protected. Stock's
+-- plain left-click toggles that bag's window: here the bag already shows in
+-- this window, and ToggleBag would close it (our toggle hook), so it does
+-- nothing. A well is our own plain button (ns.ItemGrid: no template, no
+-- script of its own), so its drag scripts are set; the click is hooked.
+local function stripPut(b)
+	if not CursorHasItem() then return false end
+	if b.psInv then PutItemInBag(b.psInv) else PutItemInBackpack() end
+	return true
+end
+
 local function paintStrip()
 	local bags = {}
 	for bag = 0, Constants.InventoryConstants.NumBagSlots + 1 do bags[#bags + 1] = bag end
@@ -649,7 +696,9 @@ local function paintStrip()
 		b.psBag = bag
 		b.psInv = bag > 0 and C_Container.ContainerIDToInventoryID(bag) or nil
 		local icon = bag == 0 and "Interface\\Buttons\\Button-Backpack-Up" or GetInventoryItemTexture("player", b.psInv)
-		ns.PaintItem(b, { icon = icon or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag", quality = b.psInv and GetInventoryItemQuality("player", b.psInv) })
+		-- Greyed while on the cursor, as stock (PaperDollItemSlotButton_UpdateLock: IsInventoryItemLocked).
+		ns.PaintItem(b, { icon = icon or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag", quality = b.psInv and GetInventoryItemQuality("player", b.psInv),
+			desat = b.psInv and icon and IsInventoryItemLocked(b.psInv) or nil })
 		b:SetAlpha(icon and 1 or 0.45)
 		if not b.psStrip then
 			b.psStrip = true
@@ -660,13 +709,22 @@ local function paintStrip()
 				end
 				local list = assigned(self.psBag)
 				if list then GameTooltip:AddLine((BAG_FILTER_ASSIGNED_TO or "Assigned to: %s"):format(list), nil, nil, nil, true) end
-				ns.TooltipHint("Right-click for bag settings.")
+				ns.TooltipHint((self.psInv and "Drag to move or take off this bag; drop a bag here to equip it, or an item to put it in. "
+					or "Drop an item here to put it in your backpack. ") .. "Right-click for bag settings.")
 				GameTooltip:Show()
 			end)
 			b:HookScript("OnLeave", W.HideTooltip)
 			-- The combined frame's portrait menu holds each bag's settings: ours, a right-click on that bag.
 			b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			b:HookScript("OnClick", function(self, button) if button == "RightButton" then showSettings(self, self.psBag) end end)
+			b:HookScript("OnClick", function(self, button)
+				if button == "RightButton" then return showSettings(self, self.psBag) end
+				stripPut(self)
+			end)
+			b:RegisterForDrag("LeftButton")
+			b:SetScript("OnDragStart", function(self)
+				if self.psInv and GetInventoryItemTexture("player", self.psInv) then ns.Pickup(PickupBagFromSlot, self.psInv) end
+			end)
+			b:SetScript("OnReceiveDrag", stripPut)
 		end
 	end
 end
@@ -675,9 +733,25 @@ end
 -- The windows
 ---------------------------------------------------------------------------
 
+-- The player asked for another order: the gaps go now, and so does Recent
+-- (kept by slot, it would mark whatever the sort puts there).
 local function cleanUp()
 	PlaySound(SOUNDKIT.UI_BAG_SORTING_01)
+	sorting.Start()
+	local moved = next(gaps) ~= nil
+	for k in pairs(gaps) do slotCat[k] = "empty" end
+	gaps = {}
+	for k in pairs(newItems) do
+		local bag, slot = k:match("^(-?%d+):(%d+)$")
+		bag, slot = tonumber(bag), tonumber(slot)
+		C_NewItems.RemoveNewItem(bag, slot)
+		newItems[k] = nil
+		dirty[bag], moved = true, true
+	end
+	eachWell(function(w) w.psNew:Hide() end)
 	C_Container.SortBags()
+	local v = views.main
+	if moved and mainOpen() and catView(v) then relayout(v); restack() end
 end
 
 local function anyOpen()
@@ -727,6 +801,7 @@ function ns.BagsRefresh()
 	end
 	restack()
 	if ns.BankRefresh then ns.BankRefresh() end -- the bank's categories follow the bags'
+	if ns.BagGroupsRefresh then ns.BagGroupsRefresh() end -- the Bag groups window (BagGroups.lua)
 end
 
 -- The search box (both looks): our syntax (BagCategories) dims by our own
@@ -752,78 +827,33 @@ function rethink()
 		regroup(true)
 		ns.BagsRefresh()
 	end, "bagsRegroup")
+	-- The Bag groups window at once, in combat too (its lists, counts, marks).
+	if ns.BagGroupsRefresh then ns.BagGroupsRefresh() end
 end
+ns.BagsRethink = function() rethink() end
 
--- The item on the cursor kept in group `k` (by item ID) and put back.
+-- The item on the cursor listed in group `k` (by item ID: its items list,
+-- Cat.Listed) and put back.
 function pinTo(k)
 	local kind, id = GetCursorInfo()
 	if kind ~= "item" or not id then return end
 	ClearCursor()
-	if k == "recent" or k == "empty" then return end
+	if not Cat.CanList(k) then return end
 	ns.BagsDB().pins[id] = k
 	rethink()
-end
-
--- The name and search dialog: a custom group (`k` nil: a new one), or a
--- built-in group's name (search nil).
-local editor
-local function editGroup(k)
-	if not editor then
-		editor = CreateFrame("Frame", NAME .. "GroupEditor", UIParent)
-		editor:SetSize(352, 1)
-		local function field(label, y)
-			local t = W.Text(editor, "label", "textMuted")
-			t:SetPoint("TOPLEFT", editor, "TOPLEFT", 0, -y)
-			t:SetText(label)
-			local e = ns.TextField(editor, 352, 60)
-			e:SetPoint("TOPLEFT", editor, "TOPLEFT", 0, -(y + 18))
-			e:SetScript("OnEnterPressed", function() PolestarModal.Box.Action:Click() end)
-			return e, t
-		end
-		editor.Name = field("Name", 0)
-		editor.Search, editor.SearchLabel = field("Items matching", 56)
-	end
-	local custom = not k or Cat.IsCustom(k)
-	local c = k and ns.BagsDB().custom[k]
-	editor.Name:SetText(k and Cat.Name(k) or "")
-	editor.Search:SetText(c and c.search or "")
-	editor.Search:SetShown(custom)
-	editor.SearchLabel:SetShown(custom)
-	editor:SetHeight(custom and 104 or 48)
-	local text = custom and "Items matching the search join this group before the built-in ones. Words search the name and kind; also #armor, q>rare, ilvl>50, ilvl20-30, boe, bop, soulbound, account, ! (not), & (and), | (or), ( ) to group."
-		or "A name of your own for this group. Leave it empty for its own name."
-	ns.ModalWith({ title = not k and "New group" or custom and "Edit group" or "Rename group", text = text, action = "Save",
-		onAccept = function()
-			local name = strtrim(editor.Name:GetText() or "")
-			local search = strtrim(editor.Search:GetText() or "")
-			local db = ns.BagsDB()
-			if not custom then
-				db.names[k] = name ~= "" and name or nil
-				return ns.BagsRefresh()
-			end
-			if name == "" or not Cat.Compile(search) then
-				return UIErrorsFrame:AddExternalErrorMessage("A group needs a name and a search.")
-			end
-			if k then
-				db.custom[k].name, db.custom[k].search = name, search
-			else
-				Cat.Add(name, search)
-			end
-			rethink()
-		end }, editor)
-	editor.Name:SetFocus()
 end
 
 -- A heading's right-click menu.
 function headMenu(head)
 	if W.MenuShown(head) then return W.HideMenu() end
 	local k, db = head.psKey, ns.BagsDB()
-	local order = Cat.Order()
+	local order = Cat.Visible()
 	local items = {
 		{ text = db.collapsed[k] and "Show" or "Fold", onClick = function() db.collapsed[k] = not db.collapsed[k] or nil; ns.BagsRefresh() end },
 		{ text = "Move earlier", disabled = order[1] == k or nil, onClick = function() Cat.Move(k, -1); ns.BagsRefresh() end },
 		{ text = "Move later", disabled = order[#order] == k or nil, onClick = function() Cat.Move(k, 1); ns.BagsRefresh() end },
-		{ text = Cat.IsCustom(k) and "Edit..." or "Rename...", onClick = function() editGroup(k) end },
+		{ text = "Edit group...", tip = "Its name, its items list" .. (Cat.IsCustom(k) and " and its search" or "") .. ", in the Bag groups window.",
+			onClick = function() ns.ShowBagGroups(k) end },
 	}
 	items[#items + 1] = { text = "Colour", onClick = function()
 		local rows = { { text = "Default", checked = not Cat.Color(k) or nil, onClick = function() db.colors[k] = nil; ns.BagsRefresh() end } }
@@ -832,25 +862,19 @@ function headMenu(head)
 		end
 		W.ShowMenu(head, rows, { minWidth = 140, short = true, point = "TOPLEFT", relPoint = "BOTTOMLEFT" })
 	end }
-	if Cat.CanHide(k) then
-		items[#items + 1] = { text = "Hide group", tip = "Its items go to the next group that fits, or Other. Show it again from the bags' menu.",
-			onClick = function() db.hidden[k] = true; rethink() end }
-	end
 	local pins = Cat.Pins(k)
 	if pins > 0 then
 		items[#items + 1] = { text = ("Unpin %d item%s"):format(pins, pins == 1 and "" or "s"), onClick = function()
-			for id, to in pairs(db.pins) do if to == k then db.pins[id] = nil end end
+			Cat.Unpin(k)
 			rethink()
 		end }
 	end
-	if Cat.IsCustom(k) then
-		items[#items + 1] = { text = "Delete group", color = "danger", onClick = function()
-			W.Modal({ title = "Delete " .. Cat.Name(k) .. "?", text = "Its items go back to the built-in groups.", action = "Delete", danger = true,
-				onAccept = function() Cat.Remove(k); rethink() end })
-		end }
+	-- Any group but Other and Empty (asked first: ns.AskDeleteGroup, BagGroups.lua); a built-in one can be restored.
+	if Cat.CanDelete(k) then
+		items[#items + 1] = { text = "Delete group", color = "danger", onClick = function() ns.AskDeleteGroup(k) end }
 	end
 	items[#items + 1] = { separator = true }
-	items[#items + 1] = { text = "New group...", icon = "plus", onClick = function() editGroup() end }
+	items[#items + 1] = { text = "New group...", icon = "plus", onClick = function() ns.ShowBagGroups(nil, true) end }
 	W.ShowMenu(head, items, { minWidth = 180, short = true, point = "TOPLEFT", relPoint = "BOTTOMLEFT" })
 end
 
@@ -871,12 +895,14 @@ local function menu()
 				ns.BagsRefresh()
 			end }
 		if db.view == "categories" then
-			items[#items + 1] = { text = "New group...", icon = "plus", tip = "A group of your own, filled by a search.", onClick = function() editGroup() end }
+			items[#items + 1] = { text = "Manage groups...", icon = "layers", tip = "Every group: its name, colour, place and the items listed in it, in the Bag groups window.",
+				onClick = function() ns.ShowBagGroups() end }
+			items[#items + 1] = { text = "New group...", icon = "plus", tip = "A group of your own, filled by its items list and a search.", onClick = function() ns.ShowBagGroups(nil, true) end }
 			local first = true
 			for _, k in ipairs(Cat.Order()) do
 				if Cat.Hidden(k) then
-					if first then items[#items + 1] = { text = "Hidden groups", heading = true, disabled = true }; first = false end
-					items[#items + 1] = { text = "Show " .. Cat.Name(k), onClick = function() db.hidden[k] = nil; rethink() end }
+					if first then items[#items + 1] = { text = "Deleted groups", heading = true, disabled = true }; first = false end
+					items[#items + 1] = { text = "Restore " .. Cat.Name(k), onClick = function() Cat.Restore(k); rethink() end }
 				end
 			end
 		end
@@ -1011,7 +1037,7 @@ local function wire(v)
 				end
 			end
 		end
-		if v.key == "main" then ungap() end
+		if v.key == "main" then sorting.Stop(); ungap() end
 		-- The client's one search is the bank's too: ours ends only what it set.
 		if v.search and v.search:GetText() ~= "" then
 			v.search:SetText("")
@@ -1662,7 +1688,10 @@ function M.Enable()
 	-- Categories: a changed bag is grouped again once the bags settled, out of
 	-- combat (else when it ends), open or not, so a window opened mid-fight
 	-- has its groups; the open window is laid out again only if a slot moved.
-	Polestar.RegisterEvent("BAG_UPDATE", function(_, bag) if bag then dirty[bag] = true end end)
+	Polestar.RegisterEvent("BAG_UPDATE", function(_, bag)
+		if bag then dirty[bag] = true end
+		sorting.Touch()
+	end)
 	local function regrouped()
 		if not ns.Enabled("bags") or ns.BagsDB().view ~= "categories" then return end -- grouped when they are
 		if regroup() and mainOpen() and catView(views.main) then
@@ -1670,11 +1699,19 @@ function M.Enable()
 			restack()
 		end
 	end
-	Polestar.RegisterEvent("BAG_UPDATE_DELAYED", function() ns.AfterCombat(regrouped, "bagsRegroup") end)
+	Polestar.RegisterEvent("BAG_UPDATE_DELAYED", function()
+		sorting.Touch()
+		ns.AfterCombat(regrouped, "bagsRegroup")
+	end)
 	on("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then repaint() end end)
-	-- An equipped item's lock names no slot.
+	-- An equipped item's lock names no slot (bag is its inventory slot): an
+	-- equipped bag picked up or put down greys or clears its strip well.
 	on("ITEM_LOCK_CHANGED", function(bag, slot)
-		local w = slot and laid[bag] and slot <= laid[bag] and wells[bag][slot]
+		if not slot then
+			if views.main and views.main.f:IsShown() and strip:IsShown() then paintStrip() end
+			return
+		end
+		local w = laid[bag] and slot <= laid[bag] and wells[bag][slot]
 		if w then paintSlot(w) end
 	end)
 	on("BAG_UPDATE_COOLDOWN", function()

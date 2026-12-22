@@ -55,6 +55,7 @@ Modules\GroupFinderBrowse.lua
 Modules\GroupFinderWho.lua
 Modules\BagCategories.lua
 Modules\Bags.lua
+Modules\BagGroups.lua
 Modules\LootFeed.lua
 Modules\Tooltips.lua
 Modules\Chat.lua

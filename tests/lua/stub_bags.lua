@@ -142,6 +142,26 @@ function GetInventoryItemTexture(unit, id)
 	if id >= 31 and id <= 35 then return id ~= 34 and 133639 or nil end
 	return invTexture(unit, id)
 end
+-- The equipped bags' moves (the strip): PickupBagFromSlot puts the bag on the cursor and locks it
+-- (stub.invLocked[inv], ITEM_LOCK_CHANGED(inv) as the client: no slot); PutItemInBag / PutItemInBackpack
+-- record where the cursor went (stub.bagPuts) and unlock it. CursorHasItem: the bag cursor, else an earlier stub's.
+stub.invLocked, stub.bagPuts = {}, {}
+function IsInventoryItemLocked(inv) return stub.invLocked[inv] or false end
+local cursorHas = rawget(_G, "CursorHasItem")
+function CursorHasItem() if stub.bagCursor then return true end return cursorHas and cursorHas() or false end
+local function dropped(to)
+	table.insert(stub.bagPuts, to)
+	stub.bagCursor = nil
+	for inv in pairs(stub.invLocked) do stub.invLocked[inv] = nil; stub.fire("ITEM_LOCK_CHANGED", inv) end
+	return true
+end
+function PickupBagFromSlot(inv)
+	stub.bagCursor = { "item", 3000 + inv }
+	stub.invLocked[inv] = true
+	stub.fire("ITEM_LOCK_CHANGED", inv)
+end
+function PutItemInBag(inv) if stub.bagCursor then return dropped(inv) end return false end
+function PutItemInBackpack() if stub.bagCursor then return dropped("backpack") end return false end
 GameTooltip.SetBagItem = GameTooltip.SetBagItem or function(self, bag, slot) self.lines = { "Bag item " .. bag .. "/" .. slot } end
 function SpellCanTargetItem() return stub.targeting or false end
 
