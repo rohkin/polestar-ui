@@ -232,12 +232,23 @@ foot 8 over it). Physical and Caster: buff icons -95, resource -140, Essential
 -183, Utility -231. Tank: resource -170, Utility -202, Essential -250, swing
 timers from -291, cast bar -368, its buff icons under the pet (top right at
 -135, -143: the column under the player holds no more). Healer: buff icons -48,
-resource -84 (over the party row), cast bar -273, Utility -311, Essential -359.
+resource -84 (over the party row and the raid block, both topped at -100), cast
+bar -306, Utility and Essential side by side under it (tops at -329, Utility's
+right edge 4 left of the middle, Essential's left 4 right of it: stacked,
+Essential reached into the pet bar's place). The raid block is the game's
+columns of 5 (Raid Group Display Type 0) at its least frame size, 72 x 36
+(Edit Mode stores each as the step over its least: 0), anchored by its top at
+the middle so the container, which shrinks to its groups, stays centred: 40
+players 576 wide, between the player's and the target's frames, foot about
+-292. "Use Horizontal Groups" is read for the party alone (the raid reads its
+display type), so the raid entry does not set it. Its hidden swing timers at
+x 420, under the target frame.
 Minimal: buff icons -60 (over the focus row: between the slim frames it stood
 3 from the focus), resource -131, Essential -206 and Utility -254 (8 under the
 frames' feet: wider than the gap between them), swing timers from -285, cast
 bar -342. `layouts-roles` checks every pair of these, the unit frames, the boss
-column, the loot feed and the side blocks for 8 apart (each side block with its
+column, the loot feed, the side blocks and Healer's raid block (8 x 72 by
+12 + 5 x 36) for 8 apart (each side block with its
 strip as one piece: the strip's 4 under it is the player's choice).
 
 `ns.SuggestedLayout()`: the preset for the player's class and specialization,

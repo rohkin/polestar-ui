@@ -160,7 +160,7 @@ end
 -- bars 330x63, swing timers 213x15, the pet bar 318x30, the cast bar 208 wide from 5.5 over its centre to 14.5
 -- under (times its Bar Size), the boss column 200x190, the loot feed 300x200, the unit frames at their sizes.
 local W2, H2 = 2101 / 2, 1182 / 2
-local SIGN = { CENTER = { 0, 0 }, TOPRIGHT = { 1, 1 }, BOTTOMRIGHT = { 1, -1 }, BOTTOM = { 0, -1 }, RIGHT = { 1, 0 }, LEFT = { -1, 0 } }
+local SIGN = { CENTER = { 0, 0 }, TOP = { 0, 1 }, TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMRIGHT = { 1, -1 }, BOTTOM = { 0, -1 }, RIGHT = { 1, 0 }, LEFT = { -1, 0 } }
 local DIM = { PersonalResourceDisplay = { 200, 15 }, Essential = { 290, 50 }, Utility = { 198, 30 }, BuffIcon = { 204, 40 },
 	BuffBar = { 330, 63 }, MainHand = { 213, 15 }, OffHand = { 213, 15 }, Ranged = { 213, 15 }, PetActionBar = { 318, 30 } }
 -- -> left, bottom, right, top off the screen's centre.
@@ -201,6 +201,13 @@ for _, p in ipairs(ns.LAYOUTS) do
 			assert(top - 23 + H2 >= 20, ("%s: %s's foot under the bottom row's (%.1f up)"):format(p.key, b[2], top - 23 + H2))
 			add(b[1] .. "+" .. b[2], { math.min(r[1], x), top - 23, math.max(r[3], x + 281), r[4] })
 		end
+	end
+	-- Last (the checks below read the others by index): Healer's raid block under the character: 8 columns of 5 at the least frame size (72 x 36, stored
+	-- as 0), a group title (~12) over each, centred by its top.
+	if p.key == "healer" then
+		local r = entry(p, "UnitFrame", "Raid")
+		assert(r[3] == "TOP" and r[8].RaidGroupDisplayType == 0 and r[8].FrameWidth == 0 and r[8].FrameHeight == 0, "healer: raid block settings")
+		add("raid", box(r[3], r[5], r[6], r[7], 8 * 72, 12 + 5 * 36))
 	end
 	-- The three swing timers are one piece (3 apart, Modern's).
 	local SWING = { MainHand = true, OffHand = true, Ranged = true }

@@ -7,6 +7,7 @@
 - Bags: the built-in groups are fully editable: change the rule that fills each one (in the search syntax, with Reset; an empty rule keeps only the items you list), or delete any of them but Other and Empty, their items going to the next group that fits. "Remove built-in groups" in the Bag groups window's menu leaves only your own; deleted groups come back from "Restore" there or "Deleted groups" in the bags' menu. "Hide group" is now "Delete group".
 - Bags: the bag strip works as the game's bag slots: drag a bag off to move or take it off, drop a bag on a slot to equip it or an item to put it in; a bag being moved shows grey.
 - Names show with their surname, as the game shows them: unit frames, nameplates, unit tooltips and their "Target:" line, and your name in the Character, Bags and Social windows (your own frame drops it when the game is set not to show it).
+- Healer layout: raid frames now sit in one block under your character, between your frame and the target's: the game's groups side by side at its smallest frame size, so all 40 fit without covering the target frame or the cast bar. The cast bar sits under them and the cooldowns side by side under it. Pick the Healer layout again to get it.
 
 ## 0.4.0
 

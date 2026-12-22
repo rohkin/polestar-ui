@@ -277,18 +277,25 @@ local PRESETS = {
 		places = dpsPlaces,
 		sizes = {} },
 	{ key = "healer", label = "Healer",
-		help = "The game's raid-style party and raid frames in a row under your character, your frame and the target's out to the sides.",
+		help = "The game's raid-style party in a row under your character and the raid frames in a block there, your frame and the target's out to the sides.",
 		systems = swings(common(join({
-			-- Over the party row (its top 100 under the middle); under it the cast bar, Utility and
-			-- Essential, the last 8 over the pet bar.
+			-- Over the party row and the raid block (their tops 100 under the middle). The raid as
+			-- the game's columns of 5 at its least frame size (72 x 36: Edit Mode stores each as the
+			-- step over its least, 0), centred by its top (the container shrinks to its groups):
+			-- 8 groups 576 wide, between your frame and the target's, foot 292 under the middle.
+			-- ("Use Horizontal Groups" is the party's alone: the raid reads its display type.)
+			-- Under it the cast bar (8 below), then Utility and Essential side by side, tops level
+			-- 8 under our cast bar (20 high: stacked, Essential would reach into the pet bar's place).
 			C("PersonalResourceDisplay", false, 0, -84),
 			C("CooldownViewer", "BuffIcon", 0, -48),
-			C("CastBar", false, 0, -273, { LockToPlayerFrame = 0 }),
-			C("CooldownViewer", "Utility", 0, -311),
-			C("CooldownViewer", "Essential", 0, -359),
-			S("UnitFrame", "Raid", "TOPLEFT", "UIParent", "CENTER", -250, -100, { UseHorizontalGroups = 1 }),
-		-- No swing timers (beside the cast bar they read as one more bar to watch; a wand's ticks for nothing).
-		}, healerUnits)), 380, -273, "Hidden"),
+			S("UnitFrame", "Raid", "TOP", "UIParent", "CENTER", 0, -100,
+				{ RaidGroupDisplayType = 0, FrameWidth = 0, FrameHeight = 0 }),
+			C("CastBar", false, 0, -306, { LockToPlayerFrame = 0 }),
+			S("CooldownViewer", "Utility", "TOPRIGHT", "UIParent", "CENTER", -4, -329),
+			S("CooldownViewer", "Essential", "TOPLEFT", "UIParent", "CENTER", 4, -329),
+		-- No swing timers (beside the cast bar they read as one more bar to watch; a wand's ticks for nothing);
+		-- their hidden place under the target frame, clear of Essential.
+		}, healerUnits)), 420, -273, "Hidden"),
 		places = healerPlaces,
 		sizes = {} },
 	{ key = "minimal", label = "Minimal",
