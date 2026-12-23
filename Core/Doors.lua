@@ -125,7 +125,71 @@ local function microDoor(module, micro, o)
 	o:SetShown(on)
 end
 
+-- The micro buttons say nothing we may hook when they move, hide or go grey
+-- (the vehicle bar taking the menu, a bar addon, a guild service down), so one
+-- driver looks each frame, out of combat, and places the overlays only when
+-- something changed. It reads the least that shows any change: whether each
+-- button shows and is enabled, the first and last door's rect (they share the
+-- bar: a move, a scale, another order or a button more or less shifts one of
+-- the two) and the first's scale and layer. All are placed again on DUE and
+-- ns.Switch too, and each frame while Edit Mode is open.
+local DUE = { "PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
 local microDoors, microDriver = {}
+local due, editing = true, false
+local ax, ay, aw, ah, ascale, astrata, alevel, zx, zy, zw, zh -- the first door's (a) and the last's (z), as last read
+local function microMoved()
+	local moved, any = false, false
+	for i = 1, #microDoors do
+		local d = microDoors[i]
+		local micro = d.micro
+		local visible, enabled = micro:IsVisible(), micro:IsEnabled()
+		any = any or visible
+		if visible ~= d.visible or enabled ~= d.enabled then
+			d.visible, d.enabled = visible, enabled
+			moved = true
+		end
+	end
+	if not any then return moved end -- no overlay shows
+	local a, z = microDoors[1].micro, microDoors[#microDoors].micro
+	local x, y, w, h = a:GetRect()
+	local scale, strata, level = a:GetEffectiveScale(), a:GetFrameStrata(), a:GetFrameLevel()
+	if x ~= ax or y ~= ay or w ~= aw or h ~= ah or scale ~= ascale or strata ~= astrata or level ~= alevel then
+		ax, ay, aw, ah, ascale, astrata, alevel = x, y, w, h, scale, strata, level
+		moved = true
+	end
+	x, y, w, h = z:GetRect()
+	if x ~= zx or y ~= zy or w ~= zw or h ~= zh then
+		zx, zy, zw, zh = x, y, w, h
+		moved = true
+	end
+	return moved
+end
+
+local function microTick()
+	if microMoved() then due = true end
+	-- A secure button cannot be shown or moved in combat: kept due.
+	if not (due or editing) or InCombatLockdown() then return end
+	due = false
+	for _, d in ipairs(microDoors) do microDoor(d.module, d.micro, d.o) end
+end
+
+local function placeDoors() due = true end
+
+local function startMicroDriver()
+	microDriver = CreateFrame("Frame", nil, UIParent)
+	if not InCombatLockdown() then microDriver:SetScript("OnUpdate", microTick) end
+	for _, e in ipairs(DUE) do Polestar.RegisterEvent(e, placeDoors) end
+	-- Nothing runs in a fight; what changed in it is placed as it ends.
+	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() microDriver:SetScript("OnUpdate", nil) end)
+	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+		due = true
+		microDriver:SetScript("OnUpdate", microTick)
+	end)
+	EventRegistry:RegisterCallback("EditMode.Enter", function() editing = true end, microDriver)
+	EventRegistry:RegisterCallback("EditMode.Exit", function() editing, due = false, true end, microDriver)
+	hooksecurefunc(ns, "Switch", placeDoors) -- a door's module on or off
+end
+
 function ns.Doors(module, name, actions, micro, onMicro)
 	for action, fn in pairs(actions) do
 		local b = CreateFrame("Button", "PolestarUI" .. name .. action, UIParent)
@@ -160,13 +224,8 @@ function ns.Doors(module, name, actions, micro, onMicro)
 	microDoors[#microDoors + 1] = { module = module, micro = micro, o = o }
 	-- Hovering it is hovering the micro menu (its "On hover only" fade, Fader.lua).
 	if ns.Fader then ns.Fader.Link(o, "micromenu") end
-	if microDriver then return end
-	-- One driver for every door: no hook tells us the micro bar moved (Edit Mode, the bar's layout).
-	microDriver = CreateFrame("Frame", nil, UIParent)
-	microDriver:SetScript("OnUpdate", function()
-		if InCombatLockdown() then return end
-		for _, d in ipairs(microDoors) do microDoor(d.module, d.micro, d.o) end
-	end)
+	due = true
+	if not microDriver then startMicroDriver() end
 end
 
 -- An NPC window (docs/DESIGN.md, "NPC windows: how they open"): the stock

@@ -95,7 +95,7 @@ Do not read whole: `grep -n "ns.TopNav" docs/api.md` (or `"H.Bar("`) lands on th
 - `ns.Switch(key, on, quiet?)`: window Polestar's or the game's, live (not in combat); `reloadOff` modules wait for /reload; `quiet`: no chat line. `ns.SetModule(key, v, quiet?)` (Settings.lua): as a settings toggle (nil: back to the default); `ns.ModuleHelp(key)`, `ns.ModuleTab(key)` ("Windows"/"HUD"): a module switch's help and tab, shared by Settings.lua and Setup.lua.
 - `ns.WindowMenu(f, key, options?)`: the "..." menu left of Close: `options` (menu items, or `function(button)` returning them) first, "Settings…" (`ns.ShowSettings`, our page in Polestar's settings), a divider, then "Use game window"; sets `m.psFrame`, `f.psMenu`, and the title (`ns.WindowTitle`: `ns.LABELS[key]`, "World map", "Quest"). A window has no other Options button.
 - Slash: `/pui` opens settings (the page subtitle shows the version), `/pui setup` the setup page, `/pui help` lists windows and commands, `/pui <key> [on|off]`, `/pui dock on|off`, `/pui move`, `/pui lock`.
-- `ns.WatchStock()`: starts the "Polestar" button over a shown stock window whose module is off (it stops itself when none is); exists from login; returns the watcher frame.
+- `ns.WatchStock()`: lists the windows whose module is off and watches them for the "Polestar" button over a shown stock window (out of combat only; nothing runs when none is off); login and `ns.Switch` call it, so must anything else that changes `ns.Enabled` for a window; returns the watcher frame.
 
 ## Movers.lua
 
@@ -144,7 +144,8 @@ HUD kit (`ns.HUD`, `H` below; takes secret values, follows every scheme and skin
 
 ## Modules/ActionBars.lua
 
-- `ns.ButtonLook` (`Modules/ActionBars.lua`): `{paint(b, shown, lit?, isEmpty?), tick(b)}`, the action button look for other stock item buttons (the bag bar), whatever the module's switch.
+- `ns.ButtonLook` (`Modules/ActionBars.lua`): `{paint(b, shown, lit?, isEmpty?), press(b), tick(b)}`, the action button look for other stock item buttons (the bag bar), whatever the module's switch; the caller's driver calls `press` each frame (the pressed state has no event) and `tick` when anything else may have changed. Dev only (`tools/live/states.lua`): `state(b, name, on, sec?)` shows or hides our picture of a state (`casting` for `sec`, `interrupted`, `placing`, `proc`, `attack`, `success`, `ready`, `equipped`, `auto`, `autoOn`, `new`, `find`, `locked`) on a dressed button; false when it is not.
+- `ns.ButtonStates` (`Modules/ActionStates.lua`): the states the game draws over an action button, for `Modules/ActionBars.lua` alone: `Dress(b, look, on, mark)`, `Read(b, look)` and `Flags(b, look)` (on its signals), `Edge(look, force?)` (the button's one edge), `Watch(looks, mark)` (the post-hooks), `Retime()`, `LockTurned(slot)`, `Force(...)` (`ns.ButtonLook.state`).
 
 ## Modules/Bags.lua
 
@@ -152,7 +153,7 @@ HUD kit (`ns.HUD`, `H` below; takes secret values, follows every scheme and skin
 
 ## Modules/CastBars.lua
 
-- `ns.CastLook` (`Modules/CastBars.lua`): the cast bar look on another stock CastingBarMixin bar: `.dress(bar)`, `.paint(bar, {unit, shield?})`, `.undress(bar)`; dress fades BorderShield, Spark, Icon, Text (not ImportantCastIndicator/CastTargetIndicator).
+- `ns.CastLook` (`Modules/CastBars.lua`): the cast bar look on another stock CastingBarMixin bar: `.dress(bar, o?)`, `.paint(bar, spec)` each frame it shows (full only after a change; spec, one kept table: `{unit, shield?, before?(bar, l, unit)}`), `.touch(bar)` (full paint next frame: on each of `.EVENTS` for its unit), `.fail(bar, word)`, `.undress(bar)`; dress fades BorderShield, Spark, Icon, Text (not ImportantCastIndicator/CastTargetIndicator).
 
 ## Modules/Fader.lua
 

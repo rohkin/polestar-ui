@@ -55,7 +55,7 @@ local looks = setmetatable({}, { __mode = "k" }) -- pooled UnitFrame -> our text
 local owners = setmetatable({}, { __mode = "k" }) -- the game's health bar -> its UnitFrame (ours on it)
 local auraLooks = setmetatable({}, { __mode = "k" }) -- pooled aura item -> ours on it
 local casting = setmetatable({}, { __mode = "k" }) -- UnitFrame -> true while its cast bar may show
-local castLooks = setmetatable({}, { __mode = "k" }) -- stock cast bar -> CastLook's pieces on it
+local castSpecs = setmetatable({}, { __mode = "k" }) -- stock cast bar (dressed) -> what CastLook.paint takes for it
 local pending = setmetatable({}, { __mode = "k" }) -- UnitFrame -> true: aura items to dress next frame
 local stockFaces = {}
 local driver, started
@@ -358,9 +358,11 @@ end
 -- while the game shows its target name (the game's faded). Shown states
 -- are read through ns.Clean: secret, ours stays off and the textMuted fill
 -- (CastLook) still marks the shield. The name and icon only where the
--- game's options show them.
+-- game's options show them. The game writes all it reads here on a cast
+-- event or an option's change, so it runs with CastLook's full paints
+-- (spec.before) and when a plate is dressed, not each frame.
 local shields = setmetatable({}, { __mode = "k" }) -- stock cast bar -> our shield texture
-local function afterCast(cb, l, unit)
+local function castState(cb, l, unit)
 	local game = rawget(cb, "BorderShield")
 	local s = shields[cb]
 	if not s then
@@ -372,9 +374,10 @@ local function afterCast(cb, l, unit)
 	end
 	local icon = opt("castIcon") and bit("nameplateCastBarDisplay", 2)
 	s:SetShown(icon and game ~= nil and ns.Clean(game:IsShown()) == true)
-	if not bit("nameplateCastBarDisplay", 1) then l.name:SetText("") end
-	-- The game's fill (its colour writes its alpha) and highlights, under ours
-	-- and round it, faded each frame; a highlight the game shows tints our hairline.
+	l.noIcon, l.noName = not icon, not bit("nameplateCastBarDisplay", 1)
+	-- The game's fill (its colour, set with each of those events, writes its
+	-- alpha) and highlights, under ours and round it, faded; a highlight the
+	-- game shows tints our hairline.
 	local fill = cb:GetStatusBarTexture()
 	if fill then fill:SetAlpha(0) end
 	local tint
@@ -385,20 +388,16 @@ local function afterCast(cb, l, unit)
 			if not tint and ns.Clean(t:IsShown()) == true then tint = h[2] end
 		end
 	end
-	if tint then
-		local r, g, b = Theme.Color(tint)
-		H.PaintTint(l.edges, true, LOOK, r, g, b, 1)
-	end
+	l.tint, l.taken = tint, false
 	local target = rawget(cb, "CastTargetNameText")
 	if target then
 		target:SetAlpha(0)
 		local show = unit and ns.Clean(target:IsShown()) and UnitSpellTargetName
 			and ns.Clean(UnitShouldDisplaySpellTargetName and UnitShouldDisplaySpellTargetName(unit)) ~= false
-		if show then l.time:SetFormattedText("%s", UnitSpellTargetName(unit) or "") end
-	end
-	if not icon then
-		l.icon:Hide()
-		ns.PaintHairlines(l.iconEdges, false, 0, 0, 0, 0)
+		if show then
+			l.taken = true
+			l.time:SetFormattedText("%s", UnitSpellTargetName(unit) or "")
+		end
 	end
 end
 
@@ -419,21 +418,35 @@ local function dressCast(uf, shown)
 	local o = castLayout()
 	local l = CL.dress(cb, o)
 	if l then
-		castLooks[cb] = l
-		afterCast(cb, l, rawget(uf, "unit"))
+		local unit = rawget(uf, "unit")
+		local spec = castSpecs[cb]
+		if not spec then
+			spec = { shield = true, before = castState, flash = rawget(cb, "ImportantCastIndicator") }
+			castSpecs[cb] = spec
+		end
+		spec.unit = unit
+		castState(cb, l, unit)
 		casting[uf] = true
 	end
 end
 
+-- Each frame a plate's cast bar shows. The important-cast highlight is faded
+-- every frame: the game's ImportantCastFlashAnim (a looping Alpha animation)
+-- writes its alpha.
 local function paintCast(uf)
-	local CL, cb, unit = ns.CastLook, castBar(uf), rawget(uf, "unit")
-	if not (CL and cb and unit and cb:IsVisible()) then
+	local cb, unit = castBar(uf), rawget(uf, "unit")
+	if not (cb and unit and cb:IsVisible()) then
 		casting[uf] = nil
 		return
 	end
-	CL.paint(cb, { unit = unit, shield = true })
-	local l = castLooks[cb]
-	if l then afterCast(cb, l, unit) end
+	local spec = castSpecs[cb]
+	if not spec then return end
+	if spec.unit ~= unit then
+		spec.unit = unit
+		ns.CastLook.touch(cb)
+	end
+	if spec.flash then spec.flash:SetAlpha(0) end
+	ns.CastLook.paint(cb, spec)
 end
 
 ---------------------------------------------------------------------------
@@ -538,6 +551,14 @@ local function update()
 	end
 end
 
+-- The cast bars that show, painted in full again.
+local function touchCasts()
+	for uf in pairs(casting) do
+		local cb = castBar(uf)
+		if cb then ns.CastLook.touch(cb) end
+	end
+end
+
 local HEALTH_EVENTS = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true, UNIT_HEAL_PREDICTION = true, UNIT_ABSORB_AMOUNT_CHANGED = true,
 	UNIT_HEAL_ABSORB_AMOUNT_CHANGED = true }
 local function plateUnit(unit) return type(unit) == "string" and unit:sub(1, 9) == "nameplate" end
@@ -561,7 +582,11 @@ local function onEvent(_, event, unit)
 				local uf = frameOf(plate)
 				if uf then dressPlate(uf, true) end
 			end
+		elseif unit == "nameplateCastBarDisplay" then
+			touchCasts()
 		end
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		touchCasts() -- the game's cast bars start their casts again
 	elseif plateUnit(unit) then
 		local uf = frameOf(C_NamePlate.GetNamePlateForUnit(unit))
 		if not uf then return end
@@ -572,11 +597,15 @@ local function onEvent(_, event, unit)
 			pending[uf] = true
 		elseif event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
 			if l then colour(uf, l) end
-		elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+		else -- one of CastLook.EVENTS
 			local cb = castBar(uf)
-			if cb and ns.CastLook then ns.CastLook.fail(cb, event == "UNIT_SPELLCAST_FAILED" and (FAILED or "Failed") or (INTERRUPTED or "Interrupted")) end
-		else
-			casting[uf] = true
+			if not cb then return end
+			if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+				ns.CastLook.fail(cb, event == "UNIT_SPELLCAST_FAILED" and (FAILED or "Failed") or (INTERRUPTED or "Interrupted"))
+			else
+				ns.CastLook.touch(cb)
+				casting[uf] = true
+			end
 		end
 	end
 end
@@ -628,10 +657,10 @@ function M.Enable()
 	driver = CreateFrame("Frame", nil, UIParent)
 	for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "CVAR_UPDATE", "UNIT_AURA",
 		"UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION",
-		"UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED",
-		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
+		"UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
 		driver:RegisterEvent(e)
 	end
+	for _, e in ipairs(ns.CastLook.EVENTS) do driver:RegisterEvent(e) end
 	driver:SetScript("OnEvent", onEvent)
 	driver:SetScript("OnUpdate", update)
 	-- After the game colours a bar, names a plate or lays out its level badge

@@ -19,6 +19,9 @@
 --   stub.cast(unit, { name, time, elapsed, channel = true, empower = true, locked = true })
 --   stub.interruptCast(unit)   stub.finishCast(unit)
 --   stub.failCast(unit, other) other: another spell failed (a key pressed mid-cast); the game ignores it
+--   stub.delayCast(unit, sec)   a pushback, or a channel cut short (sec below 0)
+--   stub.lockCast(unit, locked)   the cast can no longer be interrupted, or can again
+--   stub.clientCalls(fn)   how many calls the addons make into the client while fn runs
 --   stub.editCastBar({ lock = bool, time = bool })   Edit Mode: Lock to Player Frame, Show Cast Time
 
 require("stub_editmode")
@@ -36,18 +39,21 @@ local function wrap(unit, v) if secretFor(unit) then return stub.secret(v) end r
 function UnitCastingInfo(unit)
 	local c = stub.casts[unit]
 	if not c or c.channel or c.empower then return nil end
-	return wrap(unit, c.name), wrap(unit, c.name), wrap(unit, 136116), wrap(unit, 0), wrap(unit, c.time * 1000), false, wrap(unit, "cast-1"),
+	return wrap(unit, c.name), wrap(unit, c.name), wrap(unit, c.icon or 136116), wrap(unit, 0), wrap(unit, c.time * 1000), false, wrap(unit, "cast-1"),
 		wrap(unit, c.locked == true), wrap(unit, 133)
 end
 function UnitChannelInfo(unit)
 	local c = stub.casts[unit]
 	if not c or not (c.channel or c.empower) then return nil end
-	return wrap(unit, c.name), wrap(unit, c.name), wrap(unit, 136116), wrap(unit, 0), wrap(unit, c.time * 1000), false, wrap(unit, c.locked == true),
+	return wrap(unit, c.name), wrap(unit, c.name), wrap(unit, c.icon or 136116), wrap(unit, 0), wrap(unit, c.time * 1000), false, wrap(unit, c.locked == true),
 		wrap(unit, 133), c.empower == true, c.empower and 3 or 0
 end
--- A cast's duration object: its numbers are secret, whoever casts.
+-- A cast's duration object: its numbers are secret, whoever casts. It holds
+-- the time span the cast had when it was asked for (a delay later is not in
+-- it) and counts down by itself (`elapsed` is the clock here).
 local function duration(c)
-	return { GetRemainingDuration = function() return stub.secret(c.channel and (c.elapsed or c.time) or c.time - (c.elapsed or 0)) end }
+	local shift = c.shift or 0
+	return { GetRemainingDuration = function() return stub.secret((c.channel and (c.elapsed or c.time) or c.time - (c.elapsed or 0)) + shift) end }
 end
 function UnitCastingDuration(unit)
 	local c = stub.casts[unit]
@@ -183,6 +189,16 @@ end
 
 -- CastingBarMixin:OnEvent, as the game's code.
 local function onEvent(bar, event, unit, other)
+	-- TargetSpellBarMixin: another target's (focus's) cast is taken over, with no cast event.
+	if event == bar.updateEvent then
+		unit = bar.unit
+		local c = stub.casts[unit]
+		if not c then
+			bar.casting, bar.channeling = nil, nil
+			return bar:Hide()
+		end
+		event = c.channel and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START"
+	end
 	if unit ~= bar.unit then return end
 	local c = stub.casts[unit]
 	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_EMPOWER_START" then
@@ -211,6 +227,12 @@ local function onEvent(bar, event, unit, other)
 		bar.Spark:Hide()
 		stub.casts[unit] = nil
 		castTime(bar, nil)
+	elseif event == "UNIT_SPELLCAST_DELAYED" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
+		bar:SetMinMaxValues(0, c.time + c.shift)
+	elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" or event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
+		if not (bar.casting or bar.channeling) then return end
+		fillType(bar, c.locked and "uninterruptable" or "standard")
+		bar.BorderShield:SetShown(bar.showShield and c.locked == true)
 	elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
 		if not bar.channeling then bar:SetValue(select(2, bar:GetMinMaxValues())) end
 		bar.casting, bar.channeling, bar.reverseChanneling = nil, nil, nil
@@ -228,9 +250,13 @@ target:SetPoint("TOPLEFT", TargetFrame, "BOTTOMLEFT", 43, 5)
 local focus = castBar("FocusFrameSpellBar", FocusFrame, "focus", true)
 focus:SetPoint("TOPLEFT", FocusFrame, "BOTTOMLEFT", 43, 5)
 
+target.updateEvent, focus.updateEvent = "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED"
+
 for _, bar in pairs(bars) do
+	if bar.updateEvent then bar:RegisterEvent(bar.updateEvent) end
 	for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_EMPOWER_START", "UNIT_SPELLCAST_INTERRUPTED",
-		"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+		"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_DELAYED",
+		"UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
 		bar:RegisterEvent(e)
 	end
 	bar:SetScript("OnEvent", onEvent)
@@ -250,6 +276,29 @@ function stub.failCast(unit, other) stub.fire("UNIT_SPELLCAST_FAILED", unit, oth
 function stub.finishCast(unit)
 	local c = stub.casts[unit]
 	stub.fire(c and c.channel and "UNIT_SPELLCAST_CHANNEL_STOP" or "UNIT_SPELLCAST_STOP", unit)
+end
+
+function stub.delayCast(unit, sec)
+	local c = stub.casts[unit]
+	c.shift = (c.shift or 0) + sec
+	stub.fire(c.channel and "UNIT_SPELLCAST_CHANNEL_UPDATE" or "UNIT_SPELLCAST_DELAYED", unit)
+end
+function stub.lockCast(unit, locked)
+	stub.casts[unit].locked = locked
+	stub.fire(locked and "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" or "UNIT_SPELLCAST_INTERRUPTIBLE", unit)
+end
+
+-- How many calls the addons' code makes into the client (the stub's API) while
+-- fn runs; one the stub wraps (a guard, a secret) may count twice.
+function stub.clientCalls(fn)
+	local n, addon = 0, stub.addonSources
+	debug.sethook(function()
+		local to, from = debug.getinfo(2, "Sn"), debug.getinfo(3, "S")
+		if to.what ~= "C" and to.namewhat ~= "metamethod" and not addon[to.source] and from and addon[from.source] then n = n + 1 end
+	end, "c")
+	fn()
+	debug.sethook()
+	return n
 end
 
 -- Edit Mode's cast bar settings (EditModeCastBarSystemMixin): Lock to Player

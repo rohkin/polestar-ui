@@ -109,8 +109,8 @@ menus and chat bubbles.
   docked tabs, so nothing of ours on a docked window may reach above its ground,
   or it covers them. A window pulled off the dock gets the same header on
   itself (`float`, made the first time it floats; its tab, MEDIUM strata,
-  sits above it), hidden again when it is docked: the driver sees `isDocked`
-  change. Its tab's label, wash and underline are moved onto that header as a
+  sits above it), hidden again when it is docked (`FCFDock_UpdateTabs`,
+  the driver below). Its tab's label, wash and underline are moved onto that header as a
   dynamic docked tab's are (in game the tab sat some 2px above the ground).
   The first window never floats (the dock's header is its own). On a side with no strip the
   ground reaches past the text as a floating window's does (`PAD`, 6 past the stock ground: 8
@@ -311,6 +311,20 @@ menus and chat bubbles.
   and icon are one atlas the game cross-fades); the chat's popups
   (`StaticPopup`, shared with secure dialogs) and the chat settings window
   (`ChatConfigFrame`).
+- **Driver** (`pass`, `changed` in `Modules/Chat.lua`): the full pass runs
+  only while something eases, is warm or is pressed, and `LINGER` (0.3 s)
+  after a signal; every path that changes what it draws must call `touch()`.
+  Signals: `FCF_FadeInChatFrame`/`FCF_FadeOutChatFrame` (the only writers of
+  `hasBeenFaded`), `FCFDock_UpdateTabs` (select, dock, undock),
+  `FCF_SetTabPosition`, `FCFTab_UpdateColors`, the edit boxes'
+  `ChatFrame.OnEditBox*` callbacks, the fight and scale events, the idle
+  clock, our own setters, and an eye (an empty frame of ours) under each
+  window and tab, the social button and the chat menu button for their
+  showing and hiding. At rest one cheap look a frame (`changed`) at what no
+  signal tells: the mouse on a tab, an edit box, the social or copy button;
+  the mouse button (a pressed glyph); "Fade chat when idle"; the alpha
+  above the tabs; the steppers of a scroll bar that shows; the social
+  button's place, toast and friend count. Scene: `chat-fade` counts it.
 - **Switch:** `/pui chat on|off`, live: off gives back every stock piece at
   once (the tabs' own fade too),
   hides the copy button and its menu item, and leaves the saved history

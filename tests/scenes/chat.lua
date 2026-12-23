@@ -86,9 +86,9 @@ local mut = { Polestar.Theme.Color("textDim") }
 assert(select(1, ChatFrame2Tab.Text:GetTextColor()) == mut[1] and ChatFrame2Tab.Text:GetFont() == Polestar.Theme.FontSpec("label"), "the tab label not in Polestar") local function glyph(b, name) for _, x in ipairs({ b:GetRegions() }) do if tostring(x:GetTexture()):find(name) then return x end end end local function faded(b) return b:GetNormalTexture():GetAlpha() == 0 and b:GetPushedTexture():GetAlpha() == 0 and b:GetHighlightTexture():GetAlpha() == 0 end local bar = ChatFrame1.ScrollBar
 assert(faded(ChatFrameMenuButton) and faded(ChatFrameChannelButton) and faded(ChatFrameToggleVoiceMuteButton) and faded(ChatFrame1.ScrollToBottomButton) and faded(ChatFrame1ResizeButton) and bar.Track.Middle:GetAlpha() == 0 and bar.Track.Thumb.Middle:GetAlpha() == 0 and bar.Back.Texture:GetAlpha() == 0, "the side buttons and scroll bar not restyled")
 assert(glyph(ChatFrameMenuButton, "icon%-talk") and glyph(ChatFrame1ResizeButton, "resize") and not glyph(ChatFrameChannelButton, "icon") and ChatFrameChannelButton.Icon.desaturated, "the icons")
-ChatFrameMenuButton:SetButtonState("PUSHED") ChatFrameChannelButton:Disable() stub.advance(0.1)
+stub.press(ChatFrameMenuButton) ChatFrameChannelButton:Disable() stub.advance(0.1)
 assert(select(5, glyph(ChatFrameMenuButton, "icon%-talk"):GetPoint()) == -1, "no press")
-ChatFrameMenuButton:SetButtonState("NORMAL") stub.advance(0.1)
+stub.release(ChatFrameMenuButton) stub.advance(0.1)
 assert(select(5, glyph(ChatFrameMenuButton, "icon%-talk"):GetPoint()) == 0, "still pressed")
 ChatFrameChannelButton:Enable()
 --@ panel

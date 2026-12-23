@@ -104,3 +104,60 @@ assert(ax == 2 and pe.r <= ae.l - 2, "the latency dot sits under the alert dot")
 stub.microNotify(MainMenuMicroButton, false)
 stub.advance(0.05)
 assert(corner(ping, MainMenuMicroButton) == 2, "the latency dot does not come back to the corner")
+-- At rest the driver asks one thing a frame (the mouse on the menu); each change repaints from rest in its next frame.
+local function calls(fn) -- widget calls Modules/MicroMenu.lua makes in fn
+	local n, was = 0, {}
+	for k, f in pairs(stub.Methods) do
+		was[k] = f
+		stub.Methods[k] = function(...)
+			if (debug.getinfo(2, "S").source or ""):find("MicroMenu.lua", 1, true) then n = n + 1 end
+			return f(...)
+		end
+	end
+	fn()
+	for k, f in pairs(was) do stub.Methods[k] = f end
+	return n
+end
+local asked, over = 0, rawget(MicroMenu, "IsMouseOver")
+rawset(MicroMenu, "IsMouseOver", function(...) asked = asked + 1 return over(...) end)
+local function frame() stub.advance(0.05) end
+local function rest(why)
+	stub.advance(1.5)
+	asked = 0
+	local n = math.huge -- the least of ten frames: the latency is read in one of them
+	for _ = 1, 10 do n = math.min(n, calls(frame)) end
+	assert(n == 0 and asked == 10, "not at rest " .. why .. ": " .. n .. " calls a frame, " .. asked .. " on the menu")
+end
+local C, S, Q = CollectionsMicroButton, SpellbookMicroButton, QuestLogMicroButton
+local function lit(b) local r = ours(b, "OVERLAY", 7):GetVertexColor() return r ~= br end
+stub.microHover(S, false) stub.microPulse(C, nil) frame()
+assert(not ours(S, "OVERLAY", 5), "the hover wash stays the frame the mouse left")
+rest("without the mouse")
+stub.microHover(S, true) frame() assert(ours(S, "OVERLAY", 5), "no hover wash the frame the mouse is on a button")
+stub.advance(1) stub.microHover(S, false) stub.microHover(TalentMicroButton, true) frame()
+assert(not ours(S, "OVERLAY", 5) and ours(TalentMicroButton, "OVERLAY", 5), "the hover wash not moved to the next button")
+stub.microHover(TalentMicroButton, false) frame() rest("after the mouse left")
+stub.microSetPushed(Q, false) frame() assert(not ours(Q, "OVERLAY", 6), "the accent stays as the game's window closed")
+rest("with it closed")
+stub.microSetPushed(Q, true) frame() assert(ours(Q, "OVERLAY", 6), "no accent as the game's window opened")
+rest("with it open")
+-- Where the game updates its buttons past UpdateMicroButtons: its signal first, then the button.
+EventRegistry:TriggerEvent("PlayerSpellsFrame.TabSet") S:SetButtonState("PUSHED") frame() assert(ours(S, "OVERLAY", 6), "a tab of the talents window not followed")
+rest("on a tab") EventRegistry:TriggerEvent("ProfessionsFrame.Hide") S:SetButtonState("NORMAL") frame() assert(not ours(S, "OVERLAY", 6), "the professions window not followed")
+rest("after it")
+-- The pulse: its border shown a frame after it starts, its alpha each frame, over when it stops or runs out.
+MicroButtonPulse(C) frame() C.FlashBorder:SetAlpha(0.4) C.FlashBorder:Show() frame() assert(lit(C), "a pulse begun a frame late not followed")
+stub.advance(2)
+for _, a in ipairs({ 0.6, 0.9, 0.3 }) do
+	C.FlashBorder:SetAlpha(a) frame()
+	assert(math.abs(ours(C, "OVERLAY", 7):GetVertexColor() - (br + (ar - br) * a)) < 1e-6, "the pulse's alpha not followed at " .. a)
+end
+local n = calls(frame) assert(n <= 12, "a pulse looks at more than its own button: " .. n)
+C.FlashBorder:Hide() frame() assert(not lit(C), "lit after the pulse ran out") -- UIFrameFlashStop at its end, no call of the game's
+rest("after the pulse")
+-- The alert dot moves the latency dot.
+stub.microNotify(MainMenuMicroButton, true) frame() assert(corner(ping, MainMenuMicroButton) > 2, "the latency dot does not make room")
+rest("with an alert") stub.microNotify(MainMenuMicroButton, false) frame() assert(corner(ping, MainMenuMicroButton) == 2, "the latency dot does not come back")
+rawset(MicroMenu, "IsMouseOver", over)
+-- As drawn before.
+stub.microPulse(C, 0.8) stub.microHover(S, true) frame()

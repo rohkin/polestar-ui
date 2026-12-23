@@ -21,19 +21,44 @@ local function lit(b)
 end
 assert(not lit(CharacterBag0Slot), "lit with the bags closed")
 -- The game's hover alpha after a new icon (UpdateTextures).
+stub.advance(0.2)
+stub.fire("BAG_UPDATE", 2) -- ours hears it before the game's handler here
 stub.bagUpdateTextures(CharacterBag1Slot)
 stub.advance(0.05)
 assert(CharacterBag1Slot:GetHighlightTexture():GetAlpha() == 0, "the hover shows again after a new icon")
 -- A new bag in the slot: the game resets the icon's coords; cropped again.
-stub.bagSetTexture(CharacterBag2Slot)
+for _, e in ipairs({ { "PLAYER_EQUIPMENT_CHANGED", 33 }, { "UNIT_INVENTORY_CHANGED", "player" }, { "UPDATE_INVENTORY_ALERTS" }, { "BAG_UPDATE_DELAYED" } }) do
+	stub.fire(unpack(e))
+	stub.bagSetTexture(CharacterBag2Slot)
+	stub.advance(0.05)
+	assert(CharacterBag2Slot.icon:GetTexCoord() == 0.08 and CharacterBag2Slot:GetHighlightTexture():GetAlpha() == 0, e[1] .. ": a new bag's icon is not cropped again, or its hover shows")
+end
+-- An idle frame asks each slot its pressed state, nothing else; a press has no event and lights the next frame.
+stub.advance(0.2)
+local n = stub.countReads(function() stub.advance(0.05) end)
+assert(n.GetButtonState == #stub.bagButtons, "the pressed state is not read each frame")
+for _, k in ipairs({ "GetChecked", "IsVisible", "IsShown", "GetTexCoord", "GetText", "GetVertexColor", "GetAlpha" }) do
+	assert(n[k] == 0, "an idle frame calls " .. k .. " on the slots (" .. n[k] .. ")")
+end
+CharacterBag0Slot:SetButtonState("PUSHED")
 stub.advance(0.05)
-assert(CharacterBag2Slot.icon:GetTexCoord() == 0.08, "a new bag's icon is not cropped again")
+assert(lit(CharacterBag0Slot), "a press is not painted the next frame")
+CharacterBag0Slot:SetButtonState("NORMAL")
+stub.advance(0.05)
+assert(not lit(CharacterBag0Slot), "the press stayed after its end")
 -- Our Bags window: the bar's click opens it, every slot lit.
 stub.RunScript(MainMenuBarBackpackButton, "OnClick", "LeftButton")
 stub.advance(0.1)
 assert(PolestarUIBags:IsShown(), "the backpack's click does not open our bags")
 stub.advance(0.05)
 for _, b in ipairs(stub.bagButtons) do assert(lit(b), b:GetName() .. " is not lit with our bags open") end
+-- Closed and opened again (the window's own OnHide and OnShow say so).
+PolestarUIBags:Hide()
+stub.advance(0.05)
+for _, b in ipairs(stub.bagButtons) do assert(not lit(b), b:GetName() .. " is lit with our bags closed") end
+PolestarUIBags:Show()
+stub.advance(0.05)
+for _, b in ipairs(stub.bagButtons) do assert(lit(b), b:GetName() .. " is not lit with our bags open again") end
 -- A bag slot with no bag (the game's empty-bag art in its icon): that art faded under the empty slot's
 -- star, as on the action bars; a bag put in (BAG_UPDATE_DELAYED) takes it away, taken out brings it back.
 local function star(b)

@@ -22,6 +22,12 @@ assert(P1.Name:GetText() == "Wolf" and not P2:IsShown(), "pet bar: " .. tostring
 -- The party stacks 62 apart with pets shown: a pet hangs 4 under its member, 16 high, and 8 under it to the next.
 assert(select(5, M2:GetPoint(1)) == -(34 + 4 + 16 + 8), "party spaced for its pets: " .. tostring(select(5, M2:GetPoint(1))))
 assert(select(5, P1:GetPoint(1)) == -4 and P1:GetHeight() == 16, "pet not 4 under its member")
+-- Another pet with no gap between: painted on its owner's UNIT_PET.
+stub.units.partypet1.name = "Bear"
+stub.fire("UNIT_PET", "party1")
+assert(P1.Name:GetText() == "Bear", "a member's new pet under the old name")
+stub.units.partypet1.name = "Wolf"
+stub.fire("UNIT_PET", "party1")
 -- The stock pet veiled: its art faded, its mouse off, the frame kept.
 assert(pet:IsShown() and pet.Portrait:GetAlpha() == 0 and pet.HealthBar:GetAlpha() == 0 and not pet:IsMouseEnabled()
 	and not pet.HealthBar:IsMouseMotionEnabled(), "stock party pet veiled")

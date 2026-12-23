@@ -18,12 +18,19 @@ and the tooltips stay the buttons' own scripts.
 - **Button:** as an action button: frame (normal), pushed and hover art
   faded, the icon unmasked (the template's `SquareMask` and the item
   button's rounded `Mask`, which `ItemButtonMixin:PostOnLoad` puts on it:
-  the dark rounded frame in game) and cropped square, cropped again by the
-  driver after `SetItemButtonTexture` resets the coords with a new bag, our ground,
+  the dark rounded frame in game) and cropped square, cropped again
+  after `SetItemButtonTexture` resets the coords with a new bag, our ground,
   edge (Polestar's window border, 2 px at most), shadow and hover wash; the count and the backpack's `FreeSlots` in
   Polestar's `number` face, outlined (the free count's visibility stays the
   `displayFreeBagSlots` setting's). `UpdateTextures` sets the hover's alpha
-  to 0.4 with every icon: the driver fades it again.
+  to 0.4 with every icon: faded again.
+- **Signals:** each frame reads only the slots' pressed state (no event says
+  it). The crop, the hover, the open-bag light and the dividers are looked at
+  on the next `OnUpdate` after an event the game sets the icons on (`EVENTS`
+  in the module, `BAG_UPDATE_DELAYED`, `UNIT_INVENTORY_CHANGED`), a bag window
+  shown or hidden (ours: `OnShow`/`OnHide`, hooked as `Polestar.CloseOnEscape`
+  names it; the game's: `ContainerFrame.OpenBag`/`CloseBag`), a module switched,
+  the bar expanded or shown; each frame only while Edit Mode is open.
 - **Open bags:** `SlotHighlightTexture` faded. Lit (the accent wash and
   hairline): every slot while our Bags window shows (Bags on: the parked
   stock bags never light the game's highlight, bags.md), else the game's own
@@ -31,7 +38,7 @@ and the tooltips stay the buttons' own scripts.
 - **Not changed:** item quality (the stock bar shows none on Forever).
 - **Bar:** `BagsBar.BorderArt` faded; the dividers between slots
   (`useDividers`: frames of `HorizontalDividersPool`/`VerticalDividersPool`,
-  acquired again with each Layout) faded by the driver each frame (in game
+  acquired again with each Layout) faded after each layout (in game
   they were the brown bars left between our squares).
 - **Baganator:** nothing of it touches the bar; its own bag toggles still
   run from the bar's clicks.

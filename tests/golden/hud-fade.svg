@@ -279,7 +279,6 @@
 <image x="811.75" y="1088" width="2.25" height="7.5" preserveAspectRatio="none" opacity="0.24" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAASCAYAAACTvBTGAAAAbUlEQVR4nN3KMQqEQAxA0cASWFhW0EJBsRAUCy0UBAuxEMRGLCysvP89/GHmFAYeTP5ERPTGhQMrJosndh9mDBY3LO7CgrbilxE9GpQWO/erNQpkFiu/5EgQWkwRI8IfX4sBfm7Rj7ixh8pr5gE4JQd3zA24qwAAAABJRU5ErkJggg=="/>
 <image x="814" y="1088" width="6" height="7.5" preserveAspectRatio="none" opacity="0.24" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAASCAYAAACEnoQPAAAAVklEQVR4nO3OMQqAMBBE0RFZEMVCLSzUQhAsrLz/5fwJ2GfTBfLhlcuOJHtx48CMTunZgxMrRrRKzy5smJxfQ7ZjQY9GvuLh4Jz7Fz/mHIbcU2u1EvoApQsCPFuo2/kAAAAASUVORK5CYII="/>
 <rect x="769" y="1043" width="45" height="45" fill="rgb(77,128,217)" fill-opacity="0.4"/>
-<rect x="769" y="1043" width="45" height="45" fill="rgb(0,255,0)" fill-opacity="0.1"/>
 <rect x="769" y="1043" width="45" height="1" fill="rgb(255,255,255)" fill-opacity="0.04"/>
 <rect x="769" y="1087" width="45" height="1" fill="rgb(255,255,255)" fill-opacity="0.04"/>
 <rect x="769" y="1044" width="1" height="43" fill="rgb(255,255,255)" fill-opacity="0.04"/>
@@ -373,6 +372,10 @@
 <rect x="957" y="1087" width="45" height="1" fill="rgb(255,255,255)" fill-opacity="0.04"/>
 <rect x="957" y="1044" width="1" height="43" fill="rgb(255,255,255)" fill-opacity="0.04"/>
 <rect x="1001" y="1044" width="1" height="43" fill="rgb(255,255,255)" fill-opacity="0.04"/>
+<rect x="769" y="1043" width="45" height="1" fill="rgb(107,217,153)" fill-opacity="0.24"/>
+<rect x="769" y="1087" width="45" height="1" fill="rgb(107,217,153)" fill-opacity="0.24"/>
+<rect x="769" y="1044" width="1" height="43" fill="rgb(107,217,153)" fill-opacity="0.24"/>
+<rect x="813" y="1044" width="1" height="43" fill="rgb(107,217,153)" fill-opacity="0.24"/>
 <g transform="translate(476.02 1058.32) scale(0.005859)" fill="rgb(153,153,153)" fill-opacity="0.4" stroke="#000" stroke-opacity="0.38" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1342" x="0"/></g>
 <g transform="translate(520.61 1058.32) scale(0.005859)" fill="rgb(153,153,153)" fill-opacity="0.4" stroke="#000" stroke-opacity="0.38" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1343" x="0"/></g>
 <g transform="translate(567.48 1058.32) scale(0.005859)" fill="rgb(153,153,153)" fill-opacity="0.4" stroke="#000" stroke-opacity="0.38" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1345" x="0"/></g>

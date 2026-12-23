@@ -794,3 +794,33 @@ function stub.applyLayout(layout)
 	for f, p in pairs(layout) do stub.moveSystem(f, p[1], p[2], p[3]) end
 	stub.fire("EDIT_MODE_LAYOUTS_UPDATED")
 end
+
+-- stub.look(frame) -> { path = value }: everything the frame and what hangs
+-- on it hold (shown, alpha, colours, values, texts), secrets revealed; and
+-- stub.lookDiff(a, b) -> the first difference, nil when they look the same.
+local NOT_LOOK = { parent = true, scripts = true, hooks = true, events = true, eventUnits = true, children = true, regions = true, points = true, spec = true }
+function stub.look(frame)
+	local out = {}
+	local function put(path, v, depth)
+		v = stub.reveal(v)
+		if type(v) ~= "table" then
+			if type(v) ~= "function" then out[path] = tostring(v) end
+		elseif rawget(v, "regions") == nil and depth < 4 then -- not another frame or region
+			for k, x in pairs(v) do put(path .. "." .. tostring(k), x, depth + 1) end
+		end
+	end
+	local function walk(o, path)
+		for k, v in pairs(o) do if not NOT_LOOK[k] then put(path .. "." .. tostring(k), v, 0) end end
+		for i, r in ipairs(o.regions or {}) do walk(r, path .. "/r" .. i) end
+		for i, c in ipairs(o.children or {}) do walk(c, path .. "/c" .. i) end
+	end
+	walk(frame, frame.name or "frame")
+	return out
+end
+function stub.lookDiff(a, b)
+	for _, p in ipairs({ { a, b }, { b, a } }) do
+		for k in pairs(p[1]) do
+			if a[k] ~= b[k] then return k .. ": " .. tostring(a[k]) .. " / " .. tostring(b[k]) end
+		end
+	end
+end

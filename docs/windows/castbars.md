@@ -32,9 +32,9 @@ icon on the target's and focus's bars.
 | The fill (its atlas and colour set again for each cast, `UpdateBarFillTexture`) | a flat fill of ours, 20 high | a texture on our frame anchored to the game's fill texture's `TOPLEFT` and `TOPRIGHT`, 20 high (`SetHeight`). Its right edge is the game's, so the cast's progress is never read (cast times are secret, rule 3) | nothing of the stock bar's geometry is read either: `TargetFrameSpellBar:GetHeight()` is secret in combat (900 errors in the client from one compare); the game's fill cannot be faded (`SetStatusBarColor(1, 1, 1)` writes its alpha on every cast): it is under ours |
 | `Background` | a track: `bg` at the unit frames' Background opacity (`H.GroundAlpha`) | a texture filling our frame | |
 | `Border`, `TextBorder`, `DropShadow`, `BorderShield`, the spark's glows (`StandardGlow`, `CraftGlow`, `ChannelShadow`) | faded; Polestar's window border round our frame (`H.PaintEdge`; `o.look` for another module's bar: a nameplate's `H.PLATES`) and its window shadow outside it (`H.Shadow`) | `SetAlpha(0)`: the game only shows, hides and swaps atlases on them | |
-| `Spark` | faded, again on every frame a bar shows | `SetAlpha(0)` | the interrupt animation (`InterruptSparkAnim`, `setToFinalAlpha`) sets it to 1 |
+| `Spark` | faded, again on every frame after a cast ended while the bar still shows | `SetAlpha(0)` | the interrupt animation (`InterruptSparkAnim`, `setToFinalAlpha`) sets it to 1 |
 | `Text` (the name, Interrupted, Failed) | faded; ours inside the bar on the left (`label`, outlined), cut where the time starts | `SetAlpha(0)`; ours from `UnitCastingInfo`/`UnitChannelInfo`'s display name into `SetFormattedText` (secret for another unit: never read; the never-secret `isTradeskill` says there is a cast) | an interrupt shows the game's `INTERRUPTED` or `FAILED`; the game's "interrupted by <name>" is not shown (its text is never read) |
-| `CastTimeText` (the player's) | faded; ours inside the bar on the right (`number`, outlined, "1.3") | `UnitCastingDuration(unit):GetRemainingDuration()` (or `UnitChannelDuration`) into `SetFormattedText("%.1f")`, each frame | always shown on all three, whatever Edit Mode's Show Cast Time says (the user's choice; that setting now only shows the game's own cast time, which is faded); a sample "10.0" in Edit Mode |
+| `CastTimeText` (the player's) | faded; ours inside the bar on the right (`number`, outlined, "1.3") | `UnitCastingDuration(unit):GetRemainingDuration()` (or `UnitChannelDuration`) into `SetFormattedText("%.1f")`, each frame; the duration object is kept from the last full paint (it holds the time span and counts by itself) | always shown on all three, whatever Edit Mode's Show Cast Time says (the user's choice; that setting now only shows the game's own cast time, which is faded); a sample "10.0" in Edit Mode |
 | `Icon` | faded; ours left of the bar, 20 x 20 (the bar's full height), cropped 8%, in a hairline | `SetAlpha(0)`; ours `SetTexture(select(3, UnitCastingInfo(unit)))` (a secret file is taken) | on the target's and focus's bars ours sits exactly where the game's was |
 | `Flash`, the finish effects, the interrupt's outer glow | the game's, untouched: the game animates their alpha | | they are under our frame: covered by the fill, seen faintly through the track |
 | The empowered stages | the game's | while `reverseChanneling`, our track and fill hide, so the stage art shows through our frame; our hairline, icon and name stay over it (outlined, so readable) | no time on an empowered cast |
@@ -49,11 +49,38 @@ colour.
 
 **State.** What the bar is doing is read off the game's own flags
 (`casting`, `channeling`, `reverseChanneling`, `isInEditMode`: plain booleans the game writes, never secret), each
-frame a bar shows, after the game's handlers ran. An interrupt or failure:
+frame a bar shows, after the game's handlers ran (compared with the last
+frame's, `tick`). An interrupt or failure:
 the game tells its own cast's from another spell's (a key pressed mid-cast)
 by the cast id, secret for another unit; ours by the bar: it was casting at
 our last look and, after `UNIT_SPELLCAST_INTERRUPTED` or
 `UNIT_SPELLCAST_FAILED`, no longer is.
+
+**What a frame costs.** A bar is painted in full (`paint`) only after a
+change, on two frames: the second takes in what the game writes after our
+first. A frame with no change (`tick`) makes three calls: the bar's scale,
+the time left, its text (141 calls in the stub before, 5 now). A change is
+seen by:
+| Change | Signal |
+|---|---|
+| a cast, channel or empowered cast starts, ends, completes | the bar's own flags; `UNIT_SPELLCAST_START`, `STOP`, `CHANNEL_START`, `CHANNEL_STOP`, `EMPOWER_START`, `EMPOWER_STOP` (a cast right after another changes no flag) |
+| interrupted, failed | `UNIT_SPELLCAST_INTERRUPTED`, `UNIT_SPELLCAST_FAILED` |
+| delayed, a channel cut short | `UNIT_SPELLCAST_DELAYED`, `CHANNEL_UPDATE`, `EMPOWER_UPDATE`: a new duration object |
+| can be interrupted or not | `UNIT_SPELLCAST_INTERRUPTIBLE`, `NOT_INTERRUPTIBLE` |
+| another target or focus, casting too | `PLAYER_TARGET_CHANGED`, `PLAYER_FOCUS_CHANGED` |
+| a loading screen (the game's bars start their cast again) | `PLAYER_ENTERING_WORLD` |
+| the game shows the bar again with no event | our frame's `OnShow` |
+| theme, look, a colour being dragged | `Theme.OnChanged` (live repaints too), `M.Apply` |
+| Edit Mode's sample | the `isInEditMode` flag |
+
+The cast events are the ones `CastingBarMixin:OnEvent` handles
+(`ns.CastLook.EVENTS`; it ignores `UNIT_SPELLCAST_SUCCEEDED`), on one frame of
+ours per bar with `RegisterUnitEvent`. Our handler only marks the bar
+(`l.due`): it is painted at its next OnUpdate, after the game's handler,
+whichever ran first. Written each frame because nothing signals it: the time
+left; the hairlines when a pixel at the bar's scale changed (Bar Size, a
+nameplate's distance); the `Spark` after a cast ended. While the client does
+not answer for a cast its bar still shows, it is painted in full each frame.
 
 **Edit Mode.** Ours is a child of the bar, so position, Bar Size (the bar's
 scale: ours is 20 of its units) and Lock to Player Frame follow by
@@ -88,7 +115,7 @@ No window, so no "..." menu. Off by default with the gamepad UI.
 a cast (`CastTargetNameText`, where the game shows one).
 
 **Shared:** the nameplates' cast bars wear this look through `ns.CastLook`
-(`dress(bar, o?)`, `paint`, `fail`, `undress`; `o` a smaller fit: height,
+(`dress(bar, o?)`, `paint`, `touch`, `fail`, `undress`, `EVENTS`; `o` a smaller fit: height,
 icon size, texts under the bar, text size), see
 [nameplates.md](nameplates.md).
 
@@ -103,10 +130,12 @@ frame's rect, as the unit frames do).
 **Tests:** `tests/lua/stub_castbars.lua` (the three bars with the templates'
 regions and `CastingBarMixin`'s handling: the fill set again per cast, the
 flags, the spark's alpha after an interrupt, `SetLook`, Edit Mode's Lock to
-Player Frame and Show Cast Time; another unit's cast secret, duration
-objects, `SetVertexColorFromBoolean`), every bar and region guarded. Scenes:
+Player Frame and Show Cast Time; another target's cast taken over with no
+cast event, delays, the shield mid-cast; another unit's cast secret, duration
+objects that hold the time span they were made with, `stub.clientCalls`, `SetVertexColorFromBoolean`), every bar and region guarded. Scenes:
 `castbars` (player, a target's cast that cannot be interrupted, a focus's
-interrupted channel, another spell's failure), `castbars-editmode`,
+interrupted channel, another spell's failure; each change mid-cast on the
+next frame, few calls on a frame with none), `castbars-editmode`,
 `castbars-off`.
 
 **Live checks (not in the preview):** that our frame draws over the game's
@@ -117,5 +146,6 @@ their alpha, in the source); that `TargetFrameSpellBar` takes a child frame
 of ours while it hangs off the aura container (it inherits that container's
 forbidden aspects); a secret name through `SetFormattedText("%s")`, a
 secret `notInterruptible` through `SetVertexColorFromBoolean`, the timer's
-`%.1f` of a secret duration; the interrupt's outer glow round the flat bar;
+`%.1f` of a secret duration, and that a kept duration object counts down by
+itself; that no stock art flashes at a cast's start, end or interrupt; the interrupt's outer glow round the flat bar;
 an empowered cast, if the game has one here.

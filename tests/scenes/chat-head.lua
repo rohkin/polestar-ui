@@ -97,17 +97,21 @@ end
 loot.isUninteractable = nil
 loot:SetHyperlinksEnabled(true)
 -- In game the floating tab sat 2px above the window's ground: its label, wash and underline are moved down onto the header, as a dynamic docked tab's are.
+FCF_SetTabPosition(loot)
 ChatFrame3Tab.y = 2
 stub.advance(0.1)
 assert(select(5, ChatFrame3Tab.Text:GetPoint()) == select(5, ChatFrame1Tab.Text:GetPoint()) - 2, "a floating tab's label not moved onto its header")
 -- Docked again: its header, head and shadow gone (the dock's is over it); pulled off again, back.
+-- Each from rest, in its next frame.
 local docked = ours(ChatFrame1)
+stub.advance(4)
 stub.dockChat(loot, ChatFrame2Tab)
 loot:Show()
-stub.advance(0.1)
+stub.advance(0.05)
 assert(is(loot, 1, 0) and ours(loot) == docked, "the header stays on a window docked again")
+stub.advance(4)
 stub.undockChat(loot, 620, 120)
-stub.advance(0.3)
+stub.advance(0.05)
 assert(is(loot, 1, 16), "the header not back on a window pulled off again")
 -- "Fade chat when idle": at rest the divider and the shadow rest with the ground (0.35 of them).
 PolestarUIDB.chatFade = true

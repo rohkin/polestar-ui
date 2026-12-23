@@ -54,7 +54,9 @@
 --   stub.updatePlate(unit, changes)   merges and fires what the client would (health, threat, faction, ...)
 --   stub.removePlate(unit)            stub.targetPlate(unit|nil)   stub.focusPlate(unit|nil)
 --   stub.plateCast(unit, { name, time, elapsed, channel, locked, important, icon, targetName })
---   stub.plateCastEnd(unit, "stop" | "interrupt")
+--   stub.plateCastEnd(unit, "stop" | "interrupt")   stub.plateCastLock(unit, locked)
+--   stub.plateCastDelay(unit, sec)   a pushback, or a channel cut short (sec below 0)
+--   stub.clientCalls(fn)   how many calls the addons make into the client while fn runs
 --   stub.setCVarBits(cvar, { [index] = true })   a bitfield CVar (nameplateThreatDisplay, ...), as the options panel sets it
 --   stub.setCVar(cvar, value)                    the player's own CVar change (stub_editmode.lua), not recorded
 --   stub.plates[unit] (base plate)   stub.unitFrames (every pooled UnitFrame made)   stub.cvarWrites
@@ -188,11 +190,16 @@ PlayerUtil.IsPlayerEffectivelyTank = PlayerUtil.IsPlayerEffectivelyTank or funct
 stub.casts = stub.casts or {}
 local function castOf(unit) return plateData(unit) and stub.casts[unit] end
 local S = function(v) return stub.secret(v) end
+-- A cast's duration object: the time span the cast had when it was asked for, counting down by itself (as stub_castbars.lua).
+local function duration(c)
+	local shift = c.shift or 0
+	return { GetRemainingDuration = function() return S((c.channel and (c.elapsed or c.time) or c.time - (c.elapsed or 0)) + shift) end }
+end
 for _, spec in ipairs({
 	{ "UnitCastingInfo", function(c) if c.channel then return end return S(c.name), S(c.name), S(c.icon or 136116), S(0), S(c.time * 1000), false, S("cast-1"), S(c.locked == true), S(133) end },
 	{ "UnitChannelInfo", function(c) if not c.channel then return end return S(c.name), S(c.name), S(c.icon or 136116), S(0), S(c.time * 1000), false, S(c.locked == true), S(133), false, 0 end },
-	{ "UnitCastingDuration", function(c) if c.channel then return end return { GetRemainingDuration = function() return S(c.time - (c.elapsed or 0)) end } end },
-	{ "UnitChannelDuration", function(c) if not c.channel then return end return { GetRemainingDuration = function() return S(c.elapsed or c.time) end } end },
+	{ "UnitCastingDuration", function(c) if c.channel then return end return duration(c) end },
+	{ "UnitChannelDuration", function(c) if not c.channel then return end return duration(c) end },
 }) do
 	local base = rawget(_G, spec[1])
 	_G[spec[1]] = function(unit, ...)
@@ -842,10 +849,17 @@ local function castEvent(cb, event, unit)
 	elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
 		if not (cb.casting or cb.channeling) then return end
 		cb:SetStatusBarColor(0.9, 0.1, 0.1, 1)
+		cb:GetStatusBarTexture():SetAlpha(1)
 		cb.Text:SetText("Interrupted")
 		cb.casting, cb.channeling = nil, nil
 		cb.Spark:Hide()
 		stub.casts[unit] = nil
+	elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" or event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
+		if not (cb.casting or cb.channeling) then return end
+		local col = CAST_COLOURS[c.locked and "uninterruptable" or "standard"]
+		cb:SetStatusBarColor(col[1], col[2], col[3], 1)
+		cb:GetStatusBarTexture():SetAlpha(1)
+		cb.BorderShield:SetShown(c.locked == true)
 	elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
 		cb.casting, cb.channeling = nil, nil
 		cb.Spark:Hide()
@@ -898,7 +912,7 @@ local function acquire(kind)
 	build(uf, label)
 	uf.CastBarsContainer.castBar:SetScript("OnEvent", castEvent)
 	for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP",
-		"UNIT_SPELLCAST_INTERRUPTED" }) do
+		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
 		uf.CastBarsContainer.castBar:RegisterEvent(e)
 	end
 	if kind == "forbidden" then forbid(uf, label) end
@@ -937,6 +951,9 @@ driver:SetScript("OnEvent", function(_, event, unit)
 		uf.unit, uf.displayedUnit = unit, unit
 		uf:Show()
 		uf:OnUnitSet()
+		-- CastingBarMixin:SetUnit: a cast under way shows at once, with no cast event.
+		local c = stub.casts[unit]
+		if c then castEvent(uf.CastBarsContainer.castBar, c.channel and "UNIT_SPELLCAST_CHANNEL_START" or "UNIT_SPELLCAST_START", unit) end
 	elseif event == "NAME_PLATE_UNIT_REMOVED" or event == "FORBIDDEN_NAME_PLATE_UNIT_REMOVED" then
 		local p = stub.plates[unit]
 		local uf = p and rawget(p, "UnitFrame")
@@ -1088,6 +1105,29 @@ function stub.plateCastEnd(unit, how)
 	local c = stub.casts[unit]
 	if how == "interrupt" then return stub.fire("UNIT_SPELLCAST_INTERRUPTED", unit) end
 	stub.fire(c and c.channel and "UNIT_SPELLCAST_CHANNEL_STOP" or "UNIT_SPELLCAST_STOP", unit)
+end
+
+function stub.plateCastDelay(unit, sec)
+	local c = stub.casts[unit]
+	c.shift = (c.shift or 0) + sec
+	stub.fire(c.channel and "UNIT_SPELLCAST_CHANNEL_UPDATE" or "UNIT_SPELLCAST_DELAYED", unit)
+end
+function stub.plateCastLock(unit, locked)
+	stub.casts[unit].locked = locked
+	stub.fire(locked and "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" or "UNIT_SPELLCAST_INTERRUPTIBLE", unit)
+end
+
+-- How many calls the addons' code makes into the client (the stub's API) while
+-- fn runs; one the stub wraps (a guard, a secret) may count twice.
+function stub.clientCalls(fn)
+	local n, addon = 0, stub.addonSources
+	debug.sethook(function()
+		local to, from = debug.getinfo(2, "Sn"), debug.getinfo(3, "S")
+		if to.what ~= "C" and to.namewhat ~= "metamethod" and not addon[to.source] and from and addon[from.source] then n = n + 1 end
+	end, "c")
+	fn()
+	debug.sethook()
+	return n
 end
 
 function stub.setCVarBits(cvar, bits)

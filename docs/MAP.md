@@ -59,6 +59,7 @@ Load order is the .toc's: `Core/`, `Movers.lua`, `Modules/`, `Addons/`, `Layouts
 | `Modules/Fader.lua` | - | HUD fade | `docs/fade.md` | - |
 | `Modules/UnitFrames.lua` | unitframes | Unit, party and boss frames | `docs/windows/unitframes.md` | unitframes, clique |
 | `Modules/Minimap.lua` | minimap | Minimap restyle | `docs/windows/minimap.md` | minimap, minimapaddon, editmode |
+| `Modules/ActionStates.lua` | - | Action button states (cast, proc, attack, ...) | `docs/windows/actionbars.md` | actionbars |
 | `Modules/ActionBars.lua` | actionbars | Action bar restyle | `docs/windows/actionbars.md` | actionbars, editmode |
 | `Modules/MicroMenu.lua` | micromenu | Micro menu restyle | `docs/windows/micromenu.md` | micromenu |
 | `Modules/Auras.lua` | auras | Buffs and debuffs | `docs/windows/auras.md` | auras |

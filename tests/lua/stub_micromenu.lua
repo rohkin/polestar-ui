@@ -14,6 +14,7 @@
 
 require("stub_editmode")
 
+stub.cascadeVisibility = true -- as the client: what lies under a frame hears it come and go
 local M = stub.Methods
 local CALLS = stub.SYSTEM_CALLS
 M.GetButtonState = M.GetButtonState or function(self) return self.buttonState or "NORMAL" end
@@ -125,6 +126,10 @@ local function layout()
 	container:SetSize(menu:GetWidth() * menu:GetScale(), menu:GetHeight() * menu:GetScale())
 end
 layout()
+-- The mouse on a button is on the menu (geometry, whatever takes the mouse there).
+rawset(menu, "IsMouseOver", function(self, ...)
+	return stub.mouseOver ~= nil and stub.mouseOver.parent == menu or M.IsMouseOver(self, ...)
+end)
 
 -- Edit Mode's micro menu settings (EditModeMicroMenuSystemMixin): orientation and Size.
 function stub.editMicroMenu(o)
@@ -134,7 +139,10 @@ function stub.editMicroMenu(o)
 	stub.exitEditMode()
 end
 
--- The mixin's own writes (MainMenuBarMicroButtons.lua).
+-- The mixin's own writes (MainMenuBarMicroButtons.lua), through the globals the game runs.
+function UpdateMicroButtons() end
+function MicroButtonPulse() end
+function MicroButtonPulseStop() end
 function stub.microHover(b, over)
 	stub.mouseOver = over and b or nil
 	b:GetNormalTexture():SetAlpha(over and 0 or 1)
@@ -145,6 +153,7 @@ function stub.microSetPushed(b, pushed)
 	b:SetButtonState(pushed and "PUSHED" or "NORMAL")
 	b:GetHighlightTexture():SetAtlas("UI-HUD-MicroMenu-" .. b.textureName .. (pushed and "-Down" or "-Mouseover"))
 	b:GetHighlightTexture():SetAlpha(pushed and 0.5 or 1)
+	UpdateMicroButtons()
 end
 function stub.microDisable(b)
 	b:Disable()
@@ -152,6 +161,8 @@ function stub.microDisable(b)
 end
 -- UIFrameFlash on FlashBorder: shown, its alpha stepping (nil: stopped).
 function stub.microPulse(b, a)
+	local was = b.FlashBorder:IsShown()
+	if a and not was then MicroButtonPulse(b) elseif was and not a then MicroButtonPulseStop(b) end
 	b.FlashBorder:SetShown(a ~= nil)
 	b.FlashBorder:SetAlpha(a or 1)
 end

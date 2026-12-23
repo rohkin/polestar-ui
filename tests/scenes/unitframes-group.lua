@@ -67,3 +67,101 @@ stub.raidStyleParty = false
 stub.fire("EDIT_MODE_LAYOUTS_UPDATED")
 stub.advance(0.1)
 assert(P1:IsShown(), "back")
+-- A health, prediction or power event repaints its own part only: the frame then looks as after a
+-- full paint (PLAYER_ROLES_ASSIGNED), and no name, icon, colour or portrait is asked for again.
+local U = stub.units
+U.player = { name = "Testchar", level = 24, class = "WARRIOR", player = true, health = 900, max = 1000, power = 40, powerMax = 100, powerType = 1, reaction = 5 }
+U.target = { name = "Hogger", level = 11, health = 800, max = 1200, power = 50, powerMax = 100, reaction = 2, classification = "elite", threat = 2 }
+stub.fire("PLAYER_TARGET_CHANGED")
+stub.unitWatch()
+PolestarUI.modules.unitframes.SetOption("portrait", true)
+PolestarUI.modules.unitframes.SetOption("powerText", true)
+local calls = {}
+local restore = {}
+for _, name in ipairs({ "UnitName", "UnitClass", "UnitClassification", "UnitGUID", "UnitReaction", "GetRaidTargetIndex", "UnitIsGroupLeader", "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitPowerType" }) do
+	local fn = _G[name]
+	restore[name] = fn
+	_G[name] = function(...) calls[#calls + 1] = name return fn(...) end
+end
+local function full() stub.fire("PLAYER_ROLES_ASSIGNED") end
+-- `set` (fields for the unit), then the event; `life`: the unit died, came back, ...: the full paint is due.
+local function step(f, unit, event, set, life)
+	local before = stub.look(f)
+	for k, v in pairs(set) do U[unit][k] = v end
+	calls = {}
+	stub.fire(event, unit)
+	local what = unit .. " " .. event .. (stub.inCombat and " in combat" or "")
+	assert(life or #calls == 0, what .. " asked for " .. tostring(calls[1]))
+	local after = stub.look(f)
+	assert(stub.lookDiff(before, after), what .. " changed nothing")
+	full()
+	local diff = stub.lookDiff(after, stub.look(f))
+	assert(not diff, what .. " is not the full paint: " .. tostring(diff))
+end
+local T, P = PolestarUITargetFrame, PolestarUIPlayerFrame
+for _, fight in ipairs({ false, true }) do
+	stub.inCombat = fight
+	stub.fire(fight and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+	full()
+	for unit, f in pairs({ player = P, target = T, party1 = P1, pet = Pet, boss1 = B1 }) do
+		U[unit].health, U[unit].max, U[unit].heals, U[unit].absorbs, U[unit].healAbsorbs, U[unit].power, U[unit].powerMax = 700, 1200, 0, 0, 0, 40, 100
+		full()
+		step(f, unit, "UNIT_HEALTH", { health = 500 })
+		step(f, unit, "UNIT_MAXHEALTH", { max = 900 })
+		step(f, unit, "UNIT_HEAL_PREDICTION", { heals = 100 })
+		step(f, unit, "UNIT_ABSORB_AMOUNT_CHANGED", { absorbs = 5000 })
+		assert(f.OverAbsorb:GetAlpha() == 1, "no glow for shields past the end")
+		step(f, unit, "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", { healAbsorbs = 5000 })
+		assert(f.OverHealAbsorb:GetAlpha() == 1, "no glow for heal absorbs past the health")
+		step(f, unit, "UNIT_HEALTH", { health = 900 }) -- the prediction is clamped to the health
+		assert(not f.healthText or f.spec.party or f.healthText:GetText():find("900", 1, true) or f.healthText:GetText() == "100%", "the health text behind: " .. tostring(f.healthText:GetText()))
+		step(f, unit, "UNIT_POWER_UPDATE", { power = 55 })
+		assert(not f.powerText or f.powerText:GetText() == "55", "the power text behind: " .. tostring(f.powerText and f.powerText:GetText()))
+		step(f, unit, "UNIT_POWER_FREQUENT", { power = 65 })
+		step(f, unit, "UNIT_MAXPOWER", { powerMax = 200 })
+		step(f, unit, "UNIT_DISPLAYPOWER", { powerType = U[unit].powerType == 1 and 3 or 1 }, true)
+		step(f, unit, "UNIT_HEALTH", { health = 0, dead = true }, true)
+		assert(f.Name:GetTextColor() == Polestar.Theme.Color("textMuted"), "dead, its name still coloured")
+		step(f, unit, "UNIT_HEALTH", { health = 1, dead = false, ghost = true }, true)
+		step(f, unit, "UNIT_HEALTH", { health = 450, ghost = false }, true)
+		step(f, unit, "UNIT_HEALTH", { offline = true }, true)
+		step(f, unit, "UNIT_POWER_UPDATE", { offline = false }, true) -- whichever event comes first
+		step(f, unit, "UNIT_HEAL_PREDICTION", { tapped = true }, true)
+		U[unit].tapped = nil
+	end
+end
+-- The stock member's alpha, written by the game after we painted: taken with the next health event.
+full()
+stub.secure(function() PartyFrame.MemberFrame1:SetAlpha(0.6) end)
+step(P1, "party1", "UNIT_HEALTH", { health = 440 })
+assert(P1:GetAlpha() == 0.6, "party 1 not faded as the game's")
+stub.secure(function() PartyFrame.MemberFrame1:SetAlpha(1) end)
+-- A secret token may be any frame's: all take it.
+U.target.health, U.party1.health = 333, 222
+stub.fire("UNIT_HEALTH", stub.secret("target"))
+assert(stub.reveal(T.Health:GetValue()) == 333 and stub.reveal(P1.Health:GetValue()) == 222, "a secret token's event is lost")
+U.target.name = "Gnoll"
+stub.fire("UNIT_NAME_UPDATE", stub.secret("target"))
+assert(T.Name:GetText() == "Gnoll", "a secret token's name is lost")
+-- What a health event used to repair has its own event: a member out of phase, the player's level (the target's level colour).
+U.party1.phase = 1
+stub.fire("PARTY_MEMBER_DISABLE", "party1")
+assert(P1.icons.away:IsShown(), "no phasing icon on PARTY_MEMBER_DISABLE")
+U.party1.phase = nil
+stub.fire("PARTY_MEMBER_ENABLE", "party1")
+assert(not P1.icons.away:IsShown(), "the phasing icon stays")
+U.player.level = 11
+stub.fire("UNIT_LEVEL", "player")
+assert(T.levelText:GetTextColor() == QuestDifficultyColors.difficult.r, "the target's level colour not the new level's")
+-- As it was, for the picture.
+for name, fn in pairs(restore) do _G[name] = fn end
+stub.inCombat = false
+U.player, U.target = nil, nil
+U.pet = { name = "Wolf", level = 23, health = 700, max = 900, power = 60, powerMax = 100, powerType = 3, reaction = 5 }
+U.party1 = { name = "Paxton", level = 25, class = "PRIEST", player = true, health = 1500, max = 1800, healAbsorbs = 300, power = 2000, powerMax = 3000, reaction = 5 }
+U.boss1 = { name = "Edwin VanCleef", level = -1, health = 30000, max = 40000, power = 0, powerMax = 0, reaction = 2, classification = "worldboss", threat = 3 }
+PolestarUI.modules.unitframes.SetOption("portrait", false)
+PolestarUI.modules.unitframes.SetOption("powerText", false)
+stub.fire("PLAYER_TARGET_CHANGED")
+stub.unitWatch()
+stub.fire("PLAYER_REGEN_ENABLED")

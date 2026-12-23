@@ -12,6 +12,16 @@ end
 local time, name = texts[1], texts[2]
 assert(P:IsShown() and not P.casting and box:IsShown() and fill:IsShown(), "Edit Mode's sample bar is not covered")
 assert(name:GetText() == "Cast Bar" and time:GetText() == "10.0" and not icon:IsShown(), "the sample bar's name, time and icon")
+-- A cast while Edit Mode is open takes the sample's place, and the sample comes back after it.
+stub.cast("player", { name = "Fireball", time = 3, elapsed = 1 })
+stub.advance(0.01)
+assert(name:GetText() == "Fireball" and time:GetText() == "2.0" and icon:IsShown(), "a cast in Edit Mode: " .. tostring(name:GetText()))
+stub.finishCast("player")
+stub.advance(0.01)
+assert(name:GetText() == "Cast Bar" and time:GetText() == "10.0" and not icon:IsShown(), "the sample is not back after a cast: " .. tostring(name:GetText()))
+stub.advance(0.1)
+local n = stub.clientCalls(function() stub.RunScript(box, "OnUpdate", 0.01) end)
+assert(n <= 6 and name:GetText() == "Cast Bar" and time:GetText() == "10.0", "the sample makes " .. n .. " calls a frame")
 stub.editCastBar({ lock = true, time = true })
 stub.advance(0.1)
 stub.exitEditMode()

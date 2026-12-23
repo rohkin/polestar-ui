@@ -17,6 +17,7 @@ assert(v(F.Heal) == 200 and v(F.Absorb) == 300, "the shield is clamped to the mi
 assert(v(T.HealAbsorb) == 3000, "a heal absorb eats into the fill")
 -- Smooth bars: the client eases the fill (secrets allowed); a new unit snaps.
 stub.fire("UNIT_HEALTH", "player")
+stub.fire("UNIT_POWER_UPDATE", "player")
 assert(P.Health.interpolation == Enum.StatusBarInterpolation.ExponentialEaseOut, "health eased")
 assert(P.Power.interpolation == Enum.StatusBarInterpolation.ExponentialEaseOut, "power eased")
 stub.fire("PLAYER_TARGET_CHANGED")

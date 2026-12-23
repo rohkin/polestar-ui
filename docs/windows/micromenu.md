@@ -30,6 +30,14 @@ frame, no method is hooked, nothing is moved, sized, shown or hidden.
   stock window), or our window behind that door (`m.micro` and `m.psFrame`
   of a switched-on module), which the game never pushes. Disabled: the
   game's half alpha on the whole button dims ours too.
+- **Driver:** each frame one test, `MicroMenu:IsMouseOver`; the buttons are
+  looked at only while the mouse is on the menu, and for three frames after a
+  signal (`touch()`): `UpdateMicroButtons`, `MicroButtonPulse`/`Stop` and the
+  full screen frame globals (post-hooks), `ProfessionsFrame.Show`/`Hide` and
+  `PlayerSpellsFrame.TabSet` (there the game updates its buttons past the
+  global), an eye (an empty frame of ours) under each window of ours from
+  `ns.WindowMenu` on, and under the game menu button's notification (it
+  moves the latency dot). A button that pulses is read each frame, alone.
 - **Alerts:** the pulse's `FlashBorder` (its alpha `UIFrameFlash`'s) emptied
   with `SetTexture(nil)`, given back with its atlas; its alpha blends our
   hairline to the accent. The notification (`NotificationOverlay`: talent

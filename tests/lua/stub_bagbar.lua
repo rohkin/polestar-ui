@@ -97,8 +97,11 @@ function stub.bagSetTexture(b)
 	b.icon:SetTexCoord(0, 1, 0, 1)
 	stub.bagUpdateTextures(b)
 end
--- The game's open-bag highlight (ContainerFrame.OpenBag / CloseBag callbacks).
-function stub.bagHighlight(b, shown) b.SlotHighlightTexture:SetShown(shown) end
+-- The game's open-bag highlight (ContainerFrame.OpenBag / CloseBag callbacks, ours heard first).
+function stub.bagHighlight(b, shown)
+	EventRegistry:TriggerEvent(shown and "ContainerFrame.OpenBag" or "ContainerFrame.CloseBag")
+	b.SlotHighlightTexture:SetShown(shown)
+end
 
 for i, s in ipairs(SLOTS) do
 	local b = CreateFrame("Button", s[1], bar)
@@ -200,12 +203,33 @@ local function layout()
 end
 layout()
 
+-- One Edit Mode setting as it is dragged: laid out at once, no event.
+function stub.bagsLayout(o)
+	if o.vertical ~= nil then stub.bagsVertical = o.vertical end
+	layout()
+end
 function stub.editBagsBar(o)
 	if o.size then bar:SetScale(o.size / 100) end
 	if o.vertical ~= nil then stub.bagsVertical = o.vertical end
 	if o.padding then stub.bagPadding = o.padding end
 	layout()
 	stub.exitEditMode()
+end
+
+-- Runs fn and gives how often each getter was called on a guarded stock frame (a slot, the bar) or a region of one.
+function stub.countReads(fn)
+	local n, was = {}, {}
+	for _, k in ipairs({ "GetButtonState", "GetChecked", "IsVisible", "IsShown", "GetTexCoord", "GetText", "GetVertexColor", "GetAlpha" }) do
+		local base = M[k]
+		was[k], n[k] = base, 0
+		M[k] = function(self, ...)
+			if stub.guarded[self] then n[k] = n[k] + 1 end
+			return base(self, ...)
+		end
+	end
+	fn()
+	for k, f in pairs(was) do M[k] = f end
+	return n
 end
 
 stub.guard(bar, CALLS)

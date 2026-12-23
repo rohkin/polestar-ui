@@ -370,7 +370,6 @@
 <image x="399.75" y="75" width="2.25" height="7.5" preserveAspectRatio="none" opacity="0.6" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAASCAYAAACTvBTGAAAAbUlEQVR4nN3KMQqEQAxA0cASWFhW0EJBsRAUCy0UBAuxEMRGLCysvP89/GHmFAYeTP5ERPTGhQMrJosndh9mDBY3LO7CgrbilxE9GpQWO/erNQpkFiu/5EgQWkwRI8IfX4sBfm7Rj7ixh8pr5gE4JQd3zA24qwAAAABJRU5ErkJggg=="/>
 <image x="402" y="75" width="6" height="7.5" preserveAspectRatio="none" opacity="0.6" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAASCAYAAACEnoQPAAAAVklEQVR4nO3OMQqAMBBE0RFZEMVCLSzUQhAsrLz/5fwJ2GfTBfLhlcuOJHtx48CMTunZgxMrRrRKzy5smJxfQ7ZjQY9GvuLh4Jz7Fz/mHIbcU2u1EvoApQsCPFuo2/kAAAAASUVORK5CYII="/>
 <rect x="357" y="30" width="45" height="45" fill="rgb(77,128,217)" fill-opacity="1"/>
-<rect x="357" y="30" width="45" height="45" fill="rgb(0,255,0)" fill-opacity="0.25"/>
 <rect x="356" y="29" width="47" height="2" fill="rgb(230,186,102)" fill-opacity="0.8"/>
 <rect x="356" y="74" width="47" height="2" fill="rgb(230,186,102)" fill-opacity="0.8"/>
 <rect x="356" y="31" width="2" height="43" fill="rgb(230,186,102)" fill-opacity="0.8"/>
@@ -709,6 +708,10 @@
 <rect x="1236" y="55" width="2" height="29" fill="rgb(230,186,102)" fill-opacity="0.8"/>
 <rect x="1258" y="55" width="2" height="29" fill="rgb(230,186,102)" fill-opacity="0.8"/>
 <image x="1252" y="55" width="6" height="6" preserveAspectRatio="none" opacity="1" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAeUlEQVR4nK2TwQ3AIAhFHYNVXMUVOoKT9MBgvXcPCwltSIOtgiQ/MdH/EIVkxXbsQCqkKuI1pL8QI5JaR9gF0UYmnR/mW3wmW5lHzBoCGoAT5qccnb05BQwoAUBhQA0A6hJAuITYI4a/cUkjCcTfyq+b+IbJAA2N8wWLGzQn53rPbgAAAABJRU5ErkJggg=="/>
+<rect x="356" y="29" width="47" height="2" fill="rgb(107,217,153)" fill-opacity="0.6"/>
+<rect x="356" y="74" width="47" height="2" fill="rgb(107,217,153)" fill-opacity="0.6"/>
+<rect x="356" y="31" width="2" height="43" fill="rgb(107,217,153)" fill-opacity="0.6"/>
+<rect x="401" y="31" width="2" height="43" fill="rgb(107,217,153)" fill-opacity="0.6"/>
 <g transform="translate(64.02 45.32) scale(0.005859)" fill="rgb(153,153,153)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1342" x="0"/></g>
 <g transform="translate(108.61 45.32) scale(0.005859)" fill="rgb(153,153,153)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1343" x="0"/></g>
 <g transform="translate(155.48 45.32) scale(0.005859)" fill="rgb(153,153,153)" fill-opacity="1" stroke="#000" stroke-opacity="0.95" stroke-width="273.07" stroke-linejoin="round" paint-order="stroke"><use href="#gInter-Mediumttf-1345" x="0"/></g>

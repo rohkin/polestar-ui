@@ -125,6 +125,25 @@ local function opt(k)
 	return v
 end
 
+-- The driver (M.Enable) repaints only while something moves, is hovered or
+-- was touched: every path that changes what it draws calls touch() (a hook, an
+-- event, an eye, our own setters). It then runs LINGER seconds, as the game
+-- lays a tab or window it moved a frame later.
+local LINGER = 0.3
+local stir = LINGER -- seconds the full pass still runs
+local function touch() if stir < LINGER then stir = LINGER end end
+
+-- An eye: an empty frame of ours under stock frame `f`, whose OnShow and
+-- OnHide tell that `f` came or went (no script or key on `f`).
+local eyes = setmetatable({}, { __mode = "k" })
+local function watch(f)
+	if not f or eyes[f] then return end
+	local e = Polestar.CreateFrameUnder("Frame", nil, f)
+	e:SetScript("OnShow", touch)
+	e:SetScript("OnHide", touch)
+	eyes[f] = e
+end
+
 -- Polestar's window ground (bg at the Background opacity setting), not the
 -- player's chat opacity, and its hairline; over the tabs the window head and
 -- round it all the window shadow: chatRest of them at rest, all of them while
@@ -242,6 +261,7 @@ local function panel(f)
 		l.edges = hairline(f, l.fill)
 		l.seam = ns.Crisp(tex(f, "BORDER", 6))
 		l.seam:SetWidth(Theme.Pixel(f))
+		watch(f)
 		return l
 	end)
 	if not l then return end
@@ -345,6 +365,7 @@ local function tab(t)
 		l.bar:SetPoint("BOTTOMLEFT", l.hover, "BOTTOMLEFT", 0, 0)
 		l.bar:SetPoint("BOTTOMRIGHT", l.hover, "BOTTOMRIGHT", 0, 0)
 		l.bar:SetHeight(2)
+		watch(t)
 		return l
 	end)
 	if not l then return end
@@ -680,6 +701,8 @@ local function socialButton()
 		end)
 		hit:SetScript("OnLeave", function() hover:Hide() GameTooltip:Hide() end)
 		social = { f = f, glyph = glyph, hover = hover, count = count, hit = hit }
+		watch(q)
+		watch(strip)
 	end
 	if not social then return end
 	local on = ns.Enabled("chat")
@@ -996,6 +1019,33 @@ local function lines()
 	end
 end
 
+-- What the driver walks, found once per Apply (and per minimised window made):
+-- `wins`, each window with its tab, edit box, their looks and its own glyph
+-- buttons; `loose`, the other buttons (the side strip's, the overflow's, the
+-- minimised windows').
+local wins, loose = {}, {}
+local function gather()
+	wipe(wins)
+	wipe(loose)
+	local own = {}
+	for _, name in ipairs(CHAT_FRAMES) do
+		local f = _G[name]
+		local l = f and looks[f]
+		if l then
+			local t, e, bar = _G[name .. "Tab"], f.editBox, f.ScrollBar
+			local w = { f = f, l = l, tab = t, tl = looks[t], box = e, bl = looks[e], bar = bar, buttons = {} }
+			for _, b in pairs({ f.buttonFrame.minimizeButton, f.ResizeButton, f.ScrollToBottomButton, bar and bar.Back, bar and bar.Forward }) do
+				own[b] = true
+				w.buttons[#w.buttons + 1] = { b = b, l = looks[b] }
+			end
+			wins[#wins + 1] = w
+		end
+	end
+	for b, l in pairs(looks) do
+		if l.mark and not own[b] then loose[#loose + 1] = { b = b, l = l } end
+	end
+end
+
 function M.Apply()
 	for _, name in ipairs(CHAT_FRAMES) do
 		local f = _G[name]
@@ -1023,6 +1073,8 @@ function M.Apply()
 		for f, l in pairs(looks) do if l.bubble then bubble(f, false) end end
 	end
 	lines()
+	gather()
+	touch()
 	driver:SetShown(ns.Enabled("chat"))
 end
 
@@ -1033,9 +1085,13 @@ end
 -- line too while idle. A C_Timer, restarted by each of those, says idle.
 local combat, idle, idleTimer = false, false, nil
 local function wake()
+	if idle then touch() end
 	idle = false
 	if idleTimer then idleTimer:Cancel() end
-	idleTimer = C_Timer.NewTimer(opt("chatIdle"), function() idleTimer, idle = nil, true end)
+	idleTimer = C_Timer.NewTimer(opt("chatIdle"), function()
+		idleTimer, idle = nil, true
+		touch()
+	end)
 end
 
 -- What counts as a new line: talk and system lines, not loot, money,
@@ -1126,6 +1182,7 @@ function ns.ChatCover(on)
 			if t then t.alpha = nil end -- the driver repaints its label
 		end
 	end
+	touch()
 	if old and not f and driver and ns.Enabled("chat") then wake() end
 end
 
@@ -1194,13 +1251,218 @@ function M.SetOption(k, v)
 	if not driver then return end
 	for _, l in pairs(looks) do l.paint, l.alpha = nil, nil end -- the driver repaints the rest
 	lines()
+	touch()
 	wake()
 end
 
+local COOL = 2.2 -- seconds it runs on after the mouse left: the game's scroll bar fade-out (2), its steppers dimmed meanwhile
+local anyHot = false -- a shown window warm last pass
+local held = false -- a glyph pressed since the mouse button went down
+local active = false -- something eases, is warm or is pressed: the next frame is a full pass too
+
+-- A button's press and dimming, then its glyph's or icon's fade (`warm`: the
+-- side strip's, `c`: the others'); true while pressed.
+local function paintButton(b, l, visible, warm, c)
+	if l.glyph and visible then paintState(b, l) end
+	local a = l.dim * (l.side and warm or c)
+	if a ~= l.shown then
+		l.shown = a
+		l.mark:SetAlpha(a)
+	end
+	return visible and l.state == "PUSHED"
+end
+
+-- The driver's full pass: eases each window's warmth (the game's mouse-over
+-- fade-in, read from its hasBeenFaded, or its edit box typed in), "Chat hides"
+-- and the tabs' labels, follows the edit boxes' focus and the glyphs' states,
+-- and shows the side strip's icons while a shown window is warm.
+local function pass(elapsed)
+	-- On (the default): calm at rest; off, always warm (Settings, "Fade chat when idle").
+	local fading = PolestarUIDB.chatFade ~= false
+	-- Chat hides: eased toward what the mode, the fight, the idle clock and
+	-- last frame's warmth (`anyHot`) ask.
+	local mode = opt("chatHides")
+	local textOff = mode == "idle" and idle and not combat and not anyHot
+	local chromeOff = not anyHot and (textOff or mode == "always" or combat and mode ~= "never")
+	local snap = Theme.ReduceMotion()
+	local cTo, tTo = chromeOff and 0 or 1, textOff and 0 or 1
+	local c = snap and cTo or chromeOff and math.max(0, chrome - elapsed / HIDE_OUT) or math.min(1, chrome + elapsed / HIDE_IN)
+	local t = snap and tTo or textOff and math.max(0, text - elapsed / HIDE_OUT) or math.min(1, text + elapsed / HIDE_IN)
+	local moving = c ~= cTo or t ~= tTo
+	chrome = c
+	if t ~= text then
+		text = t
+		for _, w in ipairs(wins) do w.f:SetAlpha(w.f == covered and 0 or t) end
+	end
+	local hotNow = false
+	local warmest, docked, dockTab = 0, 0, false
+	for _, w in ipairs(wins) do
+		local f, tab = w.f, w.tab
+		w.open = f:IsShown()
+		-- Nothing of a closed window can be hovered or typed in.
+		w.live = w.open or f.isDocked or tab:IsShown()
+		w.over = w.live and tab:IsMouseOver() and tab:IsVisible() or false
+		if w.over and f.isDocked then dockTab = true end
+	end
+	for _, w in ipairs(wins) do
+		local f, l, e = w.f, w.l, w.box
+		-- Also over its tab (any docked tab, docked), its edit box or our
+		-- social button: the game's fade-in waits for a still mouse, and
+		-- leaves at the edit box.
+		-- The edit box's state through ns.Clean: secret in dungeon fights (focused()).
+		local hot = f.hasBeenFaded or w.over or (f.isDocked and dockTab)
+			or (e and w.live and (focused(e) or (ns.Clean(e:IsVisible()) and ns.Clean(e:IsMouseOver()))))
+			or (f == ChatFrame1 and social and social.hit:IsVisible() and social.hit:IsMouseOver())
+			or (f == ChatFrame1 and copyButton and copyButton:IsVisible() and copyButton.Button:IsMouseOver())
+		hot = hot and true or false
+		if hot ~= l.hot then reveal(f, l, hot) end
+		if hot and w.open then hotNow = true end
+		local up = hot or not fading
+		local k = up and math.min(1, l.warm + elapsed / FADE_IN) or math.max(0, l.warm - elapsed / FADE_OUT)
+		if k ~= (up and 1 or 0) then moving = true end
+		l.warm = k
+		local floats = not f.isDocked and w.open
+		if l.floats ~= floats then
+			local was = l.floats
+			l.floats = floats
+			float(f, l) -- pulled off the dock, shown floating or docked: its own header
+			-- A loot window docked, closed or floating again: the damage meter's swap follows it
+			-- (a covered window docked would stay at alpha 0 until the meter's next event).
+			if was ~= nil and ns.LootChatChanged and (f == covered or takesLoot(f)) then ns.LootChatChanged() end
+		end
+		if k ~= l.paint or c ~= l.chrome then
+			l.paint, l.chrome = k, c
+			paintWarm(l, k)
+			if l.float and not f.isDocked then paintWarm(l.float, k) end
+		end
+		if w.open and k > warmest then warmest = k end
+		if w.open and f.isDocked and k > docked then docked = k end
+	end
+	-- Cooled: the idle clock starts again.
+	if anyHot and not hotNow then
+		wake()
+		stir = math.max(stir, COOL)
+	end
+	if anyHot ~= hotNow then touch() end
+	anyHot = hotNow
+	local dock = _G.GeneralDockManager
+	local h = looks[dock]
+	if h and (h.paint ~= docked or h.chrome ~= c) then
+		h.paint, h.chrome = docked, c
+		paintWarm(h, docked)
+	end
+	local pushed = false
+	for _, o in ipairs(loose) do
+		if paintButton(o.b, o.l, o.l.glyph and o.b:IsVisible(), warmest * c, c) then pushed = true end
+	end
+	-- Below the old rest (chatRest) the labels fade with the ground, to 0 at 0.
+	local q = math.min(1, opt("chatRest") / OLD_REST)
+	for _, w in ipairs(wins) do
+		local f, wl, tab, l = w.f, w.l, w.tab, w.tl
+		-- Its buttons whether they show or not: one pressed as it hid is upright when it is back.
+		local visible = w.open and f:IsVisible()
+		for _, o in ipairs(w.buttons) do
+			if paintButton(o.b, o.l, visible, warmest * c, c) then pushed = true end
+		end
+		if w.bl and w.bl.focus ~= nil and w.bl.focus ~= focused(w.box) and w.box:IsVisible() then paintFocus(w.box, w.bl) end
+		-- A hovered tab: the wash under its label. Label and
+		-- underline faded by ours: legible at rest, full while warm (its
+		-- window's warmth, the header's when docked) or hovered, under any
+		-- fade above the tab (its parent's alpha).
+		if l and w.live then
+			if w.over ~= l.over then
+				l.over = w.over
+				l.hover:SetShown(w.over)
+				paintTab(tab, l, selectedTab(tab))
+			end
+			local hl = f.isDocked and h or wl
+			-- On the header: a docked tab's foot to the dock's, a floating
+			-- one's to its own header's (the head's frame is its rect).
+			local foot = f.isDocked and dock or wl.float and wl.float.sizer
+			local bottom, base = tab:GetBottom(), foot and foot:GetBottom()
+			local dy = bottom and base and math.floor((base - bottom) * 10 + 0.5) / 10 or 0
+			if dy ~= l.dy then placeTab(tab, l, dy) end
+			local rest = l.sel and TAB_FAINT + (TAB_REST[true] - TAB_FAINT) * q or TAB_REST[false] * q
+			local k = w.over and 1 or hl and hl.paint or 0
+			local a = (rest + (1 - rest) * k) * (tab:GetParent():GetEffectiveAlpha() or 1) * c * (f == covered and 0 or 1)
+			if a ~= l.alpha then
+				l.alpha = a
+				tab.Text:SetAlpha(a)
+				l.bar:SetAlpha(a)
+				-- The conversation icon too (under the tab's own fade); the alert glow stays the game's.
+				if tab.conversationIcon then tab.conversationIcon:SetAlpha((q + (1 - q) * k) * c) end
+			end
+		end
+	end
+	if social then
+		social.alpha = warmest * c
+		paintSocial(social.alpha)
+	end
+	if copyButton then
+		copyButton:SetAlpha(warmest * c)
+		local show = _G.ChatFrameMenuButton:IsVisible()
+		if copyButton:IsShown() ~= show then copyButton:SetShown(show) end
+	end
+	held = pushed or held and IsMouseButtonDown("LeftButton")
+	active = moving or hotNow or held
+end
+
+-- The mouse on a tab, a shown window's edit box, the social or the copy
+-- button. No signal tells: read each frame (IsVisible only under the mouse).
+local function hovered()
+	for i = 1, #wins do
+		local w = wins[i]
+		if w.live and w.tab:IsMouseOver() and w.tab:IsVisible() then return true end
+		if w.open and w.box and ns.Clean(w.box:IsMouseOver()) and ns.Clean(w.box:IsVisible()) then return true end
+	end
+	if social and social.hit:IsMouseOver() and social.hit:IsVisible() then return true end
+	return copyButton and copyButton.Button:IsMouseOver() and copyButton:IsVisible() or false
+end
+
+-- At rest: whether something no signal tells changed since the last frame at
+-- rest (`seen`; not `fresh`: full passes ran since, look once more).
+local seen, fresh = { press = 0 }, false
+local function changed()
+	if hovered() then
+		fresh = false
+		return true
+	end
+	local s, new = seen, not fresh
+	fresh = true
+	-- "Fade chat when idle", which the settings write straight to the saved table.
+	local v = PolestarUIDB.chatFade
+	if v ~= s.fade then s.fade, new = v, true end
+	-- A fade above the tabs (the whole interface's).
+	v = (_G.GeneralDockManager or UIParent):GetEffectiveAlpha()
+	if v ~= s.alpha then s.alpha, new = v, true end
+	-- A press: the frame the button goes down or up and the next (a pressed glyph then keeps the pass on).
+	v = IsMouseButtonDown("LeftButton")
+	if v ~= s.down then s.down, s.press = v, 2 end
+	if s.press > 0 then s.press, new = s.press - 1, true end
+	-- The steppers' dimming, on a scroll bar the game shows (scrolled by keys, or before its first fade).
+	for i = 1, #wins do
+		local w = wins[i]
+		if w.open and w.bar and w.bar:GetAlpha() > 0 then
+			local back, forward = w.bar.Back:IsEnabled(), w.bar.Forward:IsEnabled()
+			if back ~= w.back or forward ~= w.forward then w.back, w.forward, new = back, forward, true end
+		end
+	end
+	-- The social button: its place (Edit Mode, another addon, moved the
+	-- window), a Quick Join toast, and the friend count while it shows.
+	if social then
+		local q = _G.QuickJoinToastButton
+		local x, y = social.f:GetRect()
+		if x ~= s.x or y ~= s.y then s.x, s.y, new = x, y, true end
+		if q.displayedToast ~= s.toast then s.toast, new = q.displayedToast, true end
+		if (social.alpha or 0) > 0 and q.FriendCount then
+			v = q.FriendCount:GetText()
+			if v ~= s.count then s.count, new = v, true end
+		end
+	end
+	return new
+end
+
 function M.Enable()
-	-- Ours eases each window's warmth (the game's mouse-over fade-in, read
-	-- from its hasBeenFaded, or its edit box typed in), follows the edit box's
-	-- focus, and shows the side strip's icons while a shown window is warm.
 	driver = CreateFrame("Frame", nil, UIParent)
 	-- New bubbles: no event says one opened, but only a message said aloud
 	-- shows one, so the scan runs a few times a second for a second after one.
@@ -1211,13 +1473,10 @@ function M.Enable()
 	end
 	for _, e in ipairs(NEW_LINES) do Polestar.RegisterEvent(e, newLine) end
 	combat = ns.Clean(InCombatLockdown()) and true or false
-	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() combat = true end)
-	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function() combat = false wake() end)
+	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() combat = true touch() end)
+	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function() combat = false touch() wake() end)
 	wake()
-	local anyHot = false -- a shown window warm last frame
 	driver:SetScript("OnUpdate", function(_, elapsed)
-		-- On (the default): calm at rest; off, always warm (Settings, "Fade chat when idle").
-		local fading = PolestarUIDB.chatFade ~= false
 		if listen > 0 then
 			listen = listen - elapsed
 			scan = scan + elapsed
@@ -1226,124 +1485,26 @@ function M.Enable()
 				bubbles()
 			end
 		end
-		-- Chat hides: eased toward what the mode, the fight, the idle clock and
-		-- last frame's warmth (`anyHot`) ask.
-		local mode = opt("chatHides")
-		local textOff = mode == "idle" and idle and not combat and not anyHot
-		local chromeOff = not anyHot and (textOff or mode == "always" or combat and mode ~= "never")
-		local snap = Theme.ReduceMotion()
-		local c = snap and (chromeOff and 0 or 1) or chromeOff and math.max(0, chrome - elapsed / HIDE_OUT) or math.min(1, chrome + elapsed / HIDE_IN)
-		local t = snap and (textOff and 0 or 1) or textOff and math.max(0, text - elapsed / HIDE_OUT) or math.min(1, text + elapsed / HIDE_IN)
-		chrome = c
-		if t ~= text then
-			text = t
-			for _, name in ipairs(CHAT_FRAMES) do
-				local f = _G[name]
-				if f then f:SetAlpha(f == covered and 0 or t) end
-			end
+		if active or stir > 0 then
+			fresh = false
+			stir = stir - elapsed
+		elseif #wins == 0 or not changed() then
+			return
 		end
-		local hotNow = false
-		local warmest, docked, dockTab = 0, 0, false
-		for _, name in ipairs(CHAT_FRAMES) do
-			local t = _G[name .. "Tab"]
-			if t and _G[name].isDocked and t:IsVisible() and t:IsMouseOver() then dockTab = true end
-		end
-		for f, l in pairs(looks) do
-			if l.win then
-				-- Also over its tab (any docked tab, docked), its edit box or our
-				-- social button: the game's fade-in waits for a still mouse, and
-				-- leaves at the edit box.
-				local tab, e = _G[f:GetName() .. "Tab"], f.editBox
-				-- The edit box's state through ns.Clean: secret in dungeon fights (focused()).
-				local hot = f.hasBeenFaded or (e and (focused(e) or (ns.Clean(e:IsVisible()) and ns.Clean(e:IsMouseOver()))))
-					or (f.isDocked and dockTab) or (tab and tab:IsVisible() and tab:IsMouseOver())
-					or (f == ChatFrame1 and social and social.hit:IsVisible() and social.hit:IsMouseOver())
-					or (f == ChatFrame1 and copyButton and copyButton:IsVisible() and copyButton.Button:IsMouseOver())
-				hot = hot and true or false
-				if hot ~= l.hot then reveal(f, l, hot) end
-				if hot and f:IsShown() then hotNow = true end
-				local w = (hot or not fading) and math.min(1, l.warm + elapsed / FADE_IN) or math.max(0, l.warm - elapsed / FADE_OUT)
-				l.warm = w
-				local floats = not f.isDocked and f:IsShown()
-				if l.floats ~= floats then
-					local was = l.floats
-					l.floats = floats
-					float(f, l) -- pulled off the dock, shown floating or docked: its own header
-					-- A loot window docked, closed or floating again: the damage meter's swap follows it
-					-- (a covered window docked would stay at alpha 0 until the meter's next event).
-					if was ~= nil and ns.LootChatChanged and (f == covered or takesLoot(f)) then ns.LootChatChanged() end
-				end
-				if w ~= l.paint or c ~= l.chrome then
-					l.paint, l.chrome = w, c
-					paintWarm(l, w)
-					if l.float and not f.isDocked then paintWarm(l.float, w) end
-				end
-				if f:IsShown() and w > warmest then warmest = w end
-				if f:IsShown() and f.isDocked and w > docked then docked = w end
-			end
-		end
-		-- Cooled: the idle clock starts again.
-		if anyHot and not hotNow then wake() end
-		anyHot = hotNow
-		local h = looks[_G.GeneralDockManager]
-		if h and (h.paint ~= docked or h.chrome ~= c) then
-			h.paint, h.chrome = docked, c
-			paintWarm(h, docked)
-		end
-		for f, l in pairs(looks) do
-			if l.focus ~= nil and l.focus ~= focused(f) and f:IsVisible() then
-				paintFocus(f, l)
-			elseif l.glyph and f:IsVisible() then
-				paintState(f, l)
-			end
-			if l.mark then
-				local a = l.dim * (l.side and warmest or 1) * c
-				if a ~= l.shown then
-					l.shown = a
-					l.mark:SetAlpha(a)
-				end
-			end
-			-- A hovered tab: the wash under its label. Label and
-			-- underline faded by ours: legible at rest, full while warm (its
-			-- window's warmth, the header's when docked) or hovered, under any
-			-- fade above the tab (its parent's alpha).
-			if l.tab then
-				local over = f:IsVisible() and f:IsMouseOver() or false
-				if over ~= l.over then
-					l.over = over
-					l.hover:SetShown(over)
-					paintTab(f, l, selectedTab(f))
-				end
-				local win = _G["ChatFrame" .. f:GetID()]
-				local wl = win and looks[win.isDocked and _G.GeneralDockManager or win]
-				-- On the header: a docked tab's foot to the dock's, a floating
-				-- one's to its own header's (the head's frame is its rect).
-				local fl = win and not win.isDocked and looks[win] and looks[win].float
-				local foot = win and win.isDocked and _G.GeneralDockManager or fl and fl.sizer
-				local bottom, base = f:GetBottom(), foot and foot:GetBottom()
-				local dy = bottom and base and math.floor((base - bottom) * 10 + 0.5) / 10 or 0
-				if dy ~= l.dy then placeTab(f, l, dy) end
-				-- Below the old rest (chatRest) the labels fade with the ground, to 0 at 0.
-				local q = math.min(1, opt("chatRest") / OLD_REST)
-				local rest = l.sel and TAB_FAINT + (TAB_REST[true] - TAB_FAINT) * q or TAB_REST[false] * q
-				local w = over and 1 or wl and wl.paint or 0
-				local a = (rest + (1 - rest) * w) * (f:GetParent():GetEffectiveAlpha() or 1) * c * (win and win == covered and 0 or 1)
-				if a ~= l.alpha then
-					l.alpha = a
-					f.Text:SetAlpha(a)
-					l.bar:SetAlpha(a)
-					-- The conversation icon too (under the tab's own fade); the alert glow stays the game's.
-					if f.conversationIcon then f.conversationIcon:SetAlpha((q + (1 - q) * w) * c) end
-				end
-			end
-		end
-		if social then paintSocial(warmest * c) end
-		if copyButton then
-			copyButton:SetAlpha(warmest * c)
-			local show = _G.ChatFrameMenuButton:IsVisible()
-			if copyButton:IsShown() ~= show then copyButton:SetShown(show) end
-		end
+		pass(elapsed)
 	end)
+	-- What tells the driver (windows, tabs and the strip's buttons shown or
+	-- hidden: their eyes). The game's fade-in and out write hasBeenFaded; the
+	-- dock lays its tabs, selects, docks and undocks through FCFDock_UpdateTabs.
+	for _, name in ipairs({ "FCF_FadeInChatFrame", "FCF_FadeOutChatFrame", "FCFDock_UpdateTabs", "FCF_SetTabPosition" }) do
+		if _G[name] then hooksecurefunc(name, touch) end
+	end
+	-- An edit box typed in, left, shown or hidden: the game's own signals (no script of ours on it).
+	for _, e in ipairs({ "FocusGained", "FocusLost", "Show", "Hide" }) do
+		EventRegistry:RegisterCallback("ChatFrame.OnEditBox" .. e, touch, M)
+	end
+	for _, e in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do Polestar.RegisterEvent(e, touch) end
+	hooksecurefunc(ns, "Switch", touch) -- our Social window on or off: the social button's click
 	-- A new whisper window (a new frame the first time), a tab selected.
 	if ChatFrameUtil and ChatFrameUtil.StartFlash then
 		local function glyph(region, on)
@@ -1359,10 +1520,18 @@ function M.Enable()
 	end
 	hooksecurefunc("FCF_OpenTemporaryWindow", function() if ns.Enabled("chat") then M.Apply() end end)
 	-- A window minimised (its minimised frame made the first time).
-	hooksecurefunc("FCF_MinimizeFrame", function(f) if ns.Enabled("chat") then minimized(_G[f:GetName() .. "Minimized"]) end end)
+	hooksecurefunc("FCF_MinimizeFrame", function(f)
+		if not ns.Enabled("chat") then return end
+		minimized(_G[f:GetName() .. "Minimized"])
+		gather()
+		touch()
+	end)
 	hooksecurefunc("FCFTab_UpdateColors", function(t, selected)
 		local l = looks[t]
-		if l and ns.Enabled("chat") then paintTab(t, l, selected and true or false) end
+		if l and ns.Enabled("chat") then
+			paintTab(t, l, selected and true or false)
+			touch() -- the selected tab's rest is its own
+		end
 	end)
 	-- The window moved to the other side of the screen: its button strip with it.
 	hooksecurefunc("FCF_SetButtonSide", function(f)

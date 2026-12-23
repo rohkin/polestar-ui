@@ -89,6 +89,73 @@ C.SetOption("chatLineTime", 60)
 assert(times(60), "the line time not live")
 C.SetOption("chatLineTime", nil)
 
+-- At rest the driver only looks, and each change repaints from rest in its next frame.
+local function calls(fn) -- widget calls Modules/Chat.lua makes in fn
+	local n, was = 0, {}
+	for k, f in pairs(stub.Methods) do
+		was[k] = f
+		stub.Methods[k] = function(...)
+			if (debug.getinfo(2, "S").source or ""):find("Chat.lua", 1, true) then n = n + 1 end
+			return f(...)
+		end
+	end
+	fn()
+	for k, f in pairs(was) do stub.Methods[k] = f end
+	return n
+end
+local shownWins = 0 for _, n in ipairs(CHAT_FRAMES) do if _G[n]:IsShown() then shownWins = shownWins + 1 end end
+local function rest(why)
+	stub.advance(4)
+	local n = math.huge -- the least of ten frames: the idle clock may run out in one of them
+	for _ = 1, 10 do n = math.min(n, calls(function() stub.advance(0.05) end)) end
+	assert(n <= #CHAT_FRAMES + 3 * shownWins + 5, "not at rest " .. why .. ": " .. n .. " calls a frame")
+end
+local function frame() stub.advance(0.05) end
+local function ground() return fill(ChatFrame1):GetAlpha() end
+PolestarUIDB.chatFade = true C.SetOption("chatHides", "never")
+for _, o in ipairs({ ChatFrame2Tab, ChatFrame1EditBox, PolestarUIChatSocial }) do
+	local name = o:GetName()
+	ChatFrame1EditBox:SetShown(o == ChatFrame1EditBox)
+	rest("before " .. name)
+	assert(near(ground(), 0), "not calm before " .. name)
+	stub.mouseOver = o frame()
+	assert(ground() > 0, "no warmth the frame the mouse is on " .. name)
+	stub.advance(3)
+	assert(near(ground(), GA), "cooled with the mouse on " .. name)
+	stub.mouseOver = nil frame()
+	assert(ground() < GA, "not cooling the frame the mouse left " .. name)
+end
+rest("after the mouse left")
+FCF_FadeInChatFrame() frame() assert(ground() > 0, "the game's fade-in not followed")
+stub.advance(3) FCF_FadeOutChatFrame() frame() assert(ground() < GA, "the game's fade-out not followed")
+rest("after the game's fade")
+stub.activateChat(box) frame() assert(fill(box):IsShown() and ground() > 0, "typing not followed")
+stub.advance(3) stub.deactivateChat(box) frame() assert(not fill(box):IsShown(), "the footer stays after typing")
+rest("after typing")
+stub.selectChat(ChatFrame2) frame() assert(near(ChatFrame2Tab.Text:GetAlpha(), 0.55) and ChatFrame1Tab.Text:GetAlpha() == 0, "a tab selected not followed")
+rest("after a tab selected")
+stub.selectChat(ChatFrame1) frame() assert(near(ChatFrame1Tab.Text:GetAlpha(), 0.55) and ChatFrame2Tab.Text:GetAlpha() == 0, "the first tab selected again not followed")
+rest("after the first tab") -- the options: one through SetOption, one the settings write to the saved table
+C.SetOption("chatRest", 0.35) frame() assert(near(ground(), GA * 0.35), "an option not followed")
+C.SetOption("chatRest", nil) rest("after an option")
+PolestarUIDB.chatFade = false frame() assert(ground() > 0, "\"Fade chat when idle\" off not followed")
+rest("with the fade off") assert(near(ground(), GA), "not warm with the fade off")
+stub.press(ChatFrameMenuButton) frame()
+local function talk() for _, x in ipairs({ ChatFrameMenuButton:GetRegions() }) do if tostring(x:GetTexture()):find("icon%-talk") then return select(5, x:GetPoint()) end end end
+assert(talk() == -1, "no press") stub.advance(3) stub.release(ChatFrameMenuButton) frame() assert(talk() == 0, "still pressed")
+rest("after a press")
+QuickJoinToastButton.displayedToast = { guid = "g" } frame() assert(PolestarUIChatSocial:GetAttribute("type1") == "click", "a toast not followed")
+QuickJoinToastButton.displayedToast = nil frame() assert(PolestarUIChatSocial:GetAttribute("type1") == nil, "a toast gone not followed")
+rest("after a toast")
+GeneralDockManager:SetAlpha(0.5) frame() assert(near(ChatFrame1Tab.Text:GetAlpha(), 0.5), "a fade over the tabs not followed")
+GeneralDockManager:SetAlpha(1) C.SetOption("chatHides", nil) rest("before a fight")
+stub.inCombat = true stub.fire("PLAYER_REGEN_DISABLED") frame() assert(ground() < GA, "a fight not followed")
+stub.advance(1) assert(near(ground(), 0), "the chrome stays in a fight") rest("in a fight")
+stub.inCombat = false stub.fire("PLAYER_REGEN_ENABLED") frame() assert(ground() > 0, "the fight's end not followed")
+stub.advance(5) assert(shown() == 1, "hidden before it was idle") stub.advance(6) assert(shown() == 0, "not hidden when idle after the rest")
+rest("hidden") stub.fire("CHAT_MSG_CHANNEL", unpack(trade)) frame() assert(shown() > 0, "a new line not followed") stub.advance(0.4)
+ChatFrame1EditBox:Show()
+
 -- Switched off: the game's time, fading and alpha.
 FCF_FadeInChatFrame() stub.advance(0.1)
 PolestarUI.Switch("chat", false)

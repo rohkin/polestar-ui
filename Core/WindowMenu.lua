@@ -166,10 +166,13 @@ if not Polestar.GamepadUI() then
 	-- shift-click does (ns.Doors); then ours switches on and opens. Not for a
 	-- window whose closing ends what it shows (reloadOff: NPC windows,
 	-- crafting): that one stays open, and ours opens from the next time.
-	-- Hidden in combat, when the switch is refused: the secure one as the fight
-	-- starts (rule 4), not by a state driver, which shows it again on each pass
-	-- after our Hide.
-	local stockButtons = {}
+	-- Hidden in combat, when the switch is refused: as the fight starts (rule
+	-- 4), not by a state driver, which shows it again on each pass after our
+	-- Hide.
+	-- key -> { key, m, stock = m.stock, b = the drawn button, o = the secure
+	-- one (both made when first needed), up = they show, x, y, w, h, strata =
+	-- where o was put }; `off`: those whose window is the game's now.
+	local entries, off = {}, {}
 	-- Its close button: the frame's own (PortraitFrameTemplate), else its
 	-- border's (the world map's is on BorderFrame; WorldMapFrame.CloseButton is
 	-- set only for the gamepad). rawget: the parentKey fields, not methods.
@@ -184,70 +187,101 @@ if not Polestar.GamepadUI() then
 		if fr and fr:IsShown() then return say(key .. ": Polestar's window from the next time it opens.") end
 		ns.Show(key)
 	end
+	local function hide(e)
+		e.b:Hide()
+		if InCombatLockdown() then return end
+		e.o:Hide()
+		e.up = false
+	end
+	local function make(e)
+		local key = e.key
+		e.b = Polestar.Widgets.Button(UIParent, "Polestar", nil, { height = 22, icon = "emblem" })
+		local o = CreateFrame("Button", "PolestarUISwitch" .. key, UIParent, "SecureActionButtonTemplate")
+		o:RegisterForClicks("LeftButtonUp")
+		o:SetAttribute("useOnKeyDown", false)
+		o:SetScript("PostClick", function() useOurs(key) end)
+		o:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText("Use Polestar's window")
+			ns.TooltipHint("Closes this one and opens Polestar's; its keys and micro button open Polestar's from now on. Or type /pui " .. key .. " on.")
+			GameTooltip:Show()
+		end)
+		o:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		e.o = o
+	end
+	-- Both buttons above `fr`, the stock window on screen; anchored again only on a change.
+	local function place(e, fr)
+		if InCombatLockdown() then return end
+		local top = fr:GetTop()
+		local k = top and fr:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		if not k or top * k + 30 > UIParent:GetTop() then
+			if e.up then hide(e) end
+			return
+		end
+		if not e.o then make(e) end
+		local b, o, close = e.b, e.o, not e.m.reloadOff and closeButton(fr) or nil
+		if o:GetAttribute("clickbutton") ~= close then
+			o:SetAttribute("type1", close and "click" or nil)
+			o:SetAttribute("clickbutton", close)
+		end
+		local x, y, w, h, strata = fr:GetRight() * k, top * k + 4, b:GetWidth(), b:GetHeight(), fr:GetFrameStrata()
+		if x ~= e.x or y ~= e.y or w ~= e.w or h ~= e.h or strata ~= e.strata then
+			e.x, e.y, e.w, e.h, e.strata = x, y, w, h, strata
+			b:ClearAllPoints()
+			b:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
+			b:SetFrameStrata(strata)
+			-- By position, on UIParent: anchored to ours, it would protect it (rule 10).
+			o:ClearAllPoints()
+			o:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
+			o:SetSize(w, h)
+			o:SetFrameStrata(strata)
+			o:SetFrameLevel(b:GetFrameLevel() + 5)
+		end
+		if not e.up then
+			e.up = true
+			b:Show()
+			o:Show()
+		end
+	end
 	-- A stock frame says nothing we may hook when it shows or moves (rule 10),
-	-- so this runs each frame, but only while some window is the game's:
-	-- ns.WatchStock (login, ns.Switch) starts it; a pass with none off, out of
-	-- combat (the buttons hidden), stops it.
+	-- so this looks each frame, out of combat, while some window is the
+	-- game's: only whether each of those shows, its place read only while it
+	-- does.
 	local watcher = CreateFrame("Frame", nil, UIParent)
-	local function tick(self)
-		local any = false
+	local function tick()
+		for i = 1, #off do
+			local e = off[i]
+			local fr = e.stock()
+			if fr and fr:IsVisible() then place(e, fr) elseif e.up then hide(e) end
+		end
+	end
+	local function watch()
+		watcher:SetScript("OnUpdate", #off > 0 and not InCombatLockdown() and tick or nil)
+	end
+	-- Lists the windows that are the game's, takes the buttons off the others,
+	-- and starts or stops the watch: at login (blockedBy is set by then) and
+	-- on each ns.Switch, the only things that change which those are.
+	function ns.WatchStock()
+		wipe(off)
 		for _, key in ipairs(ns.order) do
-			local m, b = ns.modules[key], stockButtons[key]
-			local on = PolestarUIDB and not ns.Enabled(key) and not m.blockedBy and m.stock
-			any = any or on
-			local fr = on and m.stock()
-			local k = fr and fr:IsVisible() and fr:GetTop() and fr:GetEffectiveScale() / UIParent:GetEffectiveScale()
-			if InCombatLockdown() then
-				if b then b:Hide() end
-			elseif k and (fr:GetTop() * k + 30 <= UIParent:GetTop()) then
-				if not b then
-					b = Polestar.Widgets.Button(UIParent, "Polestar", nil, { height = 22, icon = "emblem" })
-					local o = CreateFrame("Button", "PolestarUISwitch" .. key, UIParent, "SecureActionButtonTemplate")
-					o:RegisterForClicks("LeftButtonUp")
-					o:SetAttribute("useOnKeyDown", false)
-					o:SetScript("PostClick", function() useOurs(key) end)
-					o:SetScript("OnEnter", function(self)
-						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-						GameTooltip:SetText("Use Polestar's window")
-						ns.TooltipHint("Closes this one and opens Polestar's; its keys and micro button open Polestar's from now on. Or type /pui " .. key .. " on.")
-						GameTooltip:Show()
-					end)
-					o:SetScript("OnLeave", function() GameTooltip:Hide() end)
-					Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() o:Hide() end)
-					b.psSecure = o
-					stockButtons[key] = b
-				end
-				local o, close = b.psSecure, not m.reloadOff and closeButton(fr) or nil
-				if o:GetAttribute("clickbutton") ~= close then
-					o:SetAttribute("type1", close and "click" or nil)
-					o:SetAttribute("clickbutton", close)
-				end
-				local x, y, w, h, strata = fr:GetRight() * k, fr:GetTop() * k + 4, b:GetWidth(), b:GetHeight(), fr:GetFrameStrata()
-				if x ~= o.psX or y ~= o.psY or w ~= o.psW or h ~= o.psH or strata ~= o.psStrata then
-					o.psX, o.psY, o.psW, o.psH, o.psStrata = x, y, w, h, strata
-					b:ClearAllPoints()
-					b:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
-					b:SetFrameStrata(strata)
-					-- By position, on UIParent: anchored to ours, it would protect it (rule 10).
-					o:ClearAllPoints()
-					o:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
-					o:SetSize(w, h)
-					o:SetFrameStrata(strata)
-					o:SetFrameLevel(b:GetFrameLevel() + 5)
-				end
-				b:Show()
-				o:Show()
-			elseif b then
-				b:Hide()
-				b.psSecure:Hide()
+			local m, e = ns.modules[key], entries[key]
+			if m.stock and not m.blockedBy and not ns.Enabled(key) then
+				e = e or { key = key, m = m, stock = m.stock }
+				entries[key] = e
+				off[#off + 1] = e
+			elseif e and e.up then
+				hide(e)
 			end
 		end
-		if not any and not InCombatLockdown() then self:SetScript("OnUpdate", nil) end
-	end
-	function ns.WatchStock()
-		watcher:SetScript("OnUpdate", tick)
+		watch()
 		return watcher
 	end
+	-- The event comes before the lockdown: the secure ones can still hide.
+	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function()
+		watcher:SetScript("OnUpdate", nil)
+		for _, e in pairs(entries) do if e.up then hide(e) end end
+	end)
+	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", watch)
 
 	-- /pui opens our settings; /pui help lists the windows and whether each is
 	-- Polestar's; /pui <window> on|off switches it, /pui <window> opens ours;

@@ -8,10 +8,16 @@ local function lit(b)
 		if t:IsShown() and l == "OVERLAY" and s == 6 and tostring(t:GetTexture()):find("white", 1, true) then return true end
 	end
 end
+stub.advance(0.2)
 stub.bagHighlight(CharacterBag1Slot, true)
 stub.advance(0.05)
 assert(lit(CharacterBag1Slot) and not lit(CharacterBag2Slot), "the game's open-bag highlight does not light our accent")
 assert(CharacterBag1Slot.SlotHighlightTexture:GetAlpha() == 0, "the stock open-bag highlight shows")
+stub.bagHighlight(CharacterBag1Slot, false)
+stub.advance(0.05)
+assert(not lit(CharacterBag1Slot), "our accent stayed after the game's bag closed")
+stub.bagHighlight(CharacterBag1Slot, true)
+stub.advance(0.05)
 PolestarUI.Switch("actionbars", false)
 assert(CharacterBag1Slot:GetNormalTexture():GetAlpha() == 0, "the action bars' switch turned the bag bar off")
 local font = CharacterBag0Slot.Count:GetFont()

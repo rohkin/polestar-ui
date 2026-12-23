@@ -16,6 +16,8 @@
 -- latency strip is faded under a dot of ours in the game's latency colours
 -- (its tooltip stays the game's). The bar's frame art is faded. Nothing is
 -- written on a stock frame, no method hooked; switched off, live, all back.
+-- The driver looks at the buttons only while the mouse is on the menu, a
+-- button pulses or something was touched (watch, M.Enable).
 
 local ADDON, ns = ...
 local Theme = Polestar.Theme
@@ -34,6 +36,20 @@ local looks = setmetatable({}, { __mode = "k" }) -- stock button -> its textures
 local started, driver, ping
 
 local function on() return ns.Enabled("micromenu") end
+
+-- Something a signal tells changed: the next frames look at every button. A
+-- few, not one: a signal may come before the game's own handler, and a pulse
+-- shows its border a frame after it starts (UIFrameFlash).
+local TOUCHED = 3
+local dirty = TOUCHED -- frames left
+local function touch() dirty = TOUCHED end
+
+-- An eye: an empty frame of ours under `f` whose OnShow and OnHide tell that `f` came or went.
+local function watch(f)
+	local e = Polestar.CreateFrameUnder("Frame", nil, f)
+	e:SetScript("OnShow", touch)
+	e:SetScript("OnHide", touch)
+end
 
 local tex = ns.HUD.Tex
 
@@ -83,7 +99,7 @@ local function look(b)
 end
 
 -- The micro buttons whose window of ours is open (ns.Doors sets m.micro;
--- Character too), read once per pass over the buttons.
+-- Character too), read as something was touched (their eyes: M.Enable).
 local open = {}
 local function readOpen()
 	wipe(open)
@@ -100,7 +116,7 @@ end
 
 local function paintState(b, l, opened)
 	local active = b:GetButtonState() == "PUSHED" or (opened or readOpen())[b] or false
-	local hover = b:IsMouseOver() and true or false
+	local hover = b:IsMouseOver() and b:IsVisible() or false
 	local flash = pulse(b)
 	l.active, l.hovered, l.flash = active, hover, flash
 	local r, g, bl = Theme.Accent()
@@ -185,28 +201,52 @@ function M.Apply()
 		fade(shown and 0 or 1, bar)
 		if not ping then
 			ping = tex(mm, "OVERLAY", 7, "disc-16")
+			local n = rawget(mm, "NotificationOverlay")
+			if n then watch(n) end -- the alert dot, which moves it
 		end
 		ping:SetShown(shown)
 		paintPing()
 	end
+	touch()
 	driver:SetShown(shown)
 end
 
--- States no event tells (hover, the pulse, a window opening), each frame; the latency each second.
+-- Each frame one test, the mouse on the menu (no event tells: our doors take
+-- some buttons' OnEnter). Every button is looked at while it is there, the
+-- frame after it left and while `dirty`; else only those that pulse, for
+-- their alpha. The latency each second.
 local wait = 0
+local over = false -- the mouse was on the menu last frame
+local pulses = {} -- the buttons whose alert border shows
 local function update(_, elapsed)
-	local opened = readOpen()
-	for b, l in pairs(looks) do
-		if b:IsVisible() and ((b:GetButtonState() == "PUSHED" or opened[b] or false) ~= l.active
-			or (b:IsMouseOver() and true or false) ~= l.hovered or pulse(b) ~= l.flash) then
-			paintState(b, l, opened)
-		end
-	end
-	if ping then placePing() end
 	wait = wait - elapsed
 	if wait <= 0 then
 		wait = 1
 		paintPing()
+	end
+	local near = MicroMenu:IsMouseOver(5, -5, -5, 5) and true or false
+	if near or over or dirty > 0 then
+		if dirty > 0 then
+			dirty = dirty - 1
+			readOpen()
+			if ping then placePing() end
+		end
+		over = near
+		wipe(pulses)
+		for b, l in pairs(looks) do
+			local flash = pulse(b)
+			if flash ~= l.flash or (b:GetButtonState() == "PUSHED" or open[b] or false) ~= l.active
+				or (b:IsMouseOver() and b:IsVisible() or false) ~= l.hovered then
+				paintState(b, l, open)
+			end
+			local f = rawget(b, "FlashBorder")
+			if f and f:IsShown() then pulses[b] = l end
+		end
+	elseif next(pulses) then
+		for b, l in pairs(pulses) do
+			if pulse(b) ~= l.flash then paintState(b, l, open) end
+			if not b.FlashBorder:IsShown() then pulses[b] = nil end
+		end
 	end
 end
 
@@ -219,6 +259,18 @@ function M.Enable()
 	EventRegistry:RegisterCallback("EditMode.Exit", M.Apply, M)
 	Polestar.RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED", M.Apply)
 	Theme.OnChanged(function() if on() then M.Apply() end end, true)
+	-- The game's pushed states and its alert pulse (MainMenuBarMicroButtons.lua).
+	for _, name in ipairs({ "UpdateMicroButtons", "MicroButtonPulse", "MicroButtonPulseStop", "MicroMenuBar_SetFullScreenFrame", "MicroMenuBar_ClearFullScreenFrame" }) do
+		if rawget(_G, name) then hooksecurefunc(name, touch) end
+	end
+	-- Where it updates its buttons past that global: professions (it registered
+	-- the function itself) and a tab of the talents and spellbook window.
+	for _, e in ipairs({ "ProfessionsFrame.Show", "ProfessionsFrame.Hide", "PlayerSpellsFrame.TabSet" }) do
+		EventRegistry:RegisterCallback(e, touch, M)
+	end
+	-- Our windows, as they open and close: each is watched from when it is built.
+	hooksecurefunc(ns, "WindowMenu", watch)
+	for _, m in pairs(ns.modules) do if m.psFrame then watch(m.psFrame) end end
 	M.Apply()
 end
 

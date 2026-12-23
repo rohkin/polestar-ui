@@ -162,6 +162,31 @@ keeps secret shows nothing, no glows anywhere):
   over clean (`ns.Clean`; restricted values are secret, so often none in a
   fight). Emptied, never hidden, so the name can end at it.
 
+**What an event repaints** (`PARTS`, `repaint`; since 2026-12-23): `paint` is
+the full pass, made of parts, and the events that come many times a second
+in a fight run only theirs:
+
+| Event | Part |
+|---|---|
+| `UNIT_HEALTH`, `UNIT_MAXHEALTH` | `paintHealth`: health bar, trail, health text, and the prediction (the client clamps it to the health); on the party and its pets the alpha too (the game writes the stock member's) |
+| `UNIT_HEAL_PREDICTION`, `UNIT_ABSORB_AMOUNT_CHANGED`, `UNIT_HEAL_ABSORB_AMOUNT_CHANGED` | `paintPrediction`: the three segments and the end glows |
+| `UNIT_POWER_UPDATE`, `UNIT_POWER_FREQUENT`, `UNIT_MAXPOWER`, the player's casts | `paintPower`: power bar, cost, power text |
+| any other unit event (`UNIT_DISPLAYPOWER` too: the colour) | the full pass; threat, range and the status icons have their own handlers |
+
+A part runs only while the rest still holds: the same unit token in the
+frame, and the same `standing` (online, ghost, dead or tapped, the player
+fighting: clean values, so compared), else the full pass. So a death, a
+release, a resurrection or a disconnect is drawn whole by whichever event
+says it first. Nothing else may lean on a health event to be put right: a
+new thing drawn in `paint` needs its own event. Those that did lean on it:
+a member's away icon (`PARTY_MEMBER_ENABLE`, `PARTY_MEMBER_DISABLE`), a
+member's new pet (its owner's `UNIT_PET`), every frame's level and reaction
+colour when the player's own level or faction changes, and
+`UNIT_TARGETABLE_CHANGED` (as the stock target frame). Both power events are
+painted: the values are secret, so nothing says the second brings no newer
+one. The targets of target have no events: full, five times a second.
+Asserted in the `unitframes-group` scene (each event against a full pass).
+
 **Motion and the rest:**
 - Reduce motion (Polestar's `ui.reduceMotion`): bars snap, no glide, and the trail follows at once, no hold (`HUD.lua`).
 - Smooth bars (the "Smooth bars" setting, on): health and power glide to a

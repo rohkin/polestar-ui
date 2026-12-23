@@ -26,6 +26,7 @@ function M.SetButtonState(self, s)
 	if self.pushedTexture then self.pushedTexture:SetShown(s == "PUSHED") end
 end
 function M.GetCheckedTexture(self) return self.checkedTexture end
+M.GetTexCoord = M.GetTexCoord or function(self) return unpack(self.texCoord or { 0, 1, 0, 1 }) end
 function M.RemoveMaskTexture(self, m)
 	if self.mask ~= m then error("RemoveMaskTexture: not a mask of this texture", 2) end
 	self.mask = nil
@@ -56,6 +57,39 @@ end
 
 local ICONS = { { 0.75, 0.3, 0.2 }, { 0.3, 0.5, 0.85 }, { 0.85, 0.7, 0.25 }, { 0.4, 0.7, 0.35 }, { 0.6, 0.35, 0.75 }, { 0.3, 0.65, 0.7 } }
 local KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
+
+-- The state art (ActionButtonComponentTemplate.xml, AutoCastTemplates.xml): each a frame with its art,
+-- hidden, shown by the game's own code (stub.cast, stub.interrupt, ...).
+local function stateFrame(b, key, r, g, bl)
+	local f = CreateFrame("Frame", nil, b)
+	f:SetAllPoints(b)
+	f:Hide()
+	color(f, "ARTWORK", r, g, bl, 0.8):SetAllPoints(f)
+	b[key] = f
+	return f
+end
+local function states(b, action)
+	local cast = stateFrame(b, "SpellCastAnimFrame", 1, 0.8, 0)
+	cast.EndBurst = CreateFrame("Frame", nil, cast)
+	cast.EndBurst:SetAllPoints(cast)
+	cast.EndBurst:Hide()
+	stateFrame(b, "InterruptDisplay", 1, 0, 0)
+	stateFrame(b, "TargetReticleAnimFrame", 0, 1, 0)
+	stateFrame(b, "CooldownFlash", 1, 1, 1)
+	stateFrame(b, "AutoCastOverlay", 1, 1, 0)
+	for _, k in ipairs({ "NewActionTexture", "SpellHighlightTexture", "LevelLinkLockIcon" }) do
+		b[k] = color(b, "OVERLAY", 1, 0.9, 0.4, 0.8, 1)
+		b[k]:SetAllPoints(b)
+		b[k]:SetAtlas(k == "LevelLinkLockIcon" and "QuestSharing-Padlock" or "UI-HUD-ActionBar-IconFrame-Mouseover")
+		b[k]:Hide()
+	end
+	-- (Drawn as its colour, given its atlas back too.)
+	local setAtlas = b.Border.SetAtlas
+	b.Border.SetAtlas = function(self, atlas) self:SetColorTexture(0, 1, 0, 0.5); return setAtlas(self, atlas) end
+	b.Border:SetAtlas("UI-HUD-ActionBar-IconFrame-Border")
+	-- A mixin method the action buttons alone have (ActionBarActionButtonMixin), never ours to call.
+	if action then b.PlaySpellCastAnim = function() error("Polestar: UI called a stock mixin method") end end
+end
 
 -- One button: ActionButtonTemplate's regions, sized as the template (45,
 -- or SmallActionButtonTemplate's 30). `slot` filled when an icon is given.
@@ -110,6 +144,7 @@ local function button(name, parent, size, i, filled)
 	b.HotKey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -5)
 	b.Count = text(overlay, "", 12, "OUTLINE")
 	b.Count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -5, 5)
+	states(b, not (name:find("^Pet") or name:find("^Stance") or name:find("^SpellFlyout")))
 	stub.secureNames[name] = true
 	return b
 end
@@ -132,7 +167,8 @@ local function layout(bar)
 	if bar.vertical then bar:SetSize(short, long) else bar:SetSize(long, short) end
 end
 
-local function bar(name, prefix, n, size, filled, vertical)
+-- `first`: the action slot of its first button (the bar's page; none on the pet and stance bars).
+local function bar(name, prefix, n, size, filled, vertical, first)
 	local f = CreateFrame("Frame", name, UIParent)
 	f.numButtons, f.rows, f.size, f.vertical = n, 1, size, vertical
 	f.containers, f.actionButtons = {}, {}
@@ -142,6 +178,7 @@ local function bar(name, prefix, n, size, filled, vertical)
 		f.containers[i] = c
 		local b = button(prefix .. i, c, size, i, filled(i))
 		b.bar, b.container = f, c
+		b.action = first and first + i - 1
 		f.actionButtons[i] = b
 	end
 	layout(f)
@@ -150,11 +187,11 @@ local function bar(name, prefix, n, size, filled, vertical)
 	return f
 end
 
-local main = bar("MainActionBar", "ActionButton", 12, 45, function(i) return i <= 10 end)
+local main = bar("MainActionBar", "ActionButton", 12, 45, function(i) return i <= 10 end, nil, 1)
 main:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 20)
-local left = bar("MultiBarBottomLeft", "MultiBarBottomLeftButton", 12, 45, function(i) return i % 3 ~= 0 end)
+local left = bar("MultiBarBottomLeft", "MultiBarBottomLeftButton", 12, 45, function(i) return i % 3 ~= 0 end, nil, 61)
 left:SetPoint("BOTTOMLEFT", main, "TOPLEFT", 0, 4)
-local right = bar("MultiBarRight", "MultiBarRightButton", 12, 45, function(i) return i <= 6 end, true)
+local right = bar("MultiBarRight", "MultiBarRightButton", 12, 45, function(i) return i <= 6 end, true, 25)
 right.rows = 2
 layout(right)
 right:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", 8, 0)
@@ -195,14 +232,21 @@ function stub.openFlyout(owner, n)
 	flyout:Show()
 end
 
+-- The state frames take our SetAlpha, as an art region does; nothing else.
+local STATE_CALLS = {}
+for _, c in ipairs(CALLS) do if c ~= "SetAlpha" then STATE_CALLS[#STATE_CALLS + 1] = c end end
 -- Every bar and container a system frame's guard, every button and region too.
 function stub.guardButton(b)
 	stub.guard(b, CALLS)
 	for _, k in ipairs({ "icon", "SlotBackground", "SlotArt", "Flash", "Border", "Name", "NormalTexture", "PushedTexture",
-		"HighlightTexture", "CheckedTexture", "HotKey", "Count" }) do
+		"HighlightTexture", "CheckedTexture", "HotKey", "Count", "NewActionTexture", "SpellHighlightTexture", "LevelLinkLockIcon" }) do
 		stub.guard(b[k], nil, b:GetName() .. "." .. k)
 	end
 	stub.guard(b.TextOverlayContainer, CALLS, b:GetName() .. ".TextOverlayContainer")
+	for _, k in ipairs({ "SpellCastAnimFrame", "InterruptDisplay", "TargetReticleAnimFrame", "CooldownFlash", "AutoCastOverlay" }) do
+		stub.guard(b[k], STATE_CALLS, b:GetName() .. "." .. k)
+	end
+	stub.guard(b.SpellCastAnimFrame.EndBurst, CALLS, b:GetName() .. ".EndBurst")
 end
 for _, f in pairs(stub.bars) do
 	stub.guard(f, CALLS)
@@ -212,6 +256,75 @@ for _, f in pairs(stub.bars) do
 	end
 end
 stub.guard(flyout, CALLS)
+
+-- The states as the game's code drives them (ActionButton.lua; ActionButtonSpellAlerts.lua), a show or hide
+-- reaching the frames under it.
+local function cascading(fn)
+	local was = stub.cascadeVisibility
+	stub.cascadeVisibility = true
+	fn()
+	stub.cascadeVisibility = was
+end
+-- The player's cast: { sec, part = how far (0 to 1), channel }. Its duration object goes into a StatusBar's timer.
+Enum.StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }
+local function castDuration(channel)
+	local c = stub.playerCast
+	if c and (c.channel or false) == channel then return { cast = c } end
+end
+function UnitCastingDuration(unit) return unit == "player" and castDuration(false) or nil end
+function UnitChannelDuration(unit) return unit == "player" and castDuration(true) or nil end
+function M.SetTimerDuration(self, d, _, way)
+	self.timer = d.cast
+	self:SetMinMaxValues(0, 1)
+	self:SetValue(way == 1 and 1 - d.cast.part or d.cast.part)
+end
+-- PlaySpellCastAnim: the burst hidden, then the frame shown (again, when it still is).
+function stub.cast(b, part, channel)
+	stub.playerCast = { part = part or 0, channel = channel }
+	cascading(function() b.TargetReticleAnimFrame:Hide(); b.InterruptDisplay:Hide(); b.SpellCastAnimFrame.EndBurst:Hide(); b.SpellCastAnimFrame:Show() end)
+end
+-- The cast ends: done (the burst, then all of it hidden with stub.castOver), or stopped.
+function stub.castDone(b) stub.playerCast = nil; cascading(function() b.SpellCastAnimFrame.EndBurst:Show() end) end
+function stub.castOver(b) stub.playerCast = nil; cascading(function() b.SpellCastAnimFrame:Hide() end) end
+-- InterruptDisplay, TargetReticleAnimFrame, CooldownFlash or AutoCastOverlay (with autocast on: `enabled`, written after the show).
+function stub.stateFrame(b, key, on, enabled)
+	cascading(function() b[key]:SetShown(on) end)
+	if key == "AutoCastOverlay" then b[key].autoCastEnabled = enabled end
+end
+function SharedActionButton_RefreshSpellHighlight(b, on) b.SpellHighlightTexture:SetShown(on and true or false) end
+function ClearNewActionHighlight() end
+ActionButtonSpellAlertManager = {}
+function ActionButtonSpellAlertManager:ShowAlert(b)
+	if not rawget(b, "SpellActivationAlert") then
+		stateFrame(b, "SpellActivationAlert", 1, 0.8, 0.2)
+		stub.guard(b.SpellActivationAlert, STATE_CALLS, b:GetName() .. ".SpellActivationAlert")
+	end
+	b.SpellActivationAlert:Show()
+end
+function ActionButtonSpellAlertManager:HideAlert(b) if rawget(b, "SpellActivationAlert") then b.SpellActivationAlert:Hide() end end
+
+-- An event as the client sends it with ours registered first: ours hears it, then the game's handler
+-- (`fn`) changes the buttons, then a frame passes.
+function stub.gameEvent(fn, event, ...)
+	stub.fire(event, ...)
+	fn()
+	stub.advance(0.05)
+end
+-- Runs fn and gives how often each getter was called on a guarded stock frame (a button, its bar) or a region of one.
+function stub.countReads(fn)
+	local n, was = {}, {}
+	for _, k in ipairs({ "GetButtonState", "GetChecked", "IsVisible", "IsShown", "GetTexCoord", "GetText", "GetVertexColor", "GetAlpha" }) do
+		local base = M[k]
+		was[k], n[k] = base, 0
+		M[k] = function(self, ...)
+			if stub.guarded[self] then n[k] = n[k] + 1 end
+			return base(self, ...)
+		end
+	end
+	fn()
+	for k, f in pairs(was) do M[k] = f end
+	return n
+end
 
 -- Edit Mode's bar settings, as EditModeActionBarSystemMixin applies them:
 -- icon size scales each container, rows lay them out again, Hide Bar Art

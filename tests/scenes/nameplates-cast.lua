@@ -1,7 +1,7 @@
 --@ title: Nameplates: cast bars (Thin and Cast Focus)
 --@ roots: NamePlate1, NamePlate2, NamePlate3
 --@ stubs: stub_nameplates.lua
--- A plate's cast bar wears the cast bars' look (ns.CastLook) at the plate's own size, from the game's layout numbers and our options (never read off the bar): 10 high from the top of Thin's cast area, no icon by default, the name from the left, the time at the right (the caster's target in its place while the game shows its target name, the game's faded under ours). "Cast bar icon" puts the icon inside at the left (a shield of ours on it while the game shows its own), "Cast bar height" sizes it (the texts under it below 9). No stock region shows through during a cast, a channel or a cast that cannot be interrupted: the game's "targets me" and important-cast highlights are faded, ours tints our hairline danger or warning. An interrupt ends in danger with the game's word.
+-- A plate's cast bar wears the cast bars' look (ns.CastLook) at the plate's own size, from the game's layout numbers and our options (never read off the bar): 10 high from the top of Thin's cast area, no icon by default, the name from the left, the time at the right (the caster's target in its place while the game shows its target name, the game's faded under ours). "Cast bar icon" puts the icon inside at the left (a shield of ours on it while the game shows its own), "Cast bar height" sizes it (the texts under it below 9). No stock region shows through during a cast, a channel or a cast that cannot be interrupted: the game's "targets me" and important-cast highlights are faded, ours tints our hairline danger or warning. An interrupt ends in danger with the game's word. A bar is painted in full only when something changed (another cast, a delay, the shield, the display option): a frame with no change only counts the time down and keeps the important cast's highlight faded.
 local T = Polestar.Theme
 stub.cvarBits.nameplateCastBarDisplay = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true }
 local a = stub.addPlate("nameplate1", { name = "Defias Conjurer", level = 18, reaction = 2, health = 800, max = 1000 })
@@ -84,6 +84,64 @@ NP.SetOption("castHeight", nil)
 NP.SetOption("castIcon", nil)
 stub.advance(0.1)
 assert(oa.box:GetHeight() == 10 and not oa.icon:IsShown() and PolestarUIDB.nameplates.castHeight == nil, "a reset does not give the defaults back")
+-- A frame with no change: the time counts down for a few calls, and the important cast's flash (an animation that writes its alpha, no event) stays faded.
+local NPD = stub.casts.nameplate2
+stub.advance(0.1)
+NPD.elapsed = 1
+ob.cb.ImportantCastIndicator:SetAlpha(1)
+local driver
+for _, f in ipairs(stub.frames) do
+	local fn = f:GetScript("OnUpdate")
+	if fn and debug.getinfo(fn, "S").source:find("Nameplates.lua", 1, true) then driver = f end
+end
+local calls = stub.clientCalls(function() stub.RunScript(driver, "OnUpdate", 0.01) end) / 3 -- three plates cast
+assert(ob.time:GetText() == "1.5" and ob.cb.ImportantCastIndicator:GetAlpha() == 0, "a mid-cast frame: the time " .. tostring(ob.time:GetText()))
+assert(calls <= 12, "a mid-cast frame of a plate makes " .. calls .. " calls into the client")
+-- Changes mid-cast, each on the next frame: a pushback, whether it can be interrupted, the game's display option (its bits: name, icon, target, highlights).
+stub.plateCastDelay("nameplate2", 0.5)
+stub.advance(0.01)
+assert(ob.time:GetText() == "2.0", "a delayed cast's time: " .. tostring(ob.time:GetText()))
+stub.advance(0.1)
+stub.plateCastLock("nameplate2", false)
+stub.advance(0.01)
+assert(same(ob.fill, "accent"), "a cast that can be interrupted again is not in the accent")
+noStock(ob, "a cast that can be interrupted again")
+stub.advance(0.1)
+stub.plateCastLock("nameplate2", true)
+stub.advance(0.01)
+assert(same(ob.fill, "textMuted"), "a cast that no longer can be interrupted is not in textMuted")
+noStock(ob, "a cast that no longer can be interrupted")
+stub.advance(0.1)
+local bits = stub.cvarBits.nameplateCastBarDisplay
+stub.cvarBits.nameplateCastBarDisplay = { [3] = true, [4] = true, [5] = true }
+stub.fire("CVAR_UPDATE", "nameplateCastBarDisplay")
+stub.advance(0.01)
+assert(ob.name:GetText() == "", "the spell's name shows with the game's option off")
+stub.advance(0.1)
+stub.cvarBits.nameplateCastBarDisplay = bits
+stub.fire("CVAR_UPDATE", "nameplateCastBarDisplay")
+stub.advance(0.01)
+assert(ob.name:GetText() == "Healing Wave", "the spell's name is not back with the game's option on")
+-- The plate's scale (its distance, its selection: no event): the hairline stays one pixel, in the highlight's colour.
+PixelUtil = { GetNearestPixelSize = function(_, scale) return 1 / scale end }
+b:SetScale(2)
+stub.advance(0.01)
+assert(same(ob.edge, "warning") and (ob.edge:GetWidth() == 0.5 or ob.edge:GetHeight() == 0.5), "the hairline does not follow the plate's scale")
+b:SetScale(1)
+stub.advance(0.01)
+PixelUtil = nil
+-- Another cast right after: the last one's target name and highlight go with it.
+stub.advance(0.1)
+stub.plateCast("nameplate1", { name = "Frostbolt", time = 2 })
+stub.advance(0.01)
+assert(oa.name:GetText() == "Frostbolt" and oa.time:GetText() == "2.0" and not same(oa.edge, "danger"), "a cast right after another: " .. tostring(oa.name:GetText()) .. " " .. tostring(oa.time:GetText()))
+noStock(oa, "a cast right after another")
+stub.plateCast("nameplate1", { name = "Fireball", time = 3, elapsed = 1.2, targetName = "Ayla", targetsPlayer = true })
+stub.advance(0.01)
+assert(oa.name:GetText() == "Fireball" and oa.time:GetText() == "Ayla" and same(oa.edge, "danger"), "the first cast again")
+NPD.elapsed, NPD.shift = 0.5, nil
+stub.fire("UNIT_SPELLCAST_DELAYED", "nameplate2")
+stub.advance(0.01)
 local mr, mg, mb = T.Color("textMuted")
 local x, y, z = ob.fill:GetVertexColor()
 assert(x == mr and y == mg and z == mb, "a cast that cannot be interrupted is not in textMuted")
@@ -94,6 +152,7 @@ local oc = ours(c)
 local dr, dg, db = T.Color("danger")
 x, y, z = oc.fill:GetVertexColor()
 assert(x == dr and y == dg and z == db and oc.name:GetText() == "Interrupted", "an interrupt is not in danger with the game's word")
+noStock(oc, "an interrupted cast")
 -- Cast Focus: the large bar, the name inside.
 stub.setCVar("nameplateStyle", "4")
 stub.advance(0.1)

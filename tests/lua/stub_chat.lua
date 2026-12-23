@@ -25,6 +25,10 @@ local AT = {
 	BottomTexture = { { "TOPLEFT", "BOTTOMLEFT", 0, -1 }, { "TOPRIGHT", "BOTTOMRIGHT", 0, -1 } },
 }
 
+-- As the client: a frame shown or hidden runs OnShow / OnHide on what is on it too
+-- (Modules/Chat.lua's eyes on the windows, their tabs and the strip).
+stub.cascadeVisibility = true
+
 local CHAT_FACE = "Fonts\\ARIALN.TTF" -- ChatFontNormal's face in the client
 
 local function bordered(f, l, t, r, b)
@@ -123,8 +127,12 @@ B.IsForbidden = B.IsForbidden or function(self) return self.forbidden == true en
 B.SetIgnoreParentAlpha = B.SetIgnoreParentAlpha or function(self, v) self.ignoreParentAlpha = v and true or false end
 B.IsIgnoringParentAlpha = B.IsIgnoringParentAlpha or function(self) return self.ignoreParentAlpha == true end
 -- The mouse: over stub.mouseOver (a scene sets it), else over nothing.
+-- stub.mouseDown: the left button held (a press on a button sets its state too: stub.press).
 local mouseOver = B.IsMouseOver
 B.IsMouseOver = function(self, ...) return stub.mouseOver == self or mouseOver(self, ...) end
+function IsMouseButtonDown(button) return button ~= "RightButton" and stub.mouseDown == true end
+function stub.press(b) stub.mouseDown = true b:SetButtonState("PUSHED") end
+function stub.release(b) stub.mouseDown = false b:SetButtonState("NORMAL") end
 
 -- A stock button's art: its plate (normal), the pressed and disabled plates
 -- (drawn only in their state, so hidden here) and the highlight.
@@ -330,19 +338,25 @@ function stub.chatEvent(frame, event, msg, sender)
 end
 
 -- Opening a chat line, as ChatFrameUtil.ActivateChat: shown, at full alpha, focused, its focus art on.
+-- The box's scripts trigger ChatFrame.OnEditBoxShow and OnEditBoxFocusGained (ChatFrameEditBoxMixin).
 function stub.activateChat(e)
-	e:Show()
+	if not e:IsShown() then
+		e:Show()
+		EventRegistry:TriggerEvent("ChatFrame.OnEditBoxShow", e)
+	end
 	e:SetAlpha(1)
-	e:SetFocus()
 	stub.activeChat = e
+	e:SetFocus()
+	EventRegistry:TriggerEvent("ChatFrame.OnEditBoxFocusGained", e)
 	for _, t in ipairs({ e.focusLeft, e.focusMid, e.focusRight }) do t:Show() end
 end
 
 -- Leaving it in the IM chat style (the client's default; ChatFrameEditBoxMixin:Deactivate):
 -- still shown, at 0.35, no header, no focus art.
 function stub.deactivateChat(e)
-	e:ClearFocus()
 	if stub.activeChat == e then stub.activeChat = nil end
+	e:ClearFocus()
+	EventRegistry:TriggerEvent("ChatFrame.OnEditBoxFocusLost", e)
 	e:SetAlpha(0.35)
 	e.header:SetText("")
 	for _, t in ipairs({ e.focusLeft, e.focusMid, e.focusRight }) do t:Hide() end
@@ -488,6 +502,22 @@ FCFTab_UpdateColors(ChatFrame1Tab, true)
 -- The dock (FloatingChatFrame.lua): every window docked, General selected.
 GENERAL_CHAT_DOCK = { selected = ChatFrame1 }
 function FCFDock_GetSelectedWindow(dock) return dock.selected end
+-- The dock laid again (every select, dock and undock ends in it): each docked
+-- window shown only while selected, its tab coloured.
+function FCFDock_UpdateTabs(dock)
+	for _, name in ipairs(CHAT_FRAMES) do
+		local f = _G[name]
+		if f.isDocked then
+			f:SetShown(f == dock.selected)
+			FCFTab_UpdateColors(_G[name .. "Tab"], f == dock.selected)
+		end
+	end
+end
+-- A docked tab clicked (FCF_Tab_OnClick).
+function stub.selectChat(f)
+	GENERAL_CHAT_DOCK.selected = f
+	FCFDock_UpdateTabs(GENERAL_CHAT_DOCK)
+end
 makeChat(2, "Combat Log"):Hide()
 stub.makeChat = makeChat
 -- At login: the IM style's edit box shown at rest, every window at rest.
@@ -814,6 +844,7 @@ function FCF_UnDockFrame(f)
 	f.isDocked = nil
 	t:SetParent(UIParent)
 	t:SetFrameStrata("MEDIUM")
+	FCFDock_UpdateTabs(dock) -- FCFDock_RemoveChatFrame
 	t:SetAlpha(1)
 end
 function FCF_SetTabPosition(f)

@@ -22,7 +22,10 @@ assert(not o:IsShown(), "the secure button not hidden as combat starts")
 stub.inCombat = true
 stub.advance(0.5)
 assert(not sb:IsShown() and not o:IsShown(), "in combat (no switch): the stock button still shown")
-stub.inCombat = false
+-- The client's end of a fight: the lockdown lifted, then the event.
+local function fightEnds() stub.inCombat = false; stub.fire("PLAYER_REGEN_ENABLED") end
+local function fightStarts() stub.fire("PLAYER_REGEN_DISABLED"); stub.inCombat = true end
+fightEnds()
 stub.advance(0.1)
 assert(sb:IsShown() and o:IsShown(), "after combat: no stock button")
 -- Placed again only on a change: the stock window's place or strata.
@@ -37,6 +40,60 @@ assert(moves == 1 and o:GetFrameStrata() == "DIALOG" and sb:GetFrameStrata() == 
 PlayerSpellsFrame:SetFrameStrata(strata)
 stub.advance(0.1)
 o.SetPoint = nil
+-- Follows it moved.
+PlayerSpellsFrame.x, PlayerSpellsFrame.y = 76, 60
+stub.advance(0.05)
+local function over()
+	for _, f in ipairs({ sb, o }) do
+		local _, _, _, fx, fy = f:GetPoint(1)
+		if fx ~= PlayerSpellsFrame:GetRight() or fy ~= PlayerSpellsFrame:GetTop() + 4 then return false end
+	end
+	return true
+end
+assert(over(), "did not follow the stock window moved")
+PlayerSpellsFrame.x, PlayerSpellsFrame.y = 16, 100
+stub.advance(0.05)
+assert(over(), "did not follow the stock window back")
+-- Closed: both gone in the next frame, the clickable one too; opened again: back.
+-- Widget calls made by one of our files during fn, whoever else runs.
+local function calls(file, fn)
+	local n, was = 0, {}
+	for k, f in pairs(stub.Methods) do
+		was[k] = f
+		stub.Methods[k] = function(...)
+			if (debug.getinfo(2, "S").source or ""):find(file, 1, true) then n = n + 1 end
+			return f(...)
+		end
+	end
+	fn()
+	for k, f in pairs(was) do stub.Methods[k] = f end
+	return n
+end
+local function stockShown(v) if v then PlayerSpellsFrame:Show() else UIParent.Hide(PlayerSpellsFrame) end end
+stockShown(false)
+stub.advance(0.05)
+assert(not sb:IsShown() and not o:IsShown(), "the stock window closed: a button stayed")
+local idle = calls("WindowMenu.lua", function() stub.advance(0.5) end) -- ten frames
+assert(idle <= 10, "looks at more than whether the one stock window shows: " .. idle .. " calls in ten frames")
+stockShown(true)
+stub.advance(0.05)
+assert(sb:IsShown() and o:IsShown(), "opened again: no stock button")
+-- Closed in a fight: nothing comes back after it, and nothing runs during it.
+fightStarts()
+assert(not sb:IsShown() and not o:IsShown(), "not hidden as the fight starts")
+stockShown(false)
+assert(calls("WindowMenu.lua", function() stub.advance(0.5) end) == 0, "the watch runs in a fight")
+fightEnds()
+stub.advance(0.1)
+assert(not sb:IsShown() and not o:IsShown(), "closed in the fight: a button after it")
+-- Opened in a fight: only after it.
+fightStarts()
+stockShown(true)
+stub.advance(0.1)
+assert(not sb:IsShown() and not o:IsShown(), "opened in a fight: a button in it")
+fightEnds()
+stub.advance(0.1)
+assert(sb:IsShown() and o:IsShown() and over(), "opened in a fight: no button after it")
 -- The client's secure click: the action (the stock close button's own click), then our PostClick.
 o:GetAttribute("clickbutton"):Click()
 stub.RunScript(o, "PostClick", "LeftButton", false)
@@ -46,6 +103,15 @@ assert(not PlayerSpellsFrame:IsShown() and f and f:IsShown(), "the stock button 
 -- Long enough for a state driver's pass (0.2 s): an invisible button left there would take the clicks.
 stub.advance(0.5)
 assert(not sb:IsShown() and not o:IsShown() and PolestarUITalentsMicro:IsShown(), "on: the overlay, no stock button")
+-- Nor when the game's window opens beside ours (a talent link, a shift-click), in or after a fight.
+stockShown(true)
+stub.advance(0.1)
+fightStarts()
+stub.advance(0.1)
+fightEnds()
+stub.advance(0.1)
+assert(not sb:IsShown() and not o:IsShown(), "on: a stock button over the game's window")
+stockShown(false)
 stub.pressKey("N")
 assert(not f:IsShown(), "on: the key closes ours")
 stub.pressKey("N")

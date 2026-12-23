@@ -279,7 +279,8 @@ in combat, blamed on another addon (OpenMap) whose map toggle ran the game's
 
 **Rule:** never anchor a secure frame of ours to a Blizzard frame. Place it
 by position, relative to `UIParent`, out of combat (`ns.Doors` in Core/Doors.lua
-copies the micro button's rect each frame it changes).
+copies the micro buttons' rects when a few reads each frame show a change, and
+after a fight).
 
 **Caught by:** the `talents` scene checks the overlay is not anchored to the
 micro button and still covers it.
@@ -695,7 +696,9 @@ read from the stock frame (`GetSettingValueBool`), and what ours draws
 follows them by hanging on the stock frame and repainting on
 `EDIT_MODE_LAYOUTS_UPDATED` and `EditMode.Exit`, never by moving the
 stock frame. A secure button the game makes later (a spell flyout's) is
-restyled out of combat.
+restyled out of combat. `SetAlpha(0)` is allowed on an action button's own
+state frames and textures whose alpha the game never writes (cast, interrupt,
+reticle, cooldown flash, autocast, proc alert): `Modules/ActionStates.lua`.
 
 **Exception (the user's leave), the minimap's screen clamp:** from
 `Modules/Minimap.lua` only, `MinimapCluster:SetClampRectInsets(...)` to

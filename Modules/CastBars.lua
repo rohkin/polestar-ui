@@ -13,7 +13,8 @@
 -- fill texture (so it follows the cast with no value or size read: cast
 -- times and the bar's own geometry are secret, rule 3), a 1px hairline, the spell's icon at its left, its name
 -- inside on the left and the time left inside on the right. What is ours is
--- kept in a weak table; no key is written on a stock frame.
+-- kept in a weak table; no key is written on a stock frame. A bar is painted
+-- in full only after a change (`tick`); each frame only its time is written.
 
 local ADDON, ns = ...
 local Theme = Polestar.Theme
@@ -32,9 +33,20 @@ local BARS = {
 }
 -- CastingBarFrameBaseTemplate's and SmallCastingBarFrameTemplate's regions
 -- the game never fades itself. The Spark is set to 1 again by the interrupt
--- animation (InterruptSparkAnim), so it is faded again while a bar shows.
+-- animation (InterruptSparkAnim), so it is faded each frame after a cast ended.
 local FADED = { "Border", "Background", "TextBorder", "DropShadow", "BorderShield", "Spark", "StandardGlow", "CraftGlow", "ChannelShadow",
 	"Text", "CastTimeText", "Icon" }
+
+-- What CastingBarMixin:OnEvent repaints its bar for, with no change of its
+-- flags to see (a cast right after another, a delay, the shield).
+-- UNIT_SPELLCAST_SUCCEEDED is not among them: the game's bar ignores it.
+local EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START",
+	"UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_EMPOWER_START", "UNIT_SPELLCAST_EMPOWER_UPDATE",
+	"UNIT_SPELLCAST_EMPOWER_STOP", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_SPELLCAST_INTERRUPTED",
+	"UNIT_SPELLCAST_FAILED" }
+-- Full paints after a change, one a frame: the second takes in what the game
+-- writes after our first (its OnUpdate may run after ours).
+local PAINTS = 2
 
 local looks = setmetatable({}, { __mode = "k" }) -- stock cast bar -> our frame under it and its pieces
 local driver, started
@@ -59,7 +71,7 @@ local function look(bar)
 	box:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
 	box:SetHeight(HEIGHT)
 	local function edge() return tex(box, "OVERLAY", 7) end
-	l = { box = box, stockFill = fill, track = tex(box, "BACKGROUND"), fill = tex(box, "ARTWORK"), edges = ns.Hairlines(box, box, edge), shadow = H.Shadow(box, box, 8) }
+	l = { due = PAINTS, box = box, stockFill = fill, track = tex(box, "BACKGROUND"), fill = tex(box, "ARTWORK"), edges = ns.Hairlines(box, box, edge), shadow = H.Shadow(box, box, 8) }
 	l.track:SetAllPoints(box)
 	-- Our fill: from the game's fill's left to its right edge, at our own
 	-- height. Nothing of the stock bar's geometry is read: its size, like
@@ -79,12 +91,25 @@ local function look(bar)
 	l.name = H.Text(box, "label", "text")
 	l.name:SetPoint("LEFT", box, "LEFT", 4, 0)
 	l.name:SetPoint("RIGHT", l.time, "LEFT", -4, 0)
+	-- The bar can show again with no event (the game's own SetShown).
+	box:SetScript("OnShow", function() l.due = PAINTS end)
 	looks[bar] = l
 	return l
 end
 
+local function touch(bar)
+	local l = looks[bar]
+	if l then l.due = PAINTS end
+end
+local function touchAll()
+	for _, l in pairs(looks) do l.due = PAINTS end
+end
+-- A live repaint of the theme too (a colour or opacity being dragged), which M.Apply is not told of.
+Theme.OnChanged(touchAll)
+
 -- The game's art, texts and icon faded or given back; ours shown or hidden.
 local function dress(bar, l, on)
+	l.due = PAINTS
 	for _, k in ipairs(FADED) do
 		local t = rawget(bar, k)
 		if t then t:SetAlpha(on and 0 or 1) end
@@ -122,17 +147,28 @@ local function castColor(spec, l, channel)
 	l.fill:SetVertexColor(r, g, b, 1)
 end
 
--- One shown bar, each frame. What the game's bar is doing is read off its
--- own flags (CastingBarMixin's `casting`, `channeling`, `reverseChanneling`,
--- `isInEditMode`: plain booleans, never secret),
--- after the game's handlers ran.
+-- The hairlines, at the thickness of a pixel at the bar's scale now. `l.tint`:
+-- a colour token in place of the edge's (a nameplate's highlighted cast).
+local function edges(l)
+	l.px = Theme.Pixel(l.box)
+	if l.tint then
+		local r, g, b = Theme.Color(l.tint)
+		H.PaintTint(l.edges, true, l.look, r, g, b, 1)
+	else
+		H.PaintEdge(l.edges, true, l.look)
+	end
+	if l.iconOn then H.PaintEdge(l.iconEdges, true, l.look) end
+end
+
+-- One shown bar in full, from its flags as `tick` read them.
 local function paint(spec, bar, l)
-	local empower = rawget(bar, "reverseChanneling") and true or false
-	local channel = rawget(bar, "channeling") and true or false
-	local live = empower or channel or (rawget(bar, "casting") and true or false)
-	local editing = rawget(bar, "isInEditMode") and not live
+	local empower = l.empowering and true or false
+	local channel = l.channeling and true or false
+	local live = empower or channel or (l.casting and true or false)
+	local editing = l.editing and not live
 	if live then l.failed = nil end
 	l.live = live
+	if spec.before then spec.before(bar, l, spec.unit) end
 	-- An empowered cast keeps the game's stage art, seen through ours: only
 	-- our hairline, icon, name and time stay over it.
 	l.track:SetShown(not empower)
@@ -145,43 +181,83 @@ local function paint(spec, bar, l)
 		r, g, b = Theme.Color("danger")
 		l.fill:SetVertexColor(r, g, b, 1)
 	end
-	H.PaintEdge(l.edges, true, l.look)
 	H.PaintShadow(l.shadow, true, nil, l.look)
 	local spark = rawget(bar, "Spark")
 	if spark then spark:SetAlpha(0) end
 	-- The icon and the name, from the cast itself (secret for another unit:
 	-- handed over unread; `known`, never secret, says there is a cast).
+	local missing = false
 	if live then
 		local _, text, texture, _, _, known = castInfo(spec.unit, channel or empower)
 		if known ~= nil then
 			l.icon:SetTexture(texture)
 			l.name:SetFormattedText("%s", text)
 			l.iconSet = true
+		else
+			missing = true
 		end
 	elseif l.failed then
 		l.name:SetFormattedText("%s", l.failed)
 	elseif editing then
 		l.name:SetFormattedText("%s", HUD_EDIT_MODE_CAST_BAR_LABEL or "Cast Bar")
 	end
-	local icon = l.iconSet and not editing or false
-	l.icon:SetShown(icon)
-	H.PaintEdge(l.iconEdges, icon, l.look)
-	-- The time left, from the cast's duration object (secret; never read).
+	if l.noName then l.name:SetText("") end
+	l.iconOn = l.iconSet and not editing and not l.noIcon or false
+	l.icon:SetShown(l.iconOn)
+	if not l.iconOn then H.PaintEdge(l.iconEdges, false, l.look) end
+	edges(l)
+	-- The time left, from the cast's duration object (secret; never read),
+	-- kept in `l.left` for `tick`: it holds the cast's time span and counts
+	-- by itself; a delay fires an event and a new one is taken here.
 	-- Always shown, whatever Edit Mode's Show Cast Time says (the game's own
 	-- cast time is faded); a sample in Edit Mode.
-	local get = channel and UnitChannelDuration or UnitCastingDuration
-	local d = live and not empower and get and get(spec.unit)
-	if d then
-		l.time:SetFormattedText("%.1f", d:GetRemainingDuration())
-	elseif editing then
-		l.time:SetFormattedText("%.1f", 10)
-	else
-		l.time:SetText("")
+	l.left = nil
+	if not l.taken then
+		local get = channel and UnitChannelDuration or UnitCastingDuration
+		local d = live and not empower and get and get(spec.unit)
+		if d then
+			l.left = d
+			l.time:SetFormattedText("%.1f", d:GetRemainingDuration())
+		elseif editing then
+			l.time:SetFormattedText("%.1f", 10)
+		else
+			l.time:SetText("")
+			missing = missing or (live and not empower and get ~= nil)
+		end
 	end
+	-- The client does not answer for the cast (yet): again next frame.
+	if missing then l.due = math.max(l.due, 1) end
+end
+
+-- One shown bar, each frame. What the game's bar is doing is read off its
+-- own flags (CastingBarMixin's `casting`, `channeling`, `reverseChanneling`,
+-- `isInEditMode`: plain booleans, never secret). It is painted in full when
+-- one changed or something marked it (`l.due`: an event, OnShow, the theme,
+-- a new layout). Else only what changes with no signal is written: the time
+-- left, the hairlines when the bar's scale changed (a nameplate's does with
+-- its distance, the player's with Edit Mode's Bar Size), and after a cast the
+-- spark, which the interrupt animation sets to 1.
+local function tick(spec, bar, l)
+	local casting, channeling = rawget(bar, "casting"), rawget(bar, "channeling")
+	local empowering, editing = rawget(bar, "reverseChanneling"), rawget(bar, "isInEditMode")
+	if casting ~= l.casting or channeling ~= l.channeling or empowering ~= l.empowering or editing ~= l.editing then
+		l.casting, l.channeling, l.empowering, l.editing = casting, channeling, empowering, editing
+		l.due = PAINTS
+	end
+	if l.due > 0 then
+		l.due = l.due - 1
+		return paint(spec, bar, l)
+	end
+	if Theme.Pixel(l.box) ~= l.px then edges(l) end
+	if not l.live then
+		local spark = rawget(bar, "Spark")
+		if spark then spark:SetAlpha(0) end
+	end
+	if l.left then l.time:SetFormattedText("%.1f", l.left:GetRemainingDuration()) end
 end
 
 -- Each bar's look, made (and dressed) once its fill exists; the driver
--- retries each frame only while one is still missing. A made bar is painted
+-- retries each frame only while one is still missing. A made bar is kept up
 -- each frame by its own box (a child of the bar: it runs only while the bar
 -- shows, so only while a cast or Edit Mode's sample is up).
 local function update()
@@ -191,13 +267,15 @@ local function update()
 		if bar then
 			local fresh = not looks[bar]
 			local l = look(bar)
-			if l and fresh then dress(bar, l, true) end
+			if l and fresh then
+				dress(bar, l, true)
+				if bar:IsVisible() then tick(spec, bar, l) end
+			end
 			if l and not l.watched then
 				l.watched = true
-				l.box:SetScript("OnUpdate", function() paint(spec, bar, l) end)
+				l.box:SetScript("OnUpdate", function() tick(spec, bar, l) end)
 				l.box:SetScript("OnHide", function() l.iconSet = nil end)
 			end
-			if l and bar:IsVisible() then paint(spec, bar, l) end
 			missing = missing or not l
 		end
 	end
@@ -240,12 +318,19 @@ end
 
 -- For another module's stock CastingBarMixin bar (a nameplate's castBar):
 -- dress(bar, o?) gives it this look (nil if it has no fill yet; `o` as fit
--- above, again whenever the caller's layout changes), paint(bar, spec)
--- repaints it, spec = {unit, shield?}, fail(bar, word) ends a live cast in
--- danger with that word, undress(bar) gives the game's art back.
+-- above, again whenever the caller's layout changes), paint(bar, spec) keeps
+-- a visible bar up each frame (`tick`), touch(bar) has it painted in full
+-- after a change paint cannot see (each of EVENTS for its unit, another
+-- unit), fail(bar, word) ends a live cast in danger with that word,
+-- undress(bar) gives the game's art back.
+-- spec, one kept table per bar: {unit, shield?, before?}; before(bar, l, unit)
+-- runs first in each full paint and may set on `l` (dress's return): `tint`
+-- (the hairline's colour token), `noIcon`, `noName`, and `taken` (the caller
+-- wrote l.time itself: no time left there).
 -- dress fades "BorderShield" (and Spark, Icon, Text): a caller that wants the
--- game's shield shown sets it back to alpha 1 after each dress/paint.
+-- game's shield shown sets it back to alpha 1 after each dress.
 ns.CastLook = {
+	EVENTS = EVENTS,
 	dress = function(bar, o)
 		local l = look(bar)
 		if l then
@@ -254,13 +339,15 @@ ns.CastLook = {
 		end
 		return l
 	end,
+	touch = touch,
 	fail = function(bar, word)
 		local l = looks[bar]
 		if l and l.live then l.failed = word end
+		touch(bar)
 	end,
 	paint = function(bar, spec)
 		local l = looks[bar]
-		if l and bar:IsVisible() then paint(spec, bar, l) end
+		if l then tick(spec, bar, l) end
 	end,
 	undress = function(bar)
 		local l = looks[bar]
@@ -274,31 +361,41 @@ function M.Apply()
 	for _, spec in ipairs(BARS) do
 		local bar = stock(spec)
 		local l = bar and look(bar)
-		if l then dress(bar, l, on) end
+		if l then
+			dress(bar, l, on)
+			if on and bar:IsVisible() then tick(spec, bar, l) end
+		end
 	end
 	driver:SetShown(on)
 	if on then update() end
 end
 
--- An interrupt or a failure ends a cast in danger, with the game's word for
--- it. The game tells them from another spell's failure by the cast's id
--- (secret for another unit); ours by the bar itself: it was casting (our
--- last look at it) and, once the game's handler ran, it no longer is.
-local function onEvent(_, event, unit)
-	for _, spec in ipairs(BARS) do
-		local bar = spec.unit == unit and stock(spec)
-		local l = bar and looks[bar]
-		if l and l.live then l.failed = event == "UNIT_SPELLCAST_FAILED" and (FAILED or "Failed") or (INTERRUPTED or "Interrupted") end
-	end
+-- A bar's unit had a cast event: painted again at its next OnUpdate, after
+-- the game's own handler ran, whichever came first. An interrupt or a
+-- failure ends a cast in danger, with the game's word for it. The game tells
+-- them from another spell's failure by the cast's id (secret for another
+-- unit); ours by the bar itself: it was casting (our last look at it) and,
+-- once the game's handler ran, it no longer is.
+local function castEvent(spec, event)
+	local bar = stock(spec)
+	if not bar then return end
+	if event == "UNIT_SPELLCAST_FAILED" then return ns.CastLook.fail(bar, FAILED or "Failed") end
+	if event == "UNIT_SPELLCAST_INTERRUPTED" then return ns.CastLook.fail(bar, INTERRUPTED or "Interrupted") end
+	touch(bar)
 end
 
 function M.Enable()
 	if not rawget(_G, "PlayerCastingBarFrame") then return end
 	started = true
 	driver = CreateFrame("Frame", nil, UIParent)
-	driver:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
-	driver:RegisterEvent("UNIT_SPELLCAST_FAILED")
-	driver:SetScript("OnEvent", onEvent)
+	-- The game's bars take another unit's cast on these, with no cast event.
+	for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ENTERING_WORLD" }) do driver:RegisterEvent(e) end
+	driver:SetScript("OnEvent", touchAll)
+	for _, spec in ipairs(BARS) do
+		local ear = CreateFrame("Frame") -- one per bar: the client hands it its unit's events only
+		for _, e in ipairs(EVENTS) do ear:RegisterUnitEvent(e, spec.unit) end
+		ear:SetScript("OnEvent", function(_, event) castEvent(spec, event) end)
+	end
 	driver:SetScript("OnUpdate", update)
 	Theme.OnChanged(function() if ns.Enabled(KEY) then M.Apply() end end, true)
 	M.Apply()

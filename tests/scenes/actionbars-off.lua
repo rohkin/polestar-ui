@@ -11,6 +11,7 @@ for _, b in ipairs({ ActionButton1, MultiBarBottomLeftButton2, PetActionButton1,
 	assert(b.NormalTexture:GetAlpha() == 1 and b.SlotArt:GetAlpha() == 1 and b.HighlightTexture:GetAlpha() == 1, b:GetName() .. ": the art is not back")
 	assert(b.icon.mask == b.IconMask, b:GetName() .. ": the icon is not masked again")
 	assert(b.CheckedTexture:GetAtlas() == "UI-HUD-ActionBar-IconFrame-Mouseover", b:GetName() .. ": the checked glow is not back")
+	assert(b.Border:GetAtlas() == "UI-HUD-ActionBar-IconFrame-Border" and b.InterruptDisplay:GetAlpha() == 1, b:GetName() .. ": the state art is not back")
 	assert(b.HotKey:GetFont() == font, b:GetName() .. ": the key's font is not the game's")
 end
 local ours = 0

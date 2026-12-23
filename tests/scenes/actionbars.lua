@@ -2,7 +2,7 @@
 --@ roots: MainActionBar, MultiBarBottomLeft, MultiBarRight, PetActionBar, StanceBar, SpellFlyout
 --@ stubs: stub_actionbars.lua
 --@ saved: PolestarUIDB = { hudFade = false }
--- The game's action buttons restyled in place, on every bar (main, bottom left, right, pet, stance): the slot and frame art faded, the icons square (unmasked, cropped), our ground and 1px hairline, the key, count and macro name in Polestar's faces at the game's sizes and colours, the key and count outlined; empty slots as wells. The first stance is on (checked): the accent wash and hairline. The fourth button held down (its key pressed): the accent wash. The equipped item's green border stays the game's. A flyout opened over the sixth button: its buttons, made now, restyled.
+-- The game's action buttons restyled in place, on every bar (main, bottom left, right, pet, stance): the slot and frame art faded, the icons square (unmasked, cropped), our ground and 1px hairline, the key, count and macro name in Polestar's faces at the game's sizes and colours, the key and count outlined; empty slots as wells. The first stance is on (checked): the accent wash and hairline. The fourth button held down (its key pressed): the accent wash. The equipped item's green border is emptied: ours is a 2px edge in the success colour. A flyout opened over the sixth button: its buttons, made now, restyled.
 local function styled(b)
 	return b.NormalTexture:GetAlpha() == 0 and b.SlotArt:GetAlpha() == 0 and b.icon.mask == nil and b.HotKey:GetFont() == (Polestar.Theme.FontSpec("number"))
 end
@@ -13,14 +13,26 @@ local r, g, b = ActionButton1.HotKey:GetTextColor()
 assert(r == 0.6 and g == 0.6 and b == 0.6, "the key's colour is not the game's")
 -- The range dot keeps the game's face (Fira Sans and Open Sans have no glyph for it); a key again, Polestar's.
 assert(ActionButton11.HotKey:GetFont() == STANDARD_TEXT_FONT, "the range dot is not in the game's face")
-ActionButton11.HotKey:SetText("Q")
-stub.advance(0.05)
+stub.advance(0.2)
+stub.gameEvent(function() ActionButton11.HotKey:SetText("Q") end, "UPDATE_BINDINGS")
 assert(ActionButton11.HotKey:GetFont() == (Polestar.Theme.FontSpec("number")), "a key is not in Polestar's face")
-ActionButton11.HotKey:SetText(RANGE_INDICATOR)
-stub.advance(0.05)
+stub.gameEvent(function() ActionButton11.HotKey:SetText(RANGE_INDICATOR) end, "UPDATE_BINDINGS")
 assert(ActionButton11.HotKey:GetFont() == STANDARD_TEXT_FONT, "the dot written later is not in the game's face")
 assert(select(3, ActionButton1.HotKey:GetFont()) == "OUTLINE" and select(3, ActionButton10.Count:GetFont()) == "OUTLINE", "the key and count are not outlined")
-assert(ActionButton8.Border:IsShown() and select(4, ActionButton8.Border:GetVertexColor()) == 0.5 and ActionButton8.Border:GetAlpha() == 1, "the equipped border is not the game's")
+assert(ActionButton8.Border:IsShown() and not ActionButton8.Border:GetTexture(), "the game's equipped border still draws")
+-- A press has no event: painted the very next frame, let go too.
+local function wash(b)
+	for _, t in ipairs({ b:GetRegions() }) do
+		local l, s = t:GetDrawLayer()
+		if t:IsShown() and l == "OVERLAY" and s == 6 and tostring(t:GetTexture()):find("white", 1, true) then return select(4, t:GetVertexColor()) end
+	end
+end
+ActionButton4:SetButtonState("PUSHED")
+stub.advance(0.05)
+assert(wash(ActionButton4) == 0.3, "a press is not painted the next frame")
+ActionButton4:SetButtonState("NORMAL")
+stub.advance(0.05)
+assert(not wash(ActionButton4), "the press stayed after its end")
 ActionButton4:SetButtonState("PUSHED")
 stub.advance(0.1)
 -- The flyout's show (seen by a frame of ours on it, as the client cascades it) restyles its new buttons the next frame.

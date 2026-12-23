@@ -287,9 +287,9 @@ end
 -- reaction: an enemy `danger`, a neutral creature `warning`, a friendly NPC
 -- `success`; a player whose class the client keeps secret the light `npc`
 -- blue; gone, offline or tapped by another `textMuted`.
--- -> r, g, b, kind ("class", "reaction", "friend", "muted", "secret")
-local function identity(f, unit)
-	if ns.Clean(UnitIsDeadOrGhost(unit)) or ns.Clean(UnitIsConnected(unit)) == false or ns.Clean(UnitIsTapDenied(unit)) then
+-- `gone`: standing's. -> r, g, b, kind ("class", "reaction", "friend", "muted", "secret")
+local function identity(f, unit, gone)
+	if gone then
 		local r, g, b = Theme.Color("textMuted")
 		return r, g, b, "muted"
 	end
@@ -325,7 +325,7 @@ end
 -- a player's (or pet's) in the class colour, lifted for the ground
 -- (Theme.Legible), an enemy's or neutral creature's in its reaction colour,
 -- anyone else's (a friendly NPC, a secret class) in `text`, a gone or tapped
--- unit's in `textMuted`. `r, g, b, kind`: identity(f, unit).
+-- unit's in `textMuted`. `r, g, b, kind`: identity.
 local function nameLine(f, unit, r, g, b, kind)
 	if f.levelText then
 		local level = ns.Clean(UnitEffectiveLevel and UnitEffectiveLevel(unit) or UnitLevel(unit))
@@ -583,31 +583,65 @@ local function paintFill(f, low, high)
 	f.Health:GetStatusBarTexture():SetGradient("VERTICAL", low, high)
 end
 
+-- What the full pass (paint) shows of a unit that a health event can change
+-- (it dies, is released, raised, drops out, comes back) or that a fight does
+-- on the player's frame; clean values only, so they may be compared.
+-- -> online, ghost, gone (no colours: dead, a ghost, offline, tapped by another), fighting
+local function standing(f, unit)
+	local online, ghost = ns.Clean(UnitIsConnected(unit)), ns.Clean(UnitIsGhost(unit))
+	local gone = ns.Clean(UnitIsDeadOrGhost(unit)) or online == false or ns.Clean(UnitIsTapDenied(unit))
+	return online, ghost, gone and true or false, f.spec.unit == "player" and ns.Clean(UnitAffectingCombat("player"))
+end
+
+-- The parts of a paint: (f, unit, smooth, snap). A health, prediction or
+-- power event runs its own only (PARTS), the full pass all of them.
+local function paintPrediction(f, unit)
+	-- Incoming heals: `success`, lighter, continuing the fill over the missing part.
+	local heals, absorbs, over, healAbsorbs, overHeal = H.Prediction(unit)
+	local hr, hg, hb = Theme.Color("success")
+	f.Heal:SetStatusBarColor(H.HealColor(hr, hg, hb, 0.6))
+	f.Heal:SetValue(heals)
+	f.Absorb:SetValue(absorbs)
+	f.HealAbsorb:SetValue(healAbsorbs)
+	glow(f.OverAbsorb, over, "text")
+	glow(f.OverHealAbsorb, overHeal, "danger")
+end
+
+-- The prediction too: the client clamps it to the health and what is missing.
+local function paintHealth(f, unit, smooth, snap)
+	local max, health = UnitHealthMax(unit), UnitHealth(unit)
+	f.Health:SetMinMaxValues(0, max)
+	H.SetValue(f.Health, health, smooth)
+	H.SetTrail(f.Health, health, snap, opt("trail"), max)
+	f.Heal:SetMinMaxValues(0, max)
+	f.Absorb:SetMinMaxValues(0, max)
+	f.HealAbsorb:SetMinMaxValues(0, max)
+	paintPrediction(f, unit)
+	healthText(f, unit)
+end
+
+local function paintPower(f, unit, smooth)
+	local max = UnitPowerMax(unit)
+	f.Power:SetMinMaxValues(0, max)
+	H.SetValue(f.Power, UnitPower(unit), smooth)
+	if f.cost then
+		-- The power the spell being cast will take (the player's own only).
+		f.cost:SetMinMaxValues(0, max)
+		f.cost:SetValue(unit == "player" and f.psCost or 0)
+	end
+	powerText(f, unit)
+end
+
 local function paint(f, snap)
 	if not f:IsVisible() then return end
 	local unit = shown(f)
 	if not ns.Clean(UnitExists(unit)) then return end
 	setAlpha(f, stockAlpha(f) * ns.Fader.K(f)) -- the HUD fade (Modules/Fader.lua) on top, then the range
 	local smooth = opt("smooth") and not snap and not f.spec.tot
-	local max = UnitHealthMax(unit)
+	f.psUnit, f.psOnline, f.psGhost, f.psGone, f.psFight = unit, standing(f, unit)
 	-- Who it is (class, reaction): the name wears it, an NPC's missing part too.
-	local r, g, b, kind = identity(f, unit)
-	f.Health:SetMinMaxValues(0, max)
-	local health = UnitHealth(unit)
-	H.SetValue(f.Health, health, smooth)
-	H.SetTrail(f.Health, health, snap, opt("trail"), max)
-	-- Incoming heals: `success`, lighter, continuing the fill over the missing part.
-	local heals, absorbs, over, healAbsorbs, overHeal = H.Prediction(unit)
-	local hr, hg, hb = Theme.Color("success")
-	f.Heal:SetStatusBarColor(H.HealColor(hr, hg, hb, 0.6))
-	f.Heal:SetMinMaxValues(0, max)
-	f.Heal:SetValue(heals)
-	f.Absorb:SetMinMaxValues(0, max)
-	f.Absorb:SetValue(absorbs)
-	f.HealAbsorb:SetMinMaxValues(0, max)
-	f.HealAbsorb:SetValue(healAbsorbs)
-	glow(f.OverAbsorb, over, "text")
-	glow(f.OverHealAbsorb, overHeal, "danger")
+	local r, g, b, kind = identity(f, unit, f.psGone)
+	paintHealth(f, unit, smooth, snap)
 	H.SetBarColor(f.Power, H.PowerColor(unit))
 	-- The missing part: the "Missing health colour" while one is picked, else
 	-- an NPC's reaction, a player's shade (track).
@@ -617,14 +651,7 @@ local function paint(f, snap)
 	H.SetTrack(f.Power, H.GroundAlpha(H.UNITS))
 	-- The seam between health and power: the guide window's rule between its parts.
 	f.Sep:SetVertexColor(Theme.Wash("divider"))
-	local powerMax = UnitPowerMax(unit)
-	f.Power:SetMinMaxValues(0, powerMax)
-	H.SetValue(f.Power, UnitPower(unit), smooth)
-	if f.cost then
-		-- The power the spell being cast will take (the player's own only).
-		f.cost:SetMinMaxValues(0, powerMax)
-		f.cost:SetValue(unit == "player" and f.psCost or 0)
-	end
+	paintPower(f, unit, smooth)
 	if f.role then
 		-- The group role, in the game's own icon (PartyMemberFrameMixin:UpdateAssignedRoles);
 		-- none while it has none or the client keeps it secret.
@@ -633,8 +660,6 @@ local function paint(f, snap)
 		f.role:SetShown(atlas ~= nil)
 	end
 	icons(f, unit)
-	healthText(f, unit)
-	powerText(f, unit)
 	nameLine(f, unit, r, g, b, kind)
 	cues(f, unit)
 	if f.portrait then
@@ -649,6 +674,21 @@ local function paint(f, snap)
 	end
 end
 
+-- One part of a frame's paint, while the rest of it still holds; else the
+-- full pass: another unit in the frame, or one that died, came back, went
+-- offline (standing). A target of target has no change event: always full.
+local function repaint(f, part)
+	if not f:IsVisible() then return end
+	local unit = shown(f)
+	if f.spec.tot or unit ~= f.psUnit then return paint(f) end
+	if not ns.Clean(UnitExists(unit)) then return end
+	local online, ghost, gone, fight = standing(f, unit)
+	if online ~= f.psOnline or ghost ~= f.psGhost or gone ~= f.psGone or fight ~= f.psFight then return paint(f) end
+	-- The game writes a stock member's alpha (stockAlpha) on the same events we hear, before or after us: copied again here.
+	if part == paintHealth and (f.spec.party or f.spec.owner) then setAlpha(f, stockAlpha(f) * ns.Fader.K(f)) end
+	part(f, unit, opt("smooth"))
+end
+
 local function paintAll(snap)
 	for _, f in ipairs(frames) do paint(f, snap) end
 end
@@ -661,11 +701,11 @@ end
 
 -- Only the threat cues (UNIT_THREAT_SITUATION_UPDATE, UNIT_THREAT_LIST_UPDATE):
 -- the frames showing `unit` (all of them for the player's own status, which
--- the target's, focus's and bosses' underlines read too).
+-- the target's, focus's and bosses' underlines read too; nil, a secret token: all).
 local function paintCues(unit)
 	for _, f in ipairs(frames) do
 		local u = shown(f)
-		if f:IsVisible() and (unit == "player" or u == unit) and ns.Clean(UnitExists(u)) then cues(f, u) end
+		if f:IsVisible() and (unit == nil or unit == "player" or u == unit) and ns.Clean(UnitExists(u)) then cues(f, u) end
 	end
 end
 
@@ -1476,7 +1516,8 @@ local UNIT_EVENTS = {
 	"UNIT_MODEL_CHANGED", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED",
 	"UNIT_THREAT_SITUATION_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PHASE", "UNIT_ENTERED_VEHICLE",
 	"UNIT_EXITED_VEHICLE", "UNIT_TARGET", "UNIT_PET", "PLAYER_FLAGS_CHANGED", "INCOMING_SUMMON_CHANGED", "UNIT_OTHER_PARTY_CHANGED", "UNIT_HAPPINESS",
-	"UNIT_IN_RANGE_UPDATE", "UNIT_THREAT_LIST_UPDATE",
+	"UNIT_IN_RANGE_UPDATE", "UNIT_THREAT_LIST_UPDATE", "PARTY_MEMBER_ENABLE", "PARTY_MEMBER_DISABLE",
+	"UNIT_TARGETABLE_CHANGED",
 }
 local ALL_EVENTS = {
 	"PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
@@ -1493,6 +1534,14 @@ for _, spec in ipairs(SPECS) do
 	if spec.vehicle then TOKENS[spec.vehicle] = true end
 end
 for _, e in ipairs(UNIT_EVENTS) do UNIT_EVENT[e] = true end
+-- What changes only a part of a frame (repaint), many times a second in a
+-- fight. UNIT_POWER_UPDATE and _FREQUENT both come for most changes: both
+-- are painted, as nothing clean says the second brings no newer value.
+local PARTS = {
+	UNIT_HEALTH = paintHealth, UNIT_MAXHEALTH = paintHealth,
+	UNIT_HEAL_PREDICTION = paintPrediction, UNIT_ABSORB_AMOUNT_CHANGED = paintPrediction, UNIT_HEAL_ABSORB_AMOUNT_CHANGED = paintPrediction,
+	UNIT_POWER_UPDATE = paintPower, UNIT_POWER_FREQUENT = paintPower, UNIT_MAXPOWER = paintPower,
+}
 -- What changes only the status icons: those repainted, not the bars.
 local ICON_EVENTS = { PLAYER_UPDATE_RESTING = true, RAID_TARGET_UPDATE = true, PARTY_LEADER_CHANGED = true, READY_CHECK = true,
 	READY_CHECK_CONFIRM = true, READY_CHECK_FINISHED = true }
@@ -1519,7 +1568,7 @@ local function castCost(event, spellID)
 	elseif not (UnitCastingInfo and ns.Clean(select(9, UnitCastingInfo("player")))) then
 		f.psCost = nil
 	end
-	paint(f)
+	repaint(f, paintPower)
 end
 
 -- What brings another unit into a frame: its bars snap to it.
@@ -1535,6 +1584,14 @@ local function onEvent(_, event, unit, _, spellID)
 	-- A unit no frame of ours shows (a nameplate, a raid member): nothing here. A secret token could be ours.
 	local token = ns.Clean(unit)
 	if token and UNIT_EVENT[event] and not TOKENS[token] then return end
+	local part = PARTS[event]
+	if part then
+		for _, f in ipairs(frames) do
+			if token == nil or shown(f) == token then repaint(f, part) end
+		end
+		return
+	end
+	unit = token -- compared below: never a secret
 	if ICON_EVENTS[event] then
 		if event == "READY_CHECK" then
 			readyRound = readyRound + 1 -- a new check ends the last one's hold
@@ -1609,9 +1666,14 @@ local function onEvent(_, event, unit, _, spellID)
 		or event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
 		return paintAll(snap)
 	end
-	if event == "UNIT_PET" and byUnit.pet then paint(byUnit.pet, true) end
+	-- The player's level and faction colour every other unit's level and name (levelColor, identity).
+	if unit == "player" and (event == "UNIT_LEVEL" or event == "UNIT_FACTION") then return paintAll() end
+	if event == "UNIT_PET" then
+		if byUnit.pet then paint(byUnit.pet, true) end
+		for _, f in ipairs(frames) do if f.spec.owner and f.spec.owner == unit then paint(f, true) end end -- a member's new pet
+	end
 	for _, f in ipairs(frames) do
-		if shown(f) == unit then
+		if unit == nil or shown(f) == unit then
 			if event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then f.psPortraitOf = nil end
 			paint(f)
 		end

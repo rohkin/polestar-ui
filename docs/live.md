@@ -10,7 +10,9 @@ is the game itself.
 | Every window Polestar: UI opens on its own, cut to the window, text audited | `npm run live run tools/live/windows.lua [key\|all] timeout=180` |
 | The same plus every widget's tooltip, the filter dropdowns and the "..." menus | `npm run live run tools/live/windows.lua all deep timeout=400` |
 | Every HUD piece at once, no Move frames boxes (unit frames standing in, the loot samples, the meter, the fade lifted): one full-screen picture and every shown piece's rect, then all put back and checked | `npm run live run tools/live/hud.lua [all\|meter\|nometer] [keep\|off] timeout=60` (`keep` leaves it up, `off` puts it back) |
+| Every action button state in our look at once on the main bar (cast, interrupt, proc, attack, ...), pictured, then put back | `npm run live run tools/live/states.lua [seconds] timeout=60` (20 s by default; out of combat) |
 | Polestar's own windows to compare against: every settings page and tab, every guides section | `npm run live run tools/live/polestar.lua [settings\|guides\|all] [deep] timeout=600` |
+| What each of our frames' OnUpdate and OnEvent costs, by the line that made the frame (their handlers wrapped meanwhile, then put back) | `npm run live run tools/live/profile.lua [seconds] [combat] timeout=60` (`combat`: waits up to 25 s for a fight) |
 | A command for the next login while the game is shut | `npm run live boot <file.lua> [args] later`, then after the login `npm run live collect` |
 | A changed `Live.lua` into the running game | `npm run live upgrade` |
 | The same after a reload (changed code) | `npm run live boot <file.lua> [note="<text>"]`, then the user reloads once: the game shows a "Reload for Claude" button meanwhile |

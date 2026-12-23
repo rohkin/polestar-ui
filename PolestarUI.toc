@@ -45,6 +45,7 @@ Modules\HUD.lua
 Modules\Fader.lua
 Modules\UnitFrames.lua
 Modules\Minimap.lua
+Modules\ActionStates.lua
 Modules\ActionBars.lua
 Modules\BagBar.lua
 Modules\MicroMenu.lua
