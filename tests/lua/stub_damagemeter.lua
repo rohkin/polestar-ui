@@ -2,7 +2,8 @@
 -- DamageMeterDocumentation.lua; seen in game 2026-12-16): sessions per meter
 -- type, sorted by the game, their sources and each source's spells; in
 -- combat every name, amount, GUID, spec icon and display type is secret
--- (classFilename, isLocalPlayer, deathRecapID, classification never are),
+-- (classFilename, isLocalPlayer, deathRecapID, classification never are), a
+-- spell's creatureName, unitName, isPet and isMob too (SecretWhenInCombat),
 -- GetSessionDurationSeconds and the session list stay clean, and a secret
 -- GUID handed to GetCombatSessionSourceFrom* by addon code errors. The
 -- game's own meter (Blizzard_DamageMeter): its frame DamageMeter holding
@@ -159,9 +160,9 @@ local function sourceSpells(t, guid, creature)
 			local out, max, total = {}, 0, 0
 			for i, sp in ipairs(src.spells or {}) do
 				out[i] = { spellID = wrap(sp.id), totalAmount = wrap(sp.amount), amountPerSecond = wrap(sp.aps or sp.amount / 60),
-					creatureName = sp.creature or "", overkillAmount = 0, isAvoidable = false, isDeadly = false,
-					combatSpellDetails = { unitName = sp.unit or "", unitClassFilename = sp.unitClass or "", classification = "",
-						isPet = false, isMob = false, amount = sp.amount, specIconID = stub.secret(0) } }
+					creatureName = wrap(sp.creature or ""), overkillAmount = wrap(0), isAvoidable = wrap(false), isDeadly = wrap(false),
+					combatSpellDetails = { unitName = wrap(sp.unit or ""), unitClassFilename = sp.unitClass or "", classification = "",
+						isPet = wrap(false), isMob = wrap(false), amount = wrap(sp.amount), specIconID = stub.secret(0) } }
 				max = math.max(max, sp.amount)
 				total = total + sp.amount
 			end

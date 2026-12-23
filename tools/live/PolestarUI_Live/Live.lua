@@ -354,7 +354,8 @@ function lib.audit(root, tag, slack)
 			end
 		end
 		for _, r in ipairs({ f:GetRegions() }) do
-			if r:IsVisible() and r:GetAlpha() > 0 then look(r, cut) end
+			local a = r:GetAlpha() -- secret on some regions after a fight: counts as seen
+			if r:IsVisible() and (secret(a) or a > 0) then look(r, cut) end
 		end
 		for _, c in ipairs({ f:GetChildren() }) do walk(c, cut) end
 	end

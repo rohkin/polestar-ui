@@ -7,7 +7,22 @@
 - Bags: the built-in groups are fully editable: change the rule that fills each one (in the search syntax, with Reset; an empty rule keeps only the items you list), or delete any of them but Other and Empty, their items going to the next group that fits. "Remove built-in groups" in the Bag groups window's menu leaves only your own; deleted groups come back from "Restore" there or "Deleted groups" in the bags' menu. "Hide group" is now "Delete group".
 - Bags: the bag strip works as the game's bag slots: drag a bag off to move or take it off, drop a bag on a slot to equip it or an item to put it in; a bag being moved shows grey.
 - Names show with their surname, as the game shows them: unit frames, nameplates, unit tooltips and their "Target:" line, and your name in the Character, Bags and Social windows (your own frame drops it when the game is set not to show it).
+- Switching Polestar's look or colour scheme while a window is open no longer leaves it half repainted: item borders keep their quality colour, item names keep theirs, and talent borders and lines, selections and other coloured parts follow the new look at once. In the looks drawn in the game's own art (WoW Forever, Blizzard, Classic) each window's title bar now reads its name instead of "Polestar".
 - Healer layout: raid frames now sit in one block under your character, between your frame and the target's: the game's groups side by side at its smallest frame size, so all 40 fit without covering the target frame or the cast bar. The cast bar sits under them and the cooldowns side by side under it. Pick the Healer layout again to get it.
+- Merchant: reopening a vendor no longer shows a list from the old filter, where a click could buy another item. Quantity boxes (vendor, bank, crafting, auctions) count what you type at once, without Enter.
+- Mail: Delete, Take and Pay (COD) only act on the letter you were asked about, even if the inbox changes meanwhile; switching to another letter no longer deletes an emptied one; closing the mailbox right after sending no longer leaves the bags attaching to mail.
+- Macros: Save and Delete always hit the macro you picked, even if another addon changed the list.
+- Character: saving or replacing a gear set no longer takes over the slots left out of another set, a set's equip sound plays once, and the subtitle, durability borders and item cooldowns follow changes while the window is open. The window does less work in fights and while closed.
+- Damage meter: a breakdown left open as a fight starts no longer gives errors (it fills again after the fight), and one opened in a fight no longer shows another player's spells under the wrong name.
+- Unit frames: party, pet and boss frames no longer keep showing you after a fight closes Edit Mode, and they stay visible when you switch layouts there while solo. Unit frames, nameplates and auras repaint less in groups and raids.
+- Nameplates: aura icons take our look again after switching nameplates off and on or changing the theme.
+- Bags and bank: group changes made in combat are kept, leftover "free" and "slots" words are gone, the bank's free-slots entry shows its own tooltip, and bind and item level groups sort items once the game has loaded them.
+- Auction house: long lists load past the first page on Sell and for your own items.
+- Group Finder: no more errors while the game hides group details, a changed group updates only its own row, and the playstyle menu says why it cannot change while you are listed.
+- Social: the search and filter button no longer stays greyed out after an empty page, and the Real ID notice no longer returns with every letter typed.
+- Talents, Spellbook, Crafting and Loot: a second Apply or spec switch is no longer cut short by the first one's timer; a click cannot cast the spell that was in a row before, and the pet key closes the book without a pet; a level search ("~20") works after reopening; the master loot question closes with the loot; loot feed rows no longer vanish early.
+- Settings: Reset works on every damage meter and bag row (some gave an error or switched the option off).
+- An invisible "Polestar" button no longer stays on screen after you switch a window back from the game's; a new screen layout stays the active one if your character has Edit Mode layouts of its own; and with a Polestar that is too old, /pui says so and the first-run setup still opens after the update.
 
 ## 0.4.0
 

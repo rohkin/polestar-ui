@@ -97,6 +97,18 @@ C_LFGList.GetSearchResultPlayerInfo = function(id, i) local r = stub.results[id]
 C_LFGList.GetSearchResultLeaderInfo = function(id) local r = stub.results[id]; return r and r.members[1] end
 C_LFGList.GetSearchResultMemberCounts = function(id) local r = stub.results[id]; return r and r.counts end
 C_LFGList.GetSearchResultEncounterInfo = function(id) local r = stub.results[id]; return r and r.encounters end
+-- stub.lockdown: chat messaging lockdown, every field of a result, its leader
+-- and its members secret (SecretInChatMessagingLockdown); the counts are not.
+for _, name in ipairs({ "GetSearchResultInfo", "GetSearchResultPlayerInfo", "GetSearchResultLeaderInfo" }) do
+	local get = C_LFGList[name]
+	C_LFGList[name] = function(...)
+		local t = get(...)
+		if not (t and stub.lockdown) then return t end
+		local out = {}
+		for k in pairs(t) do out[k] = stub.SECRET end
+		return out
+	end
+end
 C_LFGListRoles = C_LFGListRoles or {}
 C_LFGListRoles.GetRoles = function() return { tank = false, healer = true, dps = true } end
 

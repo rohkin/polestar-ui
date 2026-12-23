@@ -13,6 +13,7 @@ local f, group = nil, nil -- group: the spec group shown (1 Primary, 2 Secondary
 local query, found = "", 0 -- the sidebar search, and the talents it matched
 local committing = false -- Apply runs as a cast: no changes until it ends
 local activating -- the spec group being switched to (a cast), until it ends
+local commits, switches = 0, 0 -- how many of each so far: a timeout ends only its own
 local M = {}
 local nodes, lines = {}, {}
 
@@ -229,14 +230,15 @@ local function apply()
 		UIErrorsFrame:AddExternalErrorMessage(err or GENERIC_TRAIT_FRAME_INTERNAL_ERROR or "Talents cannot be changed now.")
 		return
 	end
-	committing = true
+	committing, commits = true, commits + 1
+	local n = commits
 	PlaySound(SOUNDKIT.UI_CLASS_TALENT_APPLY_CHANGES)
 	if not C_ClassTalents.CommitConfig() then
 		committing = false
 		UIErrorsFrame:AddExternalErrorMessage(GENERIC_TRAIT_FRAME_INTERNAL_ERROR or "Talents cannot be changed now.")
 	else
 		C_Timer.After(6, function()
-			if committing then
+			if committing and n == commits then
 				committing = false
 				if f:IsShown() then M.Show() end
 			end
@@ -277,10 +279,11 @@ end
 -- (C_SpecializationInfo.SetActiveSpecGroup): a cast, ended by
 -- ACTIVE_TALENT_GROUP_CHANGED, or after 10 seconds at most (interrupted).
 local function activate()
-	activating = group
+	activating, switches = group, switches + 1
+	local n = switches
 	C_SpecializationInfo.SetActiveSpecGroup(group)
 	C_Timer.After(10, function()
-		if activating then
+		if activating and n == switches then
 			activating = nil
 			if f:IsShown() then M.Show() end
 		end
@@ -365,12 +368,14 @@ local function paintNode(b, config, n)
 	b.Chip:SetWidth(ranks and math.max(18, math.ceil(b.Rank:GetStringWidth()) + 8) or 18)
 	W.Color(b.Rank, state or "text")
 	b.Chip:SetShown(rank > 0 or ranks)
+	-- The node is a well (ns.WellBorder: kept over a look switch's repaint);
+	-- the chip, a plain frame no look paints, takes its colour with the refresh.
 	if state then
 		local r, g, bl = Polestar.Theme.Color(state)
-		ns.Crisp(Polestar.Theme.Border(b, r, g, bl, 1))
+		ns.WellBorder(b, state, nil, nil, 1)
 		ns.Crisp(Polestar.Theme.Border(b.Chip, r, g, bl, 1))
 	else
-		ns.Crisp(Polestar.Theme.Border(b, Polestar.Theme.Wash("border")))
+		ns.WellBorder(b)
 	end
 end
 
@@ -463,8 +468,6 @@ local function paintTrees(config)
 	return bottom + TOP
 end
 
-local optionsItems = {}
-
 -- What an Addons file adds (Addons/TalentsForever.lua): { button = a footer
 -- button after Reset ({ label, onClick, tip, tipLines }), paint(f, nodes) after
 -- the trees are drawn (nodes: our node buttons, `psNode` their node ID) }.
@@ -532,7 +535,7 @@ local function build()
 		if f:IsShown() then M.Show() end
 	end })
 	ns.Dock(f)
-	ns.WindowMenu(f, "talents", optionsItems)
+	ns.WindowMenu(f, "talents")
 	ns.Compact(f)
 	-- The stock search options, on a filter at the tab row's end, its
 	-- dropdown holding the search too (as the Spellbook's), lit while a
@@ -665,6 +668,9 @@ local function refresh()
 	W.ShellBody(f, height)
 end
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() then refresh() end end
+
 function M.Show(g)
 	if not f then build() end
 	group = g or group or activeGroup()
@@ -704,7 +710,7 @@ function M.Enable()
 	end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return PlayerSpellsFrame and PlayerSpellsFrame.TalentsFrame:IsShown() and PlayerSpellsFrame end
 
 ns.Module("talents", M)

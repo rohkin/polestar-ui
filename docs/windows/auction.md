@@ -28,7 +28,7 @@ ours is on.
   row tooltip is the stock one: the item's link, a listing's sellers and time
   left, the player's bid status, the high bidder or buyer of the player's own
   (`RequestOwnedAuctionBidderInfo`). Ctrl-click dresses up, shift-click links
-  in chat. Long lists ask for their next page within 30 rows of the end
+  in chat. Long lists (Buy's, Sell's listings, one item of yours) ask for their next page within 30 rows of the end
   (`RequestMore*Results`), once per page; a request the client dropped
   under its throttle is asked again on `AUCTION_HOUSE_THROTTLED_SYSTEM_READY`.
   The header row (and the commodity panel, the bid bar, the Sell form over

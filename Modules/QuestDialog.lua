@@ -251,7 +251,7 @@ local function extras(id)
 	if theme and (theme.signature or "") ~= "" then c.text("body", "textDim", theme.signature, 14):SetJustifyH("RIGHT") end
 end
 
--- Rewards the shared reward column (ns.QuestRewards, Core.lua) does not draw
+-- Rewards the shared reward column (ns.QuestRewards, Core/NpcWidgets.lua) does not draw
 -- yet: a major faction's reputation and the War Mode bonus, after the rest.
 local function moreRewards(id)
 	if page ~= "reward" and not C_QuestLog.ShouldShowQuestRewards(id) then return end
@@ -472,7 +472,7 @@ function M.Enable()
 	end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return QuestFrame and QuestFrame:IsShown() and QuestFrame end
 
 ns.Module("questdialog", M)

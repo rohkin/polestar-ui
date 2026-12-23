@@ -97,11 +97,34 @@ assert(PolestarModal:IsShown(), "no stepper for a batch ware")
 PolestarModal.Box.Action:Click()
 assert(stub.bought[7][1] == 1 and stub.bought[7][2] == 5, "the stepper did not default to one purchase of 5: " .. tostring(stub.bought[7][2]))
 stub.wares[1][6] = 1
+-- A typed count needs no Enter: Buy buys it; an emptied box is one, too many is the most.
+local function typed(text)
+	stub.keys.shift = true
+	rows[1]:Click("LeftButton")
+	stub.keys.shift = false
+	local box
+	for _, c in ipairs({ PolestarModal.Box:GetChildren() }) do if rawget(c, "More") and c:IsShown() then box = c.Box end end
+	box:SetFocus()
+	box:SetText(text)
+	stub.RunScript(box, "OnTextChanged", true)
+	assert(tostring(box:GetText()) == text, "the text rewritten while typing")
+	PolestarModal.Box.Action:Click()
+	return table.remove(stub.bought)[2]
+end
+assert(typed("7") == 7, "a typed count not bought")
+assert(typed("") == 1 and typed("0") == 1 and typed("999") == 20, "an empty, zero or too high count")
 -- The visit ends with our dialog open: it goes too.
 rows[5]:Click("LeftButton")
 stub.endInteraction(T.Merchant)
 assert(not PolestarModal:IsShown(), "our dialog outlived the visit")
+-- Left on All with another class's ware first, the next visit starts on the class again: a row buys the ware it shows.
+stub.filter = LE_LOOT_FILTER_ALL
+table.insert(stub.wares, 1, { "Totem of the Earthen Ring", 23199, 136023, 1, 25, 1, -1, false, 1, other = true })
 stub.interact(T.Merchant)
+rows[1]:Click("LeftButton")
+assert(tostring(rows[1].Name:GetText()):find(stub.bought[8].name, 1, true), "bought " .. stub.bought[8].name .. ", the row shows " .. tostring(rows[1].Name:GetText()))
+table.remove(stub.bought)
+table.remove(stub.wares, 1)
 
 -- Selling: a held item dropped on a row or the window.
 stub.cursorItem = true

@@ -195,7 +195,9 @@ end
 local function migrate()
 	if PolestarUIDB.placesVersion == 1 then return end
 	local t, W = layout(), Polestar.Widgets
-	local k = W.ScaleSetting("ui.menuScale") * W.SETTINGS_SCALE_BASE
+	-- Both from Polestar 0.4.3; before it, windows drew at the setting itself.
+	local k = W.ScaleSetting and W.ScaleSetting("ui.menuScale") or tonumber(Polestar.Get("ui.menuScale")) or 1
+	k = k * (W.SETTINGS_SCALE_BASE or 1)
 	for name, v in pairs(PolestarUIDB.pos or {}) do
 		if type(v) == "table" and v[1] and v[2] and not t[name] then
 			if name == "PolestarUILootFeed" then

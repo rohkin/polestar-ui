@@ -38,6 +38,28 @@ e:SetText("/use Hearthstone\n/s Home!")
 stub.RunScript(e, "OnTextChanged", true)
 f.psSave:Click()
 assert(stub.macros.general[3][3] == "/use Hearthstone\n/s Home!", "Save did not save")
+-- Another addon's macro sorts in before it: Save and Delete still act on the one shown, or on none once it is gone.
+local G = stub.macros.general
+local hearth, second = G[3], G[2][3]
+table.insert(G, 1, { "Aaa", 132333, "/aaa" })
+e:SetText("/use Hearthstone\n/s Home?")
+stub.RunScript(e, "OnTextChanged", true)
+f.psSave:Click()
+assert(hearth[3] == "/use Hearthstone\n/s Home?" and G[3][3] == second and f.psName:GetText() == "Hearth", "Save hit another macro")
+e:SetText("/use Hearthstone\n/s Home!")
+stub.RunScript(e, "OnTextChanged", true)
+table.remove(G, 1)
+stub.fire("UPDATE_MACROS")
+assert(f.psName:GetText() == "Hearth" and e:GetText() == "/use Hearthstone\n/s Home!", "the selection and its typed body did not follow the macro")
+f.psSave:Click()
+f.footerButtons.left[1]:Click()
+table.remove(G, 3)
+PolestarModal.Box.Action:Click()
+assert(#G == 11, "deleted another macro than the one asked about")
+table.insert(G, 3, hearth)
+stub.fire("UPDATE_MACROS")
+cells[3]:Click()
+assert(f.psName:GetText() == "Hearth", "not put back")
 
 -- A cell's drag and the selected icon's click pick it up for an action bar.
 stub.RunScript(cells[2], "OnDragStart")

@@ -17,19 +17,34 @@ assert(sb and rel == UIParent and p == "BOTTOMRIGHT" and rp == "BOTTOMLEFT" and 
 local o = PolestarUISwitchtalents
 local op, orel, orp, ox, oy = o:GetPoint(1)
 assert(o:IsShown() and orel == UIParent and ox == x and oy == y and o:GetAttribute("type1") == "click" and o:GetAttribute("clickbutton") == PlayerSpellsFrame.CloseButton, "no secure click over the stock button, or it does not close the stock window")
+stub.fire("PLAYER_REGEN_DISABLED") -- the client's order: the event, then the lockdown
+assert(not o:IsShown(), "the secure button not hidden as combat starts")
 stub.inCombat = true
-stub.advance(0.1)
-assert(not sb:IsShown(), "in combat (no switch): the stock button still shown")
+stub.advance(0.5)
+assert(not sb:IsShown() and not o:IsShown(), "in combat (no switch): the stock button still shown")
 stub.inCombat = false
 stub.advance(0.1)
-assert(sb:IsShown(), "after combat: no stock button")
+assert(sb:IsShown() and o:IsShown(), "after combat: no stock button")
+-- Placed again only on a change: the stock window's place or strata.
+local moves, setPoint = 0, o.SetPoint
+o.SetPoint = function(...) moves = moves + 1; return setPoint(...) end
+stub.advance(0.2)
+assert(moves == 0, "anchored again with nothing changed: " .. moves)
+local strata = PlayerSpellsFrame:GetFrameStrata()
+PlayerSpellsFrame:SetFrameStrata("DIALOG")
+stub.advance(0.1)
+assert(moves == 1 and o:GetFrameStrata() == "DIALOG" and sb:GetFrameStrata() == "DIALOG", "did not follow the stock window's strata")
+PlayerSpellsFrame:SetFrameStrata(strata)
+stub.advance(0.1)
+o.SetPoint = nil
 -- The client's secure click: the action (the stock close button's own click), then our PostClick.
 o:GetAttribute("clickbutton"):Click()
 stub.RunScript(o, "PostClick", "LeftButton", false)
 local f = PolestarUITalents
 assert(PolestarUIDB.modules.talents == true and stub.overrides["N"] == "PolestarUITalentsTOGGLETALENTS", "the stock button did not switch on live")
 assert(not PlayerSpellsFrame:IsShown() and f and f:IsShown(), "the stock button did not close the stock window and open ours")
-stub.advance(0.1)
+-- Long enough for a state driver's pass (0.2 s): an invisible button left there would take the clicks.
+stub.advance(0.5)
 assert(not sb:IsShown() and not o:IsShown() and PolestarUITalentsMicro:IsShown(), "on: the overlay, no stock button")
 stub.pressKey("N")
 assert(not f:IsShown(), "on: the key closes ours")

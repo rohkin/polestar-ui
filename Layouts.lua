@@ -468,16 +468,19 @@ end
 
 -- Where the preset goes in Edit Mode's list: the "Polestar: UI" layout if one
 -- exists, else a new account layout, else a new character layout; nil when full.
+-- -> index, type, new (to insert there). A new one goes after the last of its
+-- type, as the game's (MakeNewLayout): the client keeps account layouts before
+-- the character's, so one put behind those has another index after the reload.
 local function slot(info)
 	local T = Enum.EditModeLayoutType
 	local max = Constants and Constants.EditModeConsts and Constants.EditModeConsts.EditModeMaxLayoutsPerType or 5
-	local count = {}
+	local count, last = {}, {}
 	for i, l in ipairs(info.layouts) do
 		if l.layoutName == NAME then return i, l.layoutType end
-		count[l.layoutType] = (count[l.layoutType] or 0) + 1
+		count[l.layoutType], last[l.layoutType] = (count[l.layoutType] or 0) + 1, i
 	end
-	if (count[T.Account] or 0) < max then return #info.layouts + 1, T.Account end
-	if (count[T.Character] or 0) < max then return #info.layouts + 1, T.Character end
+	if (count[T.Account] or 0) < max then return (last[T.Account] or 0) + 1, T.Account, true end
+	if (count[T.Character] or 0) < max then return (last[T.Character] or last[T.Account] or 0) + 1, T.Character, true end
 end
 
 -- Writes preset `key` whole (Edit Mode layout, our places and sizes, UI scale)
@@ -489,12 +492,13 @@ function ns.ApplyLayout(key)
 	local info = C_EditMode and C_EditMode.GetLayouts and C_EditMode.GetLayouts()
 	local systems = info and ns.LayoutSystems(p)
 	if not systems then ns.Say("Edit Mode is not ready; try again in a moment."); return false end
-	local i, layoutType = slot(info)
+	local i, layoutType, new = slot(info)
 	if not i then
 		ns.Say("Edit Mode has no room for another layout (5 per account and 5 per character): delete one in Edit Mode, then pick again.")
 		return false
 	end
-	info.layouts[i] = { layoutName = NAME, layoutType = layoutType, systems = systems }
+	local layout = { layoutName = NAME, layoutType = layoutType, systems = systems }
+	if new then table.insert(info.layouts, i, layout) else info.layouts[i] = layout end
 	local presets = EditModePresetLayoutManager:GetCopyOfPresetLayouts()
 	info.activeLayout = #presets + i
 	C_EditMode.SaveLayouts(info)
@@ -582,15 +586,6 @@ ns.GAME_CVARS = {
 	{ "whisperMode", "inline", "Whispers in the chat, no new tabs" },
 	{ "wholeChatWindowClickable", "0", nil },
 }
-
--- The lines the setup page lists (one per CVar this client has).
-function ns.GameSettingsText()
-	local lines = {}
-	for _, c in ipairs(ns.GAME_CVARS) do
-		if c[3] and GetCVar(c[1]) ~= nil then lines[#lines + 1] = c[3] end
-	end
-	return table.concat(lines, ", ")
-end
 
 -- -> how many were set. Not in combat (some are protected then).
 function ns.ApplyGameSettings()

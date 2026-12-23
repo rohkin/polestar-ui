@@ -11,7 +11,13 @@ print = function(m) if tostring(m):find("needs Polestar 0.4.0", 1, true) then sa
 ns.tooOld = true
 ns.Switch("spellbook", false)
 ns.Show("spellbook")
+-- Bare /pui and /pui setup too: Settings.lua and Setup.lua loaded nothing then.
+local settings, setup = ns.ShowSettings, ns.ShowSetup
+ns.ShowSettings, ns.ShowSetup = nil, nil
+SlashCmdList.POLESTARUI("")
+SlashCmdList.POLESTARUI("setup")
+ns.ShowSettings, ns.ShowSetup = settings, setup
 ns.tooOld, print = false, print0
 assert(PolestarUIDB.modules.spellbook == nil, "switched while too old")
-assert(said == 2, "no update line: " .. said)
+assert(said == 4, "no update line: " .. said)
 ns.Show("spellbook")

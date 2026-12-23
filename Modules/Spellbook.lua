@@ -208,14 +208,22 @@ end
 -- row's place (ns.Overlay), its left click the game's "spell" action;
 -- everything else (drag, link) it hands back to the row. In combat the rows
 -- still link; dragging waits for the fight to end.
+local armed = {} -- the spell the button casts now
 local overRow = ns.Overlay("PolestarUISpellbookCast", {
 	enter = rowEnter,
 	pickup = pickup,
 	setup = function(over)
 		over:HookScript("PostClick", function(self) rowClick(self.psTarget) end)
 	end,
+	-- The list changed under a resting cursor: the row holds another spell
+	-- (the button hides, and the row's OnEnter places it again).
+	stale = function(r)
+		local s = r.psSpell
+		return not s or s.slot ~= armed.slot or s.bank ~= armed.bank or s.info.spellID ~= armed.id
+	end,
 	attrs = function(over, r)
 		local s = r.psSpell
+		armed.slot, armed.bank, armed.id = s.slot, s.bank, s.info.spellID
 		-- The player's spells by ID (that rank exactly); the pet's by name, as a macro casts them.
 		over:SetAttribute("type1", castable(s) and "spell" or nil)
 		over:SetAttribute("spell", s.bank == bank("Pet") and s.info.name or s.info.spellID)
@@ -297,12 +305,7 @@ local function paintRow(r, s)
 	r.Name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
 	-- Autocast on: the well's hairline in the accent.
 	local _, on = autocast(s)
-	if on then
-		local cr, cg, cb = Polestar.Theme.Color("accent")
-		ns.Crisp(Polestar.Theme.Border(r.Well, cr, cg, cb, 1))
-	else
-		ns.Crisp(Polestar.Theme.Border(r.Well, Polestar.Theme.Wash("border")))
-	end
+	if on then ns.WellBorder(r.Well, "accent", nil, nil, 1) else ns.WellBorder(r.Well) end
 	r.Unplaced:SetShown(missing(s))
 	paintCooldown(r)
 end
@@ -476,9 +479,15 @@ end
 
 -- Redraws the open book (an Addons page's data changed).
 function M.Refresh() if f and f:IsShown() then refresh() end end
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+M.Repaint = M.Refresh
 
+-- `key`'s own key closes the book on its section, and also with no such
+-- section (the pet's, with no pet), where it opened on the first.
 function M.Toggle(key)
-	if f and f:IsShown() and (key == nil or key == section) then f:Hide() else M.Show(key) end
+	local there = key ~= nil and pageOf(key) ~= nil
+	for _, c in ipairs(categories()) do if c.key == key then there = true end end
+	if f and f:IsShown() and (key == section or not there) then f:Hide() else M.Show(key) end
 end
 
 function M.Enable()
@@ -506,7 +515,7 @@ function M.Enable()
 	Polestar.RegisterEvent("UNIT_PET", function(_, unit) if unit == "player" then changed() end end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return PlayerSpellsFrame and PlayerSpellsFrame.SpellBookFrame:IsShown() and PlayerSpellsFrame end
 
 ns.Module("spellbook", M)

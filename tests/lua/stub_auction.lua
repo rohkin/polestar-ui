@@ -373,8 +373,22 @@ function AH.RequestMoreBrowseResults()
 	for _, b in ipairs(stub.moreBrowse or {}) do stub.browse[#stub.browse + 1] = b end
 	stub.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 end
-function AH.HasFullItemSearchResults() return not stub.ahWaiting end
-function AH.HasFullCommoditySearchResults() return not stub.ahWaiting end
+-- stub.moreListings[itemID]: the next page of its listings; asked for, it joins stub.itemList or stub.commodity.
+stub.moreListings = {}
+function AH.HasFullItemSearchResults(k) return not stub.ahWaiting and not stub.moreListings[k.itemID] end
+function AH.HasFullCommoditySearchResults(id) return not stub.ahWaiting and not stub.moreListings[id] end
+local function moreListings(lists, id)
+	for _, r in ipairs(stub.moreListings[id] or {}) do table.insert(lists[id], r) end
+	stub.moreListings[id] = nil
+end
+function AH.RequestMoreItemSearchResults(k)
+	moreListings(stub.itemList, k.itemID)
+	stub.fire("ITEM_SEARCH_RESULTS_ADDED", k)
+end
+function AH.RequestMoreCommoditySearchResults(id)
+	moreListings(stub.commodity, id)
+	stub.fire("COMMODITY_SEARCH_RESULTS_ADDED", id)
+end
 local SetHyperlink = GameTooltip.SetHyperlink
 function GameTooltip.SetHyperlink(self, link, ...)
 	stub.tipLink = link

@@ -72,7 +72,7 @@ local relayout, restack, assigned, showSettings
 -- slots emptied while the window showed (kept in their group, a gap, until it
 -- closes: nothing slides under the cursor), the bags changed since (BAG_UPDATE).
 local slotCat, gaps, heads, ilvls = {}, {}, {}, {}
-local dirty = { [0] = true, true, true, true, true, true, [-2] = true }
+local dirty = { [0] = true, true, true, true, true, true, [KEYRING_CONTAINER or -1] = true }
 
 -- A Clean up shows its result as it goes. The client says nothing when a sort
 -- ends, so its window (`on`) lasts until SORT_QUIET s after the last bag event
@@ -102,6 +102,9 @@ local function combined() return GetCVar("combinedBags") ~= "0" end
 local function keyring() return C_ActionBar.ShouldShowKeyring() and GetCVarBool("showKeyring") end
 -- The combined window holds the keyring only while its toggle is on (the player's pick, 2026-12-17).
 local function keysShown() return keyring() and ns.BagsDB().keys end
+
+-- The player's own bags; any other is the Bank window's.
+local function carried(bag) return bag == KEYRING_CONTAINER or bag >= 0 and bag <= Constants.InventoryConstants.NumBagSlots + 1 end
 
 local function numSlots(bag)
 	if bag == KEYRING_CONTAINER then return GetKeyRingSize() end
@@ -348,7 +351,9 @@ end
 -- A well out of the layout: hidden with its free words (a frame on the grid, not on the well).
 local function hideWell(w)
 	w:Hide()
+	w.psFree = nil -- else a repaint in place shows the words again
 	if w.psFreeText then w.psFreeText:Hide() end
+	if w.psFreeShown then w.psFreeShown = nil; UIParent.SetAlpha(w, 1) end
 end
 
 -- The free entry: an empty slot of its kind standing for all of them (the
@@ -826,7 +831,7 @@ function rethink()
 	ns.AfterCombat(function()
 		regroup(true)
 		ns.BagsRefresh()
-	end, "bagsRegroup")
+	end, "bagsRethink") -- not BAG_UPDATE_DELAYED's key: its plain regroup would replace this one
 	-- The Bag groups window at once, in combat too (its lists, counts, marks).
 	if ns.BagGroupsRefresh then ns.BagGroupsRefresh() end
 end
@@ -1086,7 +1091,7 @@ local function plainWindow(name, width, headH)
 	-- money line) read through the bags' ground.
 	f.psBgAlpha = 1
 	Theme.Skin(f, "window")
-	local function scale() f:SetScale(W.ScaleSetting("ui.menuScale") * W.SETTINGS_SCALE_BASE) end
+	local function scale() f:SetScale(ns.MenuScale()) end
 	scale()
 	Polestar.On("SETTING_CHANGED", function(path)
 		if path == "ui.menuScale" or path == "" or path == "ui" then scale(); restack() end
@@ -1523,7 +1528,7 @@ end
 
 M.Show = openAll
 
--- ns.OpenBags / ns.CloseBags (Core.lua): an NPC window of ours opens every
+-- ns.OpenBags / ns.CloseBags (Core/Doors.lua): an NPC window of ours opens every
 -- bag and closes them only if it opened them, as the stock FRAME_THAT_OPENED_BAGS.
 function M.Open(frame)
 	if anyOpen() then return end
@@ -1689,6 +1694,7 @@ function M.Enable()
 	-- combat (else when it ends), open or not, so a window opened mid-fight
 	-- has its groups; the open window is laid out again only if a slot moved.
 	Polestar.RegisterEvent("BAG_UPDATE", function(_, bag)
+		if bag and not carried(bag) then return end
 		if bag then dirty[bag] = true end
 		sorting.Touch()
 	end)
@@ -1702,6 +1708,12 @@ function M.Enable()
 	Polestar.RegisterEvent("BAG_UPDATE_DELAYED", function()
 		sorting.Touch()
 		ns.AfterCombat(regrouped, "bagsRegroup")
+	end)
+	-- An item a rule could not judge until the client loaded it: its bags again.
+	Cat.OnLoaded(function(bags)
+		for bag in pairs(bags) do if carried(bag) then dirty[bag] = true end end
+		ns.AfterCombat(regrouped, "bagsRegroup")
+		if query and anyOpen() then eachWell(function(w) paintSearch(w, C_Container.GetContainerItemInfo(w.psBag, w.psSlot)) end) end
 	end)
 	on("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then repaint() end end)
 	-- An equipped item's lock names no slot (bag is its inventory slot): an
@@ -1741,7 +1753,7 @@ function M.Apply()
 	if ns.Enabled("bags") then park() else closeAll(); unpark() end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown() and ContainerFrameCombinedBags end
 
 ns.Module("bags", M)

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Scaffolds a new window: node tools/new-window.js <key> <StockFrameName>
 // Writes Modules/<Name>.lua, tests/lua/stub_<key>.lua, tests/scenes/<key>.lua,
-// the .toc line and, when missing, docs/windows/<key>.md. Never overwrites.
+// the .toc line, the docs/MAP.md row (Windows) and, when missing,
+// docs/windows/<key>.md. Never overwrites.
 const fs = require('fs');
 const path = require('path');
 
@@ -67,7 +68,7 @@ function M.Enable()
 	ns.Doors("${key}", "${Name}", { ${ACTION} = M.Toggle }, ${MICRO}, M.Toggle)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return ${stock} and ${stock}:IsShown() and ${stock} end
 
 ns.Module("${key}", M)
@@ -117,4 +118,14 @@ if (!lines.includes(entry)) {
 	lines.splice(at, 0, entry);
 	fs.writeFileSync(toc, lines.join(eol));
 }
-console.log('wrote ' + Object.keys(files).join(', ') + ' and the .toc line');
+
+// Its docs/MAP.md row (tests/docs.test.js wants one per loaded file), last in the Windows table.
+const map = path.join(ROOT, 'docs', 'MAP.md');
+const text = fs.readFileSync(map, 'utf8');
+const row = `| \`Modules/${Name}.lua\` | ${key} | ${Name} (TODO: what it shows) | \`${doc}\` | ${key} |`;
+if (!text.includes(`\`Modules/${Name}.lua\``)) {
+	const done = text.replace(/(^## Windows\r?\n[\s\S]*?^\|.*)(\r?\n)(?!\|)/m, (_, table, nl) => table + nl + row + nl);
+	if (done === text) console.error('docs/MAP.md has no Windows table: add the row yourself:\n' + row);
+	else fs.writeFileSync(map, done);
+}
+console.log('wrote ' + Object.keys(files).join(', ') + ', the .toc line and the docs/MAP.md row');

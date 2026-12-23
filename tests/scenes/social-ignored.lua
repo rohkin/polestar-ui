@@ -19,6 +19,15 @@ spam.Remove:Click()
 assert(stub.unignored == "Spamalot" and not row("Spamalot") and row("Ignored players (1)"), "unignore")
 row("Hexley").Remove:Click()
 assert(stub.unblocked == 31 and not row("Hexley") and not row("Blocked Battle.net invites (1)"), "unblock")
+-- An empty page has nothing to search; the next one has, its button whole again.
+local ignores = C_FriendList.GetNumIgnores
+C_FriendList.GetNumIgnores = function() return 0 end
+PolestarUI.Show("social", "ignored")
+assert(not f.psFilter:IsEnabled() and f.psFilter.psReason, "search on an empty page")
+PolestarUI.Show("social", "friends")
+assert(f.psFilter:IsEnabled() and f.psFilter:GetAlpha() == 1 and not f.psFilter.psReason, "search greyed after an empty page")
+C_FriendList.GetNumIgnores = ignores
+PolestarUI.Show("social", "ignored")
 -- Ignore player: no target asks for a name; a friendly target is ignored at once.
 local b2 = f.footerButtons.right[2]
 assert(f.footerButtons.right[1].Label:GetText() == "Ignore player" and not (b2 and b2:IsShown()), "footer")

@@ -282,6 +282,7 @@ local BUILD = { layoutPage, gamePage, chatPage, function() return modulesPage(fa
 
 local function build()
 	f = ns.Shell(NAME, { width = 660, height = 580, sidebar = 0 })
+	ns.WindowTitle(f, "Polestar: UI setup")
 	-- Off Polestar's layer (W.Shell's parent), which hiding Polestar hides: the addon opens it (first run,
 	-- /pui setup), so it shows while Polestar is hidden too. Before CloseOnEscape, which skips a window under
 	-- the hidden layer.

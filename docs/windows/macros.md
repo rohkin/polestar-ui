@@ -39,6 +39,10 @@ answers `MacroFrame` (its `CloseButton` serves the switch-back button).
 - **Saving, as stock:** the body is saved (`EditMacro(i, nil, nil, body)`)
   when another macro or tab is picked, on Save, New and Change name/icon,
   and when the window hides; Cancel puts the saved text back.
+- **Which macro:** an index moves when a macro is made, renamed or deleted,
+  by another addon too. The one shown is kept by name and body (`remember`)
+  and its index found again (`find`) before each `EditMacro` or
+  `DeleteMacro` and on `UPDATE_MACROS`; gone, nothing is saved or deleted.
 - **Icon picker:** the stock `MacroPopupFrame` as a flyout on the window's
   right edge (`ns.Flyout`, `ns.DockFlyout`): "New macro" or "Change name and
   icon", the name (16 letters, `"` dropped, as stock), the chosen icon and

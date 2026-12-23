@@ -31,7 +31,11 @@ assert(stub.macros.general[1][3] == "/assist [@focus]", "saved in combat")
 cells[1]:Click()
 assert(e:GetText() == "/cast Heroic Strike", "the waiting body not shown")
 stub.inCombat = false
+-- Another addon's macro sorted in before it as the fight ends: the body still goes to its own.
+table.insert(stub.macros.general, 1, { "Aaa", 132333, "/aaa" })
 stub.fire("PLAYER_REGEN_ENABLED")
+assert(table.remove(stub.macros.general, 1)[3] == "/aaa", "saved into another macro")
+stub.fire("UPDATE_MACROS")
 assert(stub.macros.general[1][3] == "/cast Heroic Strike", "not saved after the fight")
 assert(e:IsEnabled() and new:IsEnabled() and not f.psSave:IsEnabled(), "still locked after the fight")
 -- The picture: in combat again.

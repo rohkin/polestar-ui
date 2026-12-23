@@ -28,6 +28,57 @@ end
 stub.fire("BAG_UPDATE_DELAYED")
 stub.pressKey("B")
 local f = PolestarUIBags
+-- A binding rule asks for an item not loaded yet, once; loaded, its bag is grouped again.
+local C, cold, asks = PolestarUI.BagCategories, true, 0
+local info = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(item, ...) if item == 206 and cold then return end return info(item, ...) end
+C_Item.IsItemDataCachedByID = function(id) return id ~= 206 or not cold end
+C_Item.RequestLoadItemDataByID = function() asks = asks + 1 end
+stub.items[206] = { 4, "INVTYPE_WAIST", 45, 2 }
+stub.bags[1][1] = { 132492, 3, 1, false, { id = 206, name = "Belt" } }
+local boe = C.Add("BoE", "boe")
+PolestarUI.BagsRethink()
+local belt
+for i = 1, 200 do local w = _G["PolestarUIBagsItem" .. i]; if w and w.psBag == 1 and w.psSlot == 1 then belt = w end end
+assert(belt.psCat == "armor" and asks == 1, "an item not loaded: " .. tostring(belt.psCat) .. ", asked " .. asks)
+PolestarUI.BagsRethink()
+assert(asks == 1, "asked again")
+cold = false
+stub.fire("ITEM_DATA_LOAD_RESULT", 206, true)
+stub.advance(0.05)
+assert(belt.psCat == boe, "loaded, yet not grouped again: " .. tostring(belt.psCat))
+C.Remove(boe)
+stub.items[206], stub.bags[1][1] = nil, nil
+f:Hide()
+PolestarUI.BagsRethink()
+stub.pressKey("B")
+-- The groups changed mid-fight, then bag events: after it a recent item is grouped again too.
+stub.items[120] = { 15 }
+stub.bags[0][7] = { 133784, 1, 1, false, { id = 120, name = "Fang" } }
+stub.newItems["0:7"] = true
+stub.fire("BAG_UPDATE", 0)
+stub.fire("BAG_UPDATE_DELAYED")
+assert(well(7).psCat == "recent", "not recent: " .. tostring(well(7).psCat))
+stub.inCombat = true
+local k = C.Add("Fangs", "fang")
+PolestarUI.BagsRethink()
+stub.fire("BAG_UPDATE_DELAYED")
+stub.inCombat = false
+stub.fire("PLAYER_REGEN_ENABLED")
+assert(well(7).psCat == k, "a bag event dropped the groups' change: " .. tostring(well(7).psCat))
+C.Remove(k)
+stub.bags[0][7], stub.newItems["0:7"] = nil, nil
+stub.fire("BAG_UPDATE", 0)
+stub.fire("BAG_UPDATE_DELAYED")
+f:Hide()
+stub.pressKey("B")
+-- A bank bag's change is the Bank's: never read here.
+local slots, bank = C_Container.GetContainerNumSlots, 0
+C_Container.GetContainerNumSlots = function(bag) if bag > 5 then bank = bank + 1 end return slots(bag) end
+stub.fire("BAG_UPDATE", 6)
+stub.fire("BAG_UPDATE_DELAYED")
+C_Container.GetContainerNumSlots = slots
+assert(bank == 0, "a bank bag grouped with the player's")
 local function search(text)
 	f.Search:SetText(text)
 	stub.RunScript(f.Search, "OnTextChanged", true)
@@ -60,7 +111,6 @@ for _, c in ipairs(cases) do
 	assert(lit() == c[2], ("%s: lit %s, not %s"):format(c[1], lit(), c[2]))
 end
 -- The parser alone, on made facts.
-local C = PolestarUI.BagCategories
 local function m(q, facts) return C.Compile(q)(facts) end
 assert(C.Compile("") == nil and C.Compile("()") == nil and C.Compile("& |") == nil, "an empty query compiled")
 assert(m("a|b&c", { name = "a", kind = "" }) == true and m("(a|b)&c", { name = "a", kind = "" }) == false, "grouping")

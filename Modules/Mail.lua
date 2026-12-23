@@ -18,12 +18,40 @@ local autoSubject = "" -- the subject the first attachment wrote (the stock prev
 local MAX_COD = (MAX_COD_AMOUNT or 10000) * 10000
 local rows = {}
 local paint, codLine -- below
+-- The window's own dialog, closed with it.
+local asked
+local function ask(spec, body)
+	asked = spec
+	if body then ns.ModalWith(spec, body) else W.Modal(spec) end
+end
+
+---------------------------------------------------------------------------
+-- Which letter: an index moves as letters come and go
+---------------------------------------------------------------------------
+
+local function letterAt(i)
+	if not i or i > GetInboxNumItems() then return end
+	local _, stationery, sender, subject, money, price, days, items, _, returned, _, _, gm, _, link = GetInboxHeaderInfo(i)
+	return { i = i, stationery = stationery, sender = sender, subject = subject, money = money, price = price,
+		days = days, items = items, returned = returned, gm = gm, link = link }
+end
+
+-- Whether `l` (letterAt) still is the letter at its index, holding and
+-- asking the same; `emptying`: what it held may have been taken since.
+local function same(l, emptying)
+	local now = l and letterAt(l.i)
+	if not now or math.abs(now.days - l.days) > 0.05 then return false end -- days: the client counts them down
+	for _, k in ipairs({ "stationery", "sender", "subject", "returned", "gm" }) do if now[k] ~= l[k] then return false end end
+	if emptying then return (now.money == 0 or now.money == l.money) and (now.price == 0 or now.price == l.price) end
+	return now.money == l.money and now.price == l.price and now.items == l.items and now.link == l.link
+end
 
 ---------------------------------------------------------------------------
 -- Taking: money and items, one per MAIL_INBOX_UPDATE
 ---------------------------------------------------------------------------
 
 local failed = {} -- item IDs Open all could not take (MAIL_FAILED), skipped as the stock loop does
+local emptied -- the one letter the loop empties (letterAt)
 
 local function stopTaking()
 	if taking == "all" then
@@ -40,7 +68,10 @@ end
 local function takeNext()
 	local n = GetInboxNumItems()
 	local from, to = 1, n
-	if taking ~= "all" then from, to = taking, math.min(taking, n) end
+	if taking ~= "all" then
+		if not same(emptied, true) then return stopTaking() end
+		from, to = taking, taking
+	end
 	for i = from, to do
 		local _, _, _, _, money, price, _, _, _, _, _, _, gm = GetInboxHeaderInfo(i)
 		if taking ~= "all" or not (gm or price > 0) then
@@ -58,7 +89,7 @@ local function takeNext()
 end
 
 local function startTaking(what)
-	taking = what
+	taking, emptied = what, what ~= "all" and letterAt(what) or nil
 	if what == "all" then
 		C_Mail.SetOpeningAll(true)
 		paint()
@@ -67,16 +98,20 @@ local function startTaking(what)
 end
 
 -- A COD letter's items cost money: the dialog names the price first, or says
--- the player cannot pay it (the stock COD_CONFIRMATION and COD_ALERT).
+-- the player cannot pay it (the stock COD_CONFIRMATION and COD_ALERT). Paid
+-- only while it still is that letter at that price.
 local function payFirst(i, fn)
-	local price = select(6, GetInboxHeaderInfo(i))
+	local l = letterAt(i)
+	if not l then return end
+	local price = l.price
 	if price == 0 then return fn() end
 	if price > GetMoney() then
-		return W.Modal({ title = "Not enough money", text = ("This letter's items cost %s (COD), more than you have."):format(ns.Coins(price)), action = "OK" })
+		return ask({ title = "Not enough money", text = ("This letter's items cost %s (COD), more than you have."):format(ns.Coins(price)), action = "OK" })
 	end
 	codLine = codLine or ns.Money(UIParent)
 	ns.SetMoney(codLine, price, price > GetMoney() and "danger" or nil)
-	ns.ModalWith({ title = "Pay for this letter?", text = "Its sender asks this much for its items (COD).", action = "Pay", onAccept = fn }, codLine)
+	ask({ title = "Pay for this letter?", text = "Its sender asks this much for its items (COD).", action = "Pay",
+		onAccept = function() if same(l) then fn() end end }, codLine)
 end
 
 ---------------------------------------------------------------------------
@@ -106,8 +141,10 @@ function M.RefreshInbox()
 	end)
 end
 
+-- Only closing deletes, as stock (InboxFrame_OnClick just switches): a
+-- deletion on a switch would move the letter clicked.
 function M.Open(i)
-	if i ~= open then closing() end
+	if not i then closing() end
 	open = i
 	paint()
 end
@@ -115,23 +152,28 @@ end
 -- Delete asks first when the letter still holds items or money (the stock
 -- DELETE_MAIL and DELETE_MONEY); a letter from a player goes back instead.
 local function discard()
-	local i = open
+	local i, l = open, letterAt(open)
+	if not l then return end
 	if not InboxItemCanDelete(i) then
 		ReturnInboxItem(i)
 		open = nil
 		return M.Open(nil)
 	end
-	local money, items = select(5, GetInboxHeaderInfo(i)), select(8, GetInboxHeaderInfo(i))
 	local text
-	if items then
+	if l.items then
 		for a = 1, RECEIVE do text = text or (HasInboxItem(i, a) and GetInboxItem(i, a)) end
 		text = ("It still holds %s."):format(text or "items")
-	elseif money > 0 then
-		text = ("It still holds %s."):format(ns.Coins(money))
+	elseif l.money > 0 then
+		text = ("It still holds %s."):format(ns.Coins(l.money))
 	end
-	local function delete() DeleteInboxItem(i); open = nil; M.Open(nil) end
+	local function delete()
+		if not same(l) then return end
+		DeleteInboxItem(i)
+		open = nil
+		M.Open(nil)
+	end
 	if not text then return delete() end
-	W.Modal({ title = "Delete this letter?", text = text, action = "Delete", danger = true, onAccept = delete })
+	ask({ title = "Delete this letter?", text = text, action = "Delete", danger = true, onAccept = delete })
 end
 
 -- Reply: the Send page with the sender and "RE: subject" filled, the cursor
@@ -237,7 +279,10 @@ local function buildLetter()
 	letter.MoneyLabel = W.Text(letter, "small", "textDim")
 	letter.Money = ns.Money(letter)
 	letter.Money:SetPoint("LEFT", letter.MoneyLabel, "RIGHT", 8, 0)
-	letter.Take = W.Button(letter, "Take", function() payFirst(open, function() startTaking(open) end) end, { primary = true })
+	letter.Take = W.Button(letter, "Take", function()
+		local i = open
+		payFirst(i, function() startTaking(i) end)
+	end, { primary = true })
 	letter.Take:SetPoint("BOTTOMRIGHT", letter, "BOTTOMRIGHT", -24, 16)
 	letter.Reply = W.Button(letter, "Reply", reply)
 	letter.Reply:SetPoint("RIGHT", letter.Take, "LEFT", -8, 0)
@@ -248,6 +293,7 @@ local function buildLetter()
 end
 
 local function paintLetter()
+	if open and open > GetInboxNumItems() then open = nil end -- the list shrank under it
 	letter:SetShown(open ~= nil and tab == "inbox")
 	if not letter:IsShown() then return end
 	local _, stationery, sender, subject, money, price, _, _, _, _, textCreated, canReply = GetInboxHeaderInfo(open)
@@ -756,10 +802,6 @@ local function lockAsk(_, slot, link)
 		onCancel = function() RespondMailLockSendItem(slot, false) end }
 	W.Modal(lockSpec)
 end
-local function lockEnd()
-	if lockSpec and PolestarModal and PolestarModal:IsShown() and PolestarModal.psSpec == lockSpec then PolestarModal:Hide() end
-	lockSpec = nil
-end
 
 local function resetSend(quiet)
 	send.To:SetText("")
@@ -798,7 +840,8 @@ local function build()
 		open = nil
 		-- As the stock hide: the page emptied, the bags' right-click theirs again.
 		SetSendMailShowing(false)
-		lockEnd()
+		ns.CloseModal(asked)
+		ns.CloseModal(lockSpec)
 		resetSend(true)
 	end)
 	Polestar.CloseOnEscape(NAME)
@@ -845,10 +888,10 @@ function M.Enable()
 		-- A reply sent goes back to the inbox, as the stock window does.
 		if replyTo then tab, replyTo = "inbox", nil end
 		PlaySound(SOUNDKIT.IG_ABILITY_PAGE_TURN)
-		resetSend()
+		resetSend(not shown())
 	end)
 	Polestar.RegisterEvent("MAIL_LOCK_SEND_ITEMS", lockAsk)
-	Polestar.RegisterEvent("MAIL_UNLOCK_SEND_ITEMS", lockEnd)
+	Polestar.RegisterEvent("MAIL_UNLOCK_SEND_ITEMS", function() ns.CloseModal(lockSpec) end)
 	Polestar.RegisterEvent("MAIL_SUCCESS", function()
 		sending = nil
 		if shown() then canSend() end
@@ -872,7 +915,7 @@ function M.Enable()
 	end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return MailFrame and MailFrame:IsShown() and MailFrame end
 
 ns.Module("mail", M)

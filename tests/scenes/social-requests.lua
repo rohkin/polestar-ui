@@ -7,6 +7,12 @@
 PolestarUI.Show("social", "requests")
 local f = PolestarUISocial
 assert(PolestarModal:IsShown() and PolestarModal.Box.Title:GetText() == "Real ID friend requests", "Real ID notice")
+-- Put away unanswered, it stays away while the search is typed.
+PolestarModal:Hide()
+f.Search:SetText("ro"); stub.RunScript(f.Search, "OnTextChanged", true)
+assert(not PolestarModal:IsShown(), "notice back on a keystroke")
+f.Search:SetText(""); stub.RunScript(f.Search, "OnTextChanged", true)
+PolestarUI.Show("social", "requests")
 PolestarModal.Box.Action:Click()
 assert(GetCVarBool("pendingInviteInfoShown"), "notice remembered")
 PolestarUI.Show("social", "requests")

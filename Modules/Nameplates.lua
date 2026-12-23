@@ -108,16 +108,6 @@ local function fadedOf(uf, hb)
 	return list
 end
 
--- A HUD text at our own size (the plate's scale), repainted with the theme.
-local function sized(fs, role, size)
-	Polestar.Widgets.Painter(fs, function(s)
-		-- A nameplate's name and cast are secret in combat: never Polestar's retry (CLIENT.md rule 22).
-		ns.HUD.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
-		s:SetShadowOffset(1, -1)
-		s:SetShadowColor(0, 0, 0, 1)
-	end)
-end
-
 -- Ours, once per pooled UnitFrame: a frame of our own under the game's health
 -- bar (so it shows and hides with it), placed by anchors on the game's
 -- containers and sized by us. No stock frame is moved or sized (rule 20).
@@ -187,8 +177,8 @@ local function fit(l)
 			name:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", INSET, v)
 		end
 		name:SetJustifyH(inside and "LEFT" or "CENTER")
-		sized(name, "small", math.floor(11 * v + 0.5))
-		sized(l.health, "number", math.floor(9 * v + 0.5))
+		H.Sized(name, "small", math.floor(11 * v + 0.5))
+		H.Sized(l.health, "number", math.floor(9 * v + 0.5))
 	end
 	-- The segments are as wide as the bar (H.Segment): from a width read out
 	-- of combat only (geometry can be secret in combat, rule 3).
@@ -239,25 +229,6 @@ local function label(uf, l)
 	l.name:SetFormattedText("%s" .. fmt, prefix, a, b, c)
 end
 
--- Heal prediction as the unit frames work it out (UnitFrames.lua's
--- prediction: the client's calculator, clamped as stock shows it). All
--- secret: handed to the segments unread.
-local calc
-local function prediction(unit)
-	if not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction) then
-		return UnitGetIncomingHeals(unit) or 0, UnitGetTotalAbsorbs(unit) or 0, UnitGetTotalHealAbsorbs(unit) or 0
-	end
-	if not calc then
-		calc = CreateUnitHealPredictionCalculator()
-		calc:SetIncomingHealClampMode(Enum.UnitIncomingHealClampMode.MissingHealth)
-		calc:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MissingHealth)
-		calc:SetHealAbsorbClampMode(Enum.UnitHealAbsorbClampMode.CurrentHealth)
-		calc:SetHealAbsorbMode(Enum.UnitHealAbsorbMode.ReducedByIncomingHeals)
-	end
-	UnitGetDetailedHealPrediction(unit, "player", calc)
-	return (calc:GetIncomingHeals()), (calc:GetDamageAbsorbs()), (calc:GetHealAbsorbs())
-end
-
 local function bit(cvar, i)
 	local ok, v = pcall(CVarCallbackRegistry.GetCVarBitfieldIndex, CVarCallbackRegistry, cvar, i)
 	return not ok or v ~= false
@@ -270,7 +241,7 @@ local function health(uf, l)
 	local unit = rawget(uf, "unit")
 	if not unit then return end
 	local max = UnitHealthMax(unit)
-	local heals, absorbs, healAbsorbs = prediction(unit)
+	local heals, absorbs, _, healAbsorbs = H.Prediction(unit)
 	for _, s in ipairs({ l.bar, l.heal, l.absorb, l.healAbsorb }) do s:SetMinMaxValues(0, max) end
 	l.bar:SetValue(UnitHealth(unit))
 	l.heal:SetValue(heals)
@@ -297,6 +268,17 @@ end
 -- frame's edge does; else the border. While there is a target, every plate
 -- that is neither it nor the focus is dimmed (the game's deselected overlay,
 -- faded with its bar). Secret inputs fall through as on the target frame.
+-- The ground, painted again only when its tint, alpha or hairline's pixel
+-- changed (this runs with every colour the game sets): paint() clears
+-- `l.painted` for a new unit, a theme or look change and M.Apply. Every value
+-- compared is clean (the threat colour comes from a clean status).
+local function ground(l, a, r, g, b, ta, flat)
+	local p = l.painted
+	if p and p[1] == l.px and p[2] == a and p[3] == r and p[4] == g and p[5] == b and p[6] == ta and p[7] == flat then return end
+	l.painted = { l.px, a, r, g, b, ta, flat }
+	H.PaintGround(l.ground, a, r, g, b, ta, flat)
+end
+
 local function colour(uf, l)
 	local unit = rawget(uf, "unit")
 	if not unit then return end
@@ -323,16 +305,16 @@ local function colour(uf, l)
 	local a = H.GroundAlpha(LOOK)
 	if focus then
 		local fr, fg, fb = Theme.Color("warning")
-		return H.PaintGround(l.ground, a, fr, fg, fb, 1, true)
+		return ground(l, a, fr, fg, fb, 1, true)
 	end
 	if rawget(uf, "displayThreatHealthBarColor") and GetThreatStatusColor then
 		local s = ns.Clean(UnitThreatSituation("player", unit))
 		if s and s > 0 then
 			local tr, tg, tb = GetThreatStatusColor(s)
-			return H.PaintGround(l.ground, a, tr, tg, tb, H.THREAT_ALPHA)
+			return ground(l, a, tr, tg, tb, H.THREAT_ALPHA)
 		end
 	end
-	H.PaintGround(l.ground, a)
+	ground(l, a)
 end
 
 local function paint(uf, l, shown)
@@ -343,6 +325,7 @@ local function paint(uf, l, shown)
 		if game then game:SetAlpha(1) end
 		return
 	end
+	l.painted = nil
 	colour(uf, l) -- places the bar in its hairline, before fit reads its width
 	fit(l)
 	label(uf, l)
@@ -625,6 +608,8 @@ function M.Apply()
 			local uf = frameOf(plate)
 			if uf then dressPlate(uf, true) end
 		end
+		-- The aura items dressed before: once each (dressItems), so again here.
+		for _, l in pairs(auraLooks) do paintAura(l, true) end
 		return
 	end
 	-- Off: every pooled frame and item we dressed, on a plate now or not.

@@ -45,6 +45,17 @@ local function back() for _, k in ipairs({ f.TabRow:GetChildren() }) do if rawge
 assert(not back(), "Categories while listed")
 local unlist = f.footerButtons.left[1]
 assert(unlist:IsShown() and unlist.Label:GetText() == "Unlist" and unlist.psGame and unlist:IsEnabled(), "unlist")
+-- The playstyle is set as the group is listed: greyed in its menu while listed, saying so.
+button("Playstyle"):Click()
+for i = 1, 5 do assert(PolestarMenu.rows[i].psItem.disabled, "a playstyle offered while listed") end
+Polestar.Widgets.HideMenu()
+-- Chat messaging lockdown: the listing's fields secret, what was chosen stays.
+local plain = stub.activeEntry
+stub.activeEntry = { activityIDs = plain.activityIDs, newPlayerFriendly = stub.SECRET, voiceMode = stub.SECRET, generalPlaystyle = stub.SECRET }
+stub.fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+assert(button("Voice Chat: Discord") and button("Playstyle: "), "a secret voice mode or playstyle shown")
+stub.activeEntry = plain
+stub.fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
 -- A change, then Update: the copy first.
 find("Wailing Caverns"):Click()
 assert(post:IsEnabled(), "update greyed after a change")

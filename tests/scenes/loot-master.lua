@@ -35,3 +35,22 @@ assert(table.concat(classes, ",") == "Priest:1,Warrior:2", "raid classes: " .. t
 m.items[2].items[1].items[1].fn()
 assert(stub.given[1] == 3 and stub.given[2] == 3 and not PolestarModal:IsShown(), "a common item asked, or went to the wrong one")
 stub.raid = false
+-- A slot cleared above the clicked one before the menu opens: the menu is still the clicked slot's.
+stub.RunScript(rows[2], "OnClick", "LeftButton")
+stub.loot[1].gone = true
+stub.fire("LOOT_SLOT_CLEARED", 1)
+stub.advance(0.1)
+m = stub.menu
+assert(m.owner == rows[1], "the menu not on the clicked slot's row")
+m.items[3].fn()
+assert(stub.rolled == 2, "rolled for another slot")
+-- The loot closed: the confirm goes with it, and the menu it left gives nothing of the next loot.
+stub.given, stub.rolled = nil, nil
+m.items[2].items[2].fn()
+assert(PolestarModal:IsShown(), "no confirm")
+stub.fire("LOOT_CLOSED")
+assert(not f:IsShown() and not PolestarModal:IsShown(), "the confirm outlived the loot")
+stub.openLoot()
+m.items[2].items[2].fn()
+m.items[3].fn()
+assert(not PolestarModal:IsShown() and not stub.given and not stub.rolled, "an old menu acted on another loot")

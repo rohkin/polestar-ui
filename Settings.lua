@@ -22,7 +22,7 @@ local ELEMENTS = {
 local OWN_TAB = {}
 for _, e in ipairs(ELEMENTS) do OWN_TAB[e[1]] = e[2] end
 
--- Each module's name on the page (and in the clash prompt, Core.lua); one missing here shows its /pui key.
+-- Each module's name on the page (and in the clash prompt, Core/Modules.lua); one missing here shows its /pui key.
 local LABELS = {
 	character = "Character", spellbook = "Spellbook", talents = "Talents", professions = "Professions",
 	crafting = "Crafting", legacy = "Legacy", map = "World map and quest log", bank = "Bank", mail = "Mail",
@@ -65,6 +65,19 @@ local function setModule(key, v, quiet)
 	end
 end
 ns.SetModule = setModule
+
+-- A bags option (PolestarUIDB.bags) kept and drawn; nil: its default, read off
+-- a table ns.BagsDB fills afresh (it fills the saved one only once).
+local function bagSet(k, v)
+	local db = ns.BagsDB()
+	if v == nil then
+		PolestarUIDB.bags = nil
+		v = ns.BagsDB()[k]
+		PolestarUIDB.bags = db
+	end
+	db[k] = v
+	ns.BagsRefresh()
+end
 
 local function blockedNote(by) return "Off while " .. by .. " is loaded: its own bags and bank take its place." end
 
@@ -298,7 +311,6 @@ local function intoAddons()
 	end
 	return false
 end
-ns.SettingsIntoAddons = intoAddons
 
 local function register(spec)
 	spec.page, spec.key, spec.icon, spec.order, spec.group = PAGE, KEY, "window", 66, "setup"
@@ -354,8 +366,8 @@ Polestar.OnLogin(function()
 		{ kind = "button", label = "Bag groups", button = "Manage", search = "bags, groups, categories, pin, items, custom group, search",
 			help = "The groups the bags sort into: their names, colours and order, and the items listed in each (shift-click items in, or type their names).",
 			onClick = function() ns.ShowBagGroups() end },
-		{ kind = "slider", label = "Bag columns", min = 11, max = 20, step = 1, format = "%d", search = "bags, columns, width", help = "Slots per row in the bags' window.", get = function() return ns.BagsDB().columns end, set = function(v) ns.BagsDB().columns = v; ns.BagsRefresh() end },
-		{ kind = "toggle", label = "Item level on gear", search = "bags, item level, ilvl", help = "Weapons and armor in the bags show their item level.", get = function() return ns.BagsDB().ilvl end, set = function(v) ns.BagsDB().ilvl = v and true or false; ns.BagsRefresh() end },
+		{ kind = "slider", label = "Bag columns", min = 11, max = 20, step = 1, format = "%d", search = "bags, columns, width", help = "Slots per row in the bags' window.", get = function() return ns.BagsDB().columns end, set = function(v) bagSet("columns", v) end },
+		{ kind = "toggle", label = "Item level on gear", search = "bags, item level, ilvl", help = "Weapons and armor in the bags show their item level.", get = function() return ns.BagsDB().ilvl end, set = function(v) bagSet("ilvl", v) end },
 		{ kind = "toggle", label = "Sell junk at vendors", search = "sell junk, grey items, vendor, merchant", help = "Sells your grey items when a vendor opens. Does nothing while Polestar's own Sell grey items is on.", get = function() return ns.BagsDB().sellJunk end, set = function(v) ns.BagsDB().sellJunk = v and true or false end },
 	} })
 	register({ tab = HUD, section = "HUD", controls = hud })
@@ -515,7 +527,7 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 	local function meterToggle(label, k, search, help)
 		return { kind = "toggle", label = label, search = search, help = help,
 			get = function() return ns.modules.damagemeter.Option(k) and true or false end,
-			set = function(v) ns.modules.damagemeter.SetOption(k, v and true or false) end }
+			set = function(v) ns.modules.damagemeter.SetOption(k, v) end }
 	end
 	register({ tab = OWN_TAB.damagemeter, section = "Damage meter", controls = {
 		{ kind = "dropdown", label = "Rows", search = "damage meter, rows, bars, lines, guide",
@@ -537,11 +549,11 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		meterSlider("Bar spacing", "spacing", 0, 12, 1, "%d", "damage meter, spacing, padding, gap", "The gap between slim bars; guide lines sit edge to edge."),
 		{ kind = "slider", label = "Text size", min = 50, max = 150, step = 5, format = "%d%%", search = "damage meter, text size, font",
 			get = function() return math.floor(ns.modules.damagemeter.Option("textScale") * 100 + 0.5) end,
-			set = function(v) ns.modules.damagemeter.SetOption("textScale", v / 100) end },
+			set = function(v) ns.modules.damagemeter.SetOption("textScale", v and v / 100 or nil) end },
 		{ kind = "slider", label = "Whole window opacity", min = 20, max = 100, step = 5, format = "%d%%", search = "damage meter, opacity, transparency, alpha",
 			help = "The whole meter, its text too.",
 			get = function() return math.floor(ns.modules.damagemeter.Option("alpha") * 100 + 0.5) end,
-			set = function(v) ns.modules.damagemeter.SetOption("alpha", v / 100) end },
+			set = function(v) ns.modules.damagemeter.SetOption("alpha", v and v / 100 or nil) end },
 		meterToggle("Spec icons", "icons", "damage meter, spec icon, class icon", "Each entry's spec icon at its start."),
 		meterToggle("Class colour", "classColor", "damage meter, class colour, class color",
 			"Each player's line in their class colour; off, the accent (enemies in the danger colour)."),

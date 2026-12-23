@@ -151,6 +151,13 @@ local function setIcons(first)
 	return list
 end
 
+-- A new set leaves the shirt and tabard out, as the stock one does.
+local function leaveOutShirt()
+	C_EquipmentSet.ClearIgnoredSlotsForSave()
+	C_EquipmentSet.IgnoreSlotForSave(INVSLOT_BODY or 4)
+	C_EquipmentSet.IgnoreSlotForSave(INVSLOT_TABARD or 19)
+end
+
 -- The name and icon dialog, for a new set (id nil) or one renamed.
 local editor
 local function editSet(id)
@@ -169,7 +176,7 @@ local function editSet(id)
 	local function paint()
 		for i, w in ipairs(editor.Grid.Layout(#icons)) do
 			w.Icon:SetTexture(icons[i])
-			if icons[i] == editor.icon then ns.Crisp(Theme.Border(w, Theme.Color("accent"))) else ns.Crisp(Theme.Border(w, Theme.Wash("border"))) end
+			ns.WellBorder(w, icons[i] == editor.icon and "accent" or nil)
 			w:SetScript("OnClick", function() editor.icon = icons[i]; paint() end)
 		end
 	end
@@ -191,15 +198,17 @@ local function editSet(id)
 			elseif other then
 				local chosen = editor.icon
 				W.Modal({ title = "Replace " .. text .. "?", text = "The set takes the gear you wear now.", action = "Replace",
-					onAccept = function() C_EquipmentSet.SaveEquipmentSet(other, chosen); selectSet(other); refresh() end })
+					onAccept = function()
+						leaveOutShirt()
+						C_EquipmentSet.SaveEquipmentSet(other, chosen)
+						selectSet(other)
+						refresh()
+					end })
 				return
 			elseif C_EquipmentSet.GetNumEquipmentSets() >= (MAX_EQUIPMENT_SETS_PER_PLAYER or 10) then
 				return UIErrorsFrame:AddExternalErrorMessage(EQUIPMENT_SETS_TOO_MANY or "You have too many gear sets.")
 			else
-				-- A new set leaves the shirt and tabard out, as the stock one does.
-				C_EquipmentSet.ClearIgnoredSlotsForSave()
-				C_EquipmentSet.IgnoreSlotForSave(INVSLOT_BODY or 4)
-				C_EquipmentSet.IgnoreSlotForSave(INVSLOT_TABARD or 19)
+				leaveOutShirt()
 				C_EquipmentSet.CreateEquipmentSet(text, editor.icon)
 				selectSet(C_EquipmentSet.GetEquipmentSetID(text))
 			end
@@ -209,11 +218,14 @@ local function editSet(id)
 end
 ns.CharacterEditSet = editSet
 
--- Saves the gear worn now into the set, keeping the slots it leaves out.
+-- Saves the gear worn now into the set, keeping the slots it leaves out: the
+-- client saves with the chosen set's (selectSet, the flyout's edits), so
+-- another set is chosen first.
 local function saveSet(id)
 	local name = setInfo(id)
 	W.Modal({ title = "Save " .. (name or "") .. "?", text = "The set takes the gear you wear now.", action = "Save",
 		onAccept = function()
+			if id ~= selectedSet then selectSet(id) end
 			C_EquipmentSet.SaveEquipmentSet(id)
 			refresh()
 		end })
@@ -310,14 +322,11 @@ ns.CharacterPanes.sets = { page = "PaperDollFrame", label = "Gear sets", order =
 		ns.SetEnabled(sf.Equip, selectedSet ~= nil and not equipped)
 		ns.SetEnabled(sf.Save, selectedSet ~= nil)
 	end }
-function ns.CharacterSelectedSet() return selectedSet end
 
 Polestar.RegisterEvent("EQUIPMENT_SETS_CHANGED", refresh)
 Polestar.RegisterEvent("EQUIPMENT_SWAP_FINISHED", function(_, completed, id)
-	if completed then
-		PlaySound(SOUNDKIT.PUT_DOWN_SMALL_CHAIN)
-		selectSet(id)
-	end
+	-- No sound: the stock pane, hidden or not, plays it on this event.
+	if completed then selectSet(id) end
 	refresh()
 end)
 
@@ -369,7 +378,7 @@ local function wear(slot, loc)
 	if CursorHasItem() then ns.Pickup(PickupInventoryItem, slot) end
 end
 
-local function setsChosen() return ns.CharacterPane() == "sets" and ns.CharacterSelectedSet() end
+local function setsChosen() return ns.CharacterPane() == "sets" and selectedSet end
 
 local function flyEnter(w)
 	GameTooltip:SetOwner(w, "ANCHOR_RIGHT")

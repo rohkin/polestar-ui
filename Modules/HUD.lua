@@ -164,6 +164,32 @@ function H.Segment(b, token, alpha, back)
 	return s
 end
 
+-- Heal prediction as the client works it out (UnitGetDetailedHealPrediction):
+-- incoming heals up to the missing health, shields up to what is still
+-- missing after them, heal absorbs up to the health, each netted against
+-- the incoming heals as stock shows them; and whether the shields (heal
+-- absorbs) went past that (the end glows). All secret: handed to the bars
+-- and glows unread. A client without the calculator: the plain totals.
+-- -> heals, absorbs, over, healAbsorbs, overHeal
+local calc
+function H.Prediction(unit)
+	if not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction) then
+		return UnitGetIncomingHeals(unit) or 0, UnitGetTotalAbsorbs(unit) or 0, false, UnitGetTotalHealAbsorbs(unit) or 0, false
+	end
+	if not calc then
+		calc = CreateUnitHealPredictionCalculator()
+		calc:SetIncomingHealClampMode(Enum.UnitIncomingHealClampMode.MissingHealth)
+		calc:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MissingHealth)
+		calc:SetHealAbsorbClampMode(Enum.UnitHealAbsorbClampMode.CurrentHealth)
+		calc:SetHealAbsorbMode(Enum.UnitHealAbsorbMode.ReducedByIncomingHeals)
+	end
+	UnitGetDetailedHealPrediction(unit, "player", calc)
+	local heals = calc:GetIncomingHeals()
+	local absorbs, over = calc:GetDamageAbsorbs()
+	local healAbsorbs, overHeal = calc:GetHealAbsorbs()
+	return heals, absorbs, over, healAbsorbs, overHeal
+end
+
 -- A bar's value; with `smooth` the client eases the fill to it
 -- (StatusBarInterpolation, which takes secrets), and whatever hangs off the
 -- fill (segments, the sparkle's mask) rides along.
@@ -335,6 +361,16 @@ function H.Text(parent, role, color, layer)
 	return fs
 end
 
+-- A HUD text at our own `size` (a nameplate's scale), repainted with the theme.
+function H.Sized(fs, role, size)
+	W.Painter(fs, function(s)
+		-- A nameplate's name and cast are secret in combat: never Polestar's retry (CLIENT.md rule 22).
+		H.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
+		s:SetShadowOffset(1, -1)
+		s:SetShadowColor(0, 0, 0, 1)
+	end)
+end
+
 -- The HUD ground: the scheme's ground at `alpha` (the player's choice), edged
 -- by a hairline in the border token unless the caller tints it (threat,
 -- combat). -> ground; H.PaintGround(g, alpha, r, g, b, a) repaints it.
@@ -389,7 +425,6 @@ H.THREAT_ALPHA = 0.65 -- the threat edge's alpha: hairline, and the glow peak sc
 -- on (PolestarUIDB.hudLook[group].override, Settings.lua) takes its own values
 -- instead, the cap aside (the player sets the size).
 H.FRAMES = { group = "frames" }
-H.FRAME_ICONS = { group = "frames", cap = 2 } -- an icon on a frame (the damage meter's rows)
 H.PLATES = { group = "plates", cap = 2 }
 H.ICONS = { group = "icons", cap = 2 }
 H.GROUPS = { "frames", "plates", "icons" }
@@ -399,7 +434,6 @@ H.GROUPS = { "frames", "plates", "icons" }
 -- window head's `band` and `rim` (H.Band, H.Rim).
 H.CHAT = { group = "chat", base = "frames" }
 H.METER = { group = "damagemeter", base = "frames" }
-H.METER_ICONS = { group = "damagemeter", base = "frames", cap = 2 } -- an icon on a frame (the damage meter's rows)
 H.UNITS = { group = "unitframes", base = "frames" }
 local ELEMENT = { chat = true, damagemeter = true, unitframes = true }
 H.COLORS = { white = { 1, 1, 1 }, black = { 0, 0, 0 }, gold = { 1, 0.82, 0 }, silver = { 0.75, 0.75, 0.78 } }
@@ -885,24 +919,13 @@ end
 -- another; an enemy in danger, a neutral creature in warning; anyone else in
 -- the header band's sky, or in their class colour while the theme's accent follows the
 -- class (Polestar's "Class colour", ui.classAccent).
--- `deep`: the reaction colours (danger, warning) taken H.DEEP of the way to
--- the ground (`bg`), for a fill under outlined text (the unit frames): the
--- guide window keeps its strong colours to accents, and a full fill in them
--- shouted over the night ground and washed out the name on it. Text and the
--- nameplates take them as they are.
-H.DEEP = 0.45
-local function deepen(deep, r, g, b)
-	if not deep then return r, g, b end
-	local br, bg, bb = Theme.Color("bg")
-	return r + (br - r) * H.DEEP, g + (bg - g) * H.DEEP, b + (bb - b) * H.DEEP
-end
-function H.UnitColor(unit, classed, deep)
+function H.UnitColor(unit, classed)
 	if ns.Clean(UnitIsDeadOrGhost(unit)) or ns.Clean(UnitIsConnected(unit)) == false or ns.Clean(UnitIsTapDenied(unit)) then
 		return Theme.Color("textMuted")
 	end
 	local reaction = ns.Clean(UnitReaction(unit, "player"))
-	if reaction and reaction <= 3 then return deepen(deep, Theme.Color("danger")) end
-	if reaction == 4 and not ns.Clean(UnitIsPlayer(unit)) then return deepen(deep, Theme.Color("warning")) end
+	if reaction and reaction <= 3 then return Theme.Color("danger") end
+	if reaction == 4 and not ns.Clean(UnitIsPlayer(unit)) then return Theme.Color("warning") end
 	return H.FillColor(unit, classed)
 end
 

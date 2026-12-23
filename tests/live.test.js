@@ -14,7 +14,7 @@ const png = require('../tools/live/png');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pui-live-'));
 process.env.LIVE_OUT = path.join(tmp, 'out');
-const { receive, finish, envelope, decode, adler } = require('../tools/live');
+const { receive, finish, envelope, decode, adler, parse, source } = require('../tools/live');
 
 const COMMANDS = [
 	['c1', `out("hello", 1 + 1)
@@ -126,6 +126,15 @@ test('live: commands run in the addon and their reports and pictures read back',
 	// Ours are gone from the game's folder, the other one stays; the expired command never answered.
 	assert.deepStrictEqual(fs.readdirSync(shots), ['WoWScrnShot_010126_999999.png']);
 	fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('live: only the known options are read as options, an empty eval fails', () => {
+	const lua = 'x=1; out(x)';
+	assert.deepStrictEqual(parse([lua]), { _: [lua] });
+	assert.strictEqual(source(parse([lua, 'timeout=5']), 'eval'), lua);
+	assert.deepStrictEqual(parse(['a.lua', 'what=all', '--timeout=9', 'ttl=3', 'exe=^wow', 'note=a=b', 'keep']),
+		{ _: ['a.lua', 'what=all'], timeout: '9', ttl: '3', exe: '^wow', note: 'a=b', keep: true });
+	for (const argv of [[], [' '], ['timeout=5']]) assert.throws(() => source(parse(argv), 'eval'), /usage: live eval/);
 });
 
 // The game's band at 1920x1080 drawn here as Live.lua draws it (header row, then the payload row by row, 4 px cells

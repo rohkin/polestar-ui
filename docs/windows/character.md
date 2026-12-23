@@ -64,7 +64,9 @@ details).
     second click confirms). New set, Save and Equip buttons at the foot. New
     set and rename are a dialog: the name and an icon grid (the worn items'
     icons, then the question mark). A new set leaves shirt and tabard out, as
-    the stock one; a name in use asks to replace that set. In combat Equip
+    the stock one; a name in use asks to replace that set (shirt and tabard
+    out again). Saving a set that is not the chosen one chooses it first: the
+    client saves with the chosen set's left-out slots. In combat Equip
     waits: the set goes on at `PLAYER_REGEN_ENABLED`, with a chat line.
   - *Titles*: "None" then the known titles by name, 28px rows, the worn one
     checked; a click wears one (`SetCurrentTitle`).

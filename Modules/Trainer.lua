@@ -349,7 +349,7 @@ function M.Enable()
 	end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return ClassTrainerFrame and ClassTrainerFrame:IsShown() and ClassTrainerFrame end
 
 ns.Module("trainer", M)

@@ -40,3 +40,28 @@ PolestarUI.Show("character", "ReputationFrame")
 assert(f.Title:GetText() == "Reputation", "Reputation title: " .. f.Title:GetText())
 assert(f.psSubtitle:find("^Testchar · "), "Reputation subtitle: " .. f.psSubtitle)
 PolestarUI.Show("character", "PaperDollFrame")
+-- Open, the subtitle and slots follow the events: gear repaired and worn down, a level gained, another page's own line; a Use: cooldown sweeps its slot.
+local dur, level, cd = GetInventoryItemDurability, UnitLevel, GetInventoryItemCooldown
+GetInventoryItemDurability = function() return 100, 100 end
+stub.thenFrame(function() stub.fire("UPDATE_INVENTORY_DURABILITY") end)
+assert(f.psSubtitle:find("Gear in good repair", 1, true), "repaired: " .. f.psSubtitle)
+GetInventoryItemDurability = function() return 1, 100 end
+stub.thenFrame(function() stub.fire("UPDATE_INVENTORY_ALERTS") end)
+assert(f.psSubtitle:find("items need repair", 1, true), "durability lost: " .. f.psSubtitle)
+GetInventoryItemDurability = dur
+UnitLevel = function() return 25 end
+stub.thenFrame(function() stub.fire("UNIT_LEVEL", "player") end)
+assert(f.psSubtitle:find("Level 25", 1, true), "level: " .. f.psSubtitle)
+UnitLevel = level
+local swept
+slot[5].psCooldown.SetCooldown = function(_, start, len) swept = start + len end
+GetInventoryItemCooldown = function(unit, id) if id == 5 then return 100, 60, 1 end return cd(unit, id) end
+stub.thenFrame(function() stub.fire("BAG_UPDATE_COOLDOWN") end)
+assert(swept == 160, "cooldown not drawn")
+slot[5].psCooldown.SetCooldown, GetInventoryItemCooldown = nil, cd
+PolestarUI.Show("character", "ReputationFrame")
+local n = f.psSubtitle
+for i = 1, C_Reputation.GetNumFactions() do C_Reputation.GetFactionDataByIndex(i).isWatched = false end
+stub.thenFrame(function() stub.fire("UPDATE_FACTION") end)
+assert(f.psSubtitle ~= n, "Reputation subtitle stale: " .. f.psSubtitle)
+PolestarUI.Show("character", "PaperDollFrame")

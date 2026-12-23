@@ -436,12 +436,6 @@ end
 -- The side buttons, scroll bars, grips, minimised windows and the dock's
 -- overflow. Their stock art is faded with SetAlpha: the game swaps their
 -- atlases on state changes (SetAtlas keeps the alpha) but never writes it.
-local function fadeArt(on, ...)
-	for i = 1, select("#", ...) do
-		local t = select(i, ...)
-		if t then t:SetAlpha(on and 0 or 1) end
-	end
-end
 
 -- A stock button as Polestar's icon button: its plate faded, the hover
 -- wash, and `icon` (a Polestar glyph) in place of the stock one; without
@@ -463,7 +457,7 @@ local function iconButton(b, icon, size, keepLit, side)
 	end)
 	if not l then return end
 	local on = ns.Enabled("chat")
-	fadeArt(on, b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture(), not keepLit and b:GetHighlightTexture())
+	H.Fade(on and 0 or 1, b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture(), not keepLit and b:GetHighlightTexture())
 	l.hover:SetVertexColor(Theme.Wash("hover"))
 	l.hover:SetShown(on)
 	-- The side strip's icons in the accent, as the damage meter's glyphs (the
@@ -533,7 +527,7 @@ local function scrollbar(bar)
 	if not l then return end
 	local on = ns.Enabled("chat")
 	local t = bar.Track
-	fadeArt(on, t.Begin, t.Middle, t.End, thumb.Begin, thumb.Middle, thumb.End, bar.Back.Texture, bar.Forward.Texture)
+	H.Fade(on and 0 or 1, t.Begin, t.Middle, t.End, thumb.Begin, thumb.Middle, thumb.End, bar.Back.Texture, bar.Forward.Texture)
 	l.thumb:SetVertexColor(Theme.Color("textMuted"))
 	l.thumb:SetShown(on)
 	l.lit:SetVertexColor(Theme.Color("iconHover"))
@@ -589,7 +583,7 @@ end
 -- The chat's own menus (Blizzard_Menu, by their tags): a tab's right-click
 -- menu, a channel name's, the chat menu button's (its submenus share the
 -- callback). Menu frames are pooled and shared by every menu in the game:
--- ns.MenuLook (Core.lua). No other menu is touched.
+-- ns.MenuLook (Core/Restyle.lua). No other menu is touched.
 local MENUS = { "MENU_FCF_TAB", "MENU_CHAT_FRAME_CHANNEL", "MENU_CHAT_SHORTCUTS" }
 -- The items sit 8 in from the top and 15 from the bottom (MenuStyle1's inset): 8 all round.
 local function menuLook(menu)
@@ -692,7 +686,7 @@ local function socialButton()
 	for _, k in ipairs({ "FriendsButton", "FriendCount" }) do
 		if q[k] then q[k]:SetAlpha(on and 0 or 1) end
 	end
-	fadeArt(on, q:GetHighlightTexture())
+	H.Fade(on and 0 or 1, q:GetHighlightTexture())
 	social.glyph:SetDesaturated(true)
 	social.glyph:SetVertexColor(Theme.Accent())
 	social.hover:SetVertexColor(Theme.Wash("hover"))
@@ -873,6 +867,8 @@ local function buildCopy()
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	f:Hide()
+	-- The title a game-art look writes in its title bar (ns.WindowTitle), set before the first paint.
+	f.psTitle = "Copy chat"
 	Theme.Skin(f, "window")
 	f.Close = W.IconButton(f, "close", 28, "Close", function() f:Hide() end, 14)
 	f.Close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)

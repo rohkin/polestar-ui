@@ -50,7 +50,8 @@ Nothing is typed, clicked or sent into the game, and no game memory is read.
 - A command is run once (its id) and only while fresh (`ttl`, 120 s; boot: as long as the tool waits, 900 s at least): a stale file does nothing.
 - `Boot.lua` (gitignored, written by `boot`) holds one command the addon runs 3 s after the next login or reload,
   once per id (kept in `PolestarUILiveDB.bootRan`, so a queued `later` command does not run again each reload).
-- While `boot` waits, the running game shows the reload button (`PolestarUILive.NeedReload(text)`): a pulsing
+- Options are `timeout=`, `ttl=`, `exe=`, `note=`, `keep`, `nosignal` and `later`; any other `word=` is Lua or an argument.
+- While `boot` waits (with no game running it says so and waits for the login), the running game shows the reload button (`PolestarUILive.NeedReload(text)`): a pulsing
   "Reload for Claude" button with the note under it, the player's indicator that a check waits. Its click is the
   player's own hardware click, so `ReloadUI()` is allowed (the addon never reloads by itself); dragged anywhere, its
   place kept in `PolestarUILiveDB.reloadAt`; right-click hides it; a reload starts with it hidden.

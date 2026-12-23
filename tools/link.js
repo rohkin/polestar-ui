@@ -33,7 +33,7 @@ function run(cmd, which = 'main', env = process.env) {
 	const [NAME, REPO, OLD] = TARGETS[which];
 	const addons = findAddons(env);
 	if (!addons) {
-		console.error('No WoW Forever AddOns folder found. Set it, then open a new terminal:\n  setx WOW_FOREVER_ADDONS "<WoW>\_forever_\Interface\AddOns"');
+		console.error('No WoW Forever AddOns folder found. Set it, then open a new terminal:\n  setx WOW_FOREVER_ADDONS "<WoW>\\_forever_\\Interface\\AddOns"');
 		return 1;
 	}
 	const dest = path.join(addons, NAME);

@@ -83,6 +83,7 @@ function Cat.Facts(bag, slot, it, recent)
 	local slotName = loc and loc ~= "" and _G[loc]
 	return {
 		id = id,
+		bag = bag,
 		link = link,
 		name = link and (link:match("%[(.-)%]") or ""):lower() or "",
 		kind = ((typeName or "") .. "\n" .. (subName or "") .. "\n" .. (type(slotName) == "string" and slotName or "")):lower(),
@@ -102,7 +103,7 @@ end
 
 -- Every group's key, in the window's order: the saved order, then any
 -- built-in group it lacks where it falls, then custom ones it lacks.
-function Cat.Order()
+local function buildOrder()
 	local db = ns.BagsDB()
 	local out, seen = {}, {}
 	local function add(k)
@@ -115,6 +116,18 @@ function Cat.Order()
 	table.sort(rest)
 	for _, k in ipairs(rest) do add(k) end
 	return out
+end
+
+-- The same list, kept: Cat.Of reads it per item. Read it only; what changes
+-- the groups (Move, MoveTo, Add, Remove) saves a new `order` table, which
+-- ends the kept one.
+local kept, keptOrder, keptCustom
+function Cat.Order()
+	local db = ns.BagsDB()
+	if not kept or keptOrder ~= db.order or keptCustom ~= db.custom then
+		kept, keptOrder, keptCustom = buildOrder(), db.order, db.custom
+	end
+	return kept
 end
 
 function Cat.Exists(k) return BUILTIN[k] ~= nil or ns.BagsDB().custom[k] ~= nil end
@@ -130,7 +143,7 @@ end
 -- `k` one place earlier (delta -1) or later (+1) among the groups not
 -- deleted (it swaps with the next one shown); false at an end.
 function Cat.Move(k, delta)
-	local order = Cat.Order()
+	local order = buildOrder()
 	for i, x in ipairs(order) do
 		if x == k then
 			local j = i + delta
@@ -153,7 +166,7 @@ end
 
 -- `k` to the place of group `target` (a drag of its heading); false if none.
 function Cat.MoveTo(k, target)
-	local order = Cat.Order()
+	local order = buildOrder()
 	local from, to
 	for i, x in ipairs(order) do
 		if x == k then from = i end
@@ -201,7 +214,7 @@ function Cat.Add(name, search)
 	local n = 1
 	while db.custom["c" .. n] do n = n + 1 end
 	local k = "c" .. n
-	local order = Cat.Order()
+	local order = buildOrder()
 	db.custom[k] = { name = name, search = search }
 	table.insert(order, 1, k)
 	db.order = order
@@ -212,7 +225,7 @@ function Cat.Remove(k)
 	local db = ns.BagsDB()
 	db.custom[k], db.collapsed[k], db.colors[k] = nil, nil, nil
 	Cat.Unpin(k)
-	db.order = Cat.Order()
+	db.order = buildOrder()
 end
 
 -- A built-in group's own name (a rename aside); nil for a custom one.
@@ -320,25 +333,59 @@ local KEYWORDS = {
 	ammo = function(f) return f.classID == PROJECTILE end, quiver = function(f) return f.classID == QUIVER end,
 	misc = function(f) return f.classID == MISC end,
 }
+-- An item a term asks about before the client has loaded it (its binding,
+-- its item level): loaded once, then Cat.OnLoaded's functions run with the
+-- bags holding such items ({ [bag] = true }), once a frame.
+local waiting, loaded, onLoaded = {}, nil, {} -- waiting: per item ID its bags; false once answered
+function Cat.OnLoaded(fn) onLoaded[#onLoaded + 1] = fn end
+local function itemLoaded(_, id, ok)
+	local bags = waiting[id]
+	if not bags then return end
+	waiting[id] = false
+	if not ok then return end
+	if not loaded then
+		loaded = {}
+		C_Timer.After(0, function()
+			local l = loaded
+			loaded = nil
+			for _, fn in ipairs(onLoaded) do fn(l) end
+		end)
+	end
+	for bag in pairs(bags) do loaded[bag] = true end
+end
+local listening
+local function load(f)
+	local w = waiting[f.id]
+	if w then w[f.bag] = true end
+	if w ~= nil or not C_Item.RequestLoadItemDataByID or not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(f.id) then return end
+	if not listening then
+		listening = true
+		Polestar.RegisterEvent("ITEM_DATA_LOAD_RESULT", itemLoaded)
+	end
+	waiting[f.id] = { [f.bag] = true }
+	C_Item.RequestLoadItemDataByID(f.id)
+end
+
 -- What the client says of the item's binding: C_Item.GetItemInfo's 14th value
 -- (Enum.ItemBind: 1 pickup, 2 equip, 3 use, 7-9 an account), kept by item ID
 -- once known (an item not loaded yet answers nothing). Whether this item is
 -- bound now is the slot's isBound (f.bound).
 local binds = {}
-local function bindOf(id)
+local function bindOf(f)
+	local id = f.id
 	local b = binds[id]
 	if b == nil then
 		local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 		b = info and select(14, info(id))
-		if type(b) == "number" then binds[id] = b else b = nil end
+		if type(b) == "number" then binds[id] = b else b = nil; load(f) end
 	end
 	return b
 end
-local function account(f) local b = bindOf(f.id); return b == 7 or b == 8 or b == 9 end
+local function account(f) local b = bindOf(f); return b == 7 or b == 8 or b == 9 end
 local BIND = {
-	boe = function(f) return bindOf(f.id) == 2 and not f.bound end,
-	bop = function(f) return bindOf(f.id) == 1 end,
-	bou = function(f) return bindOf(f.id) == 3 and not f.bound end,
+	boe = function(f) return bindOf(f) == 2 and not f.bound end,
+	bop = function(f) return bindOf(f) == 1 end,
+	bou = function(f) return bindOf(f) == 3 and not f.bound end,
 	soulbound = function(f) return f.bound and not account(f) end,
 	boa = account,
 }
@@ -367,7 +414,10 @@ local function atom(s)
 		lo, hi, n = tonumber(lo), tonumber(hi), tonumber(n)
 		test = function(f)
 			local l = f.link and Cat.Level and Cat.Level(f.link)
-			if not l then return false end
+			if not l then
+				if f.classID == WEAPON or f.classID == ARMOR then load(f) end
+				return false
+			end
 			if lo then return l >= lo and l <= hi end
 			return compare(l, iop, n)
 		end

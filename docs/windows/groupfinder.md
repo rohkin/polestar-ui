@@ -135,10 +135,10 @@ comment) and the Who columns. The shell is `ns.Shell("PolestarUIGroupFinder",
 | Stock part (S/ = `Blizzard_GroupFinder_VanillaStyle`) | Polestar element | API + example call site | Risk / gotcha |
 |---|---|---|---|
 | `LFGParentFrame` (458×535, `UIPanelWindows` area left) | `W.Shell` + `ns.GameRail` slim | `build` in `Guild.lua` / `Professions.lua` | its OnShow/OnHide run `UpdateMicroButtons`: never touched (rule 8) |
-| Side tabs `ListingTab/BrowsingTab/WhoListingTab` | rail items with the stock icons | `ns.GameRail` (`Core.lua`) | text tabs `Tab1..3` are hidden in the modern style: not built |
+| Side tabs `ListingTab/BrowsingTab/WhoListingTab` | rail items with the stock icons | `ns.GameRail` (`Core/Shell.lua`) | text tabs `Tab1..3` are hidden in the modern style: not built |
 | **Listing: category view** (`LFGListingCategorySelection_*`, `LFGLISTING_CATEGORY_TEXTURES` atlases) | category cards: the stock `groupfinder-button-*` atlas cropped as art, name, click to choose (`C_LFGList.GetAvailableCategories`, `GetLfgCategoryInfo`) | `newCard` in `Professions.lua` | the art is a game texture (the Two Families Rule) |
 | **Listing: activity view** (`LFGListingActivityView_*`: tree of activity groups and activities with checkboxes, level range, trivial/difficult colour, instance-lock warning) | `W.Scroll` rows: `W.SectionHeader` + fold chevron per activity group with a tri-state group checkbox, `W.Checkbox` per activity, level "40–45" in Number textMuted, name in the difficulty colour via `Theme.Legible`, a lock glyph with "n/m bosses" tooltip from `GetSavedInstanceInfo` | `group` in `CharacterPages.lua` | `GetAvailableActivities(categoryID)` filtered by level unless the CVar is set (`LFGUtil_GetFilteredActivities` logic, reimplemented); cap `Constants.LFGConstsExposed.GROUP_FINDER_MAX_ACTIVITY_CAPACITY`; `RequestRaidInfo()` on show |
-| Playstyle dropdown (required) | `W.Button` + `W.ShowMenu` (Learning, Fun Relaxed, Fun Serious, Expert: `GetGeneralPlaystyleString`) | `filterMenu` in `Crafting.lua` | Post greyed "Playstyle required" until set |
+| Playstyle dropdown (required) | `W.Button` + `W.ShowMenu` (Learning, Fun Relaxed, Fun Serious, Expert: `GetGeneralPlaystyleString`) | `filterMenu` in `Crafting.lua` | Post greyed "Playstyle required" until set; while listed the menu's rows are greyed, saying so (`UpdateListing` takes no playstyle) |
 | "Ignore level ranges" checkbox + options menu (`disableSuggestedLevelActivityFilter`) | Listing: a check on the tab row's right end; Browse: the sliders menu | — | a CVar: `SetCVar` from ours is fine; redraw on `CVAR_UPDATE` |
 | Voice chat dropdown (`VoiceChatDropdown`: None/Discord/Legacy/Custom) | `W.ShowMenu` radio-style items | — | sets the `voiceProvider` CVar as stock does when leader |
 | Comment box (`StoreSecureReference("LFGListingComment")`, `SetSecurityDisableSetText`) | **not ours**: a secure stock box. Ours posts with no comment. A category with `autoChooseActivity` (comment mandatory) is **posted from the game's window** | — | the client reads the stock box; addons cannot set it |
@@ -204,9 +204,9 @@ loads it. It reads only C APIs (`C_LFGList`, `C_LFGListRoles`,
 - **Posting with a comment** (a mandatory-comment category, or a player who
   wants one) is the game's window. The footer shows "Post with a comment…"
   with a secure overlay on UIParent, placed out of combat (rules 4, 10), as
-  `gameWindowDoor` in `Core.lua`: PreClick hides ours, then `/click
+  `gameWindowDoor` in `Core/WindowMenu.lua`: PreClick hides ours, then `/click
   [nocombat] LFDMicroButton`. If the Core door is generalised (a door without
-  the switch-off), that is a stage 1 change in `Core.lua`.
+  the switch-off), that is a stage 1 change in `Core/WindowMenu.lua`.
 
 ### Taint and combat
 **Rule: every call marked `HasRestrictions` runs only from our own `OnClick` /
@@ -218,7 +218,7 @@ only when the player clicked that change.
 | Action | API | Docs | Decision | Check |
 |---|---|---|---|---|
 | Browse search | `C_LFGList.Search` | HasRestrictions | ours, click only; no text (the Vanilla finder has none) | 4 |
-| Read results | `GetFilteredSearchResults`, `GetSearchResultInfo`, `...MemberCounts`, `...LeaderInfo`, `...PlayerInfo`, `...EncounterInfo` | SecretArguments only | ours; kstrings shown via `SetText` only | — |
+| Read results | `GetFilteredSearchResults`, `GetSearchResultInfo`, `...MemberCounts`, `...LeaderInfo`, `...PlayerInfo`, `...EncounterInfo` | the fields of `Info`, `LeaderInfo`, `PlayerInfo` and `GetActiveEntryInfo` (but its `activityIDs`) are secret in chat messaging lockdown (`SecretInChatMessagingLockdown`); the counts are not | ours, each field through `ns.Clean` before a test (`result`, `person`; the Listing keeps what was last chosen); no name then: no message, invite or report; kstrings shown via `SetText` only | — |
 | Post a listing | `C_LFGList.CreateListing({activityIDs, newPlayerFriendly, generalPlaystyle, voiceMode})` | HasRestrictions | ours, no comment; mandatory-comment categories -> game window | 5 |
 | Update a listing | `C_LFGList.UpdateListing` | HasRestrictions | ours, after `C_LFGList.CopyActiveEntryInfoToCreationFields()` (as `LoadActiveEntry`) so the existing comment is kept; if 6 shows the comment lost or the call refused -> game window | 6 |
 | Unlist | `C_LFGList.RemoveListing` | protected (BLOCKED live) | **the game's window** (the `game` door) | 6: blocked |
@@ -250,7 +250,8 @@ only when the player clicked that change.
   `PLAYER_REGEN_DISABLED`. Unit names may be secret: use `ns.Clean`. The
   switch is refused in combat.
 - **Fonts** via `W.Text` (rule 2). **Lists** redraw after each of our changes
-  (rule 6). **Gamepad UI:** module off by default.
+  (rule 6); `LFG_LIST_SEARCH_RESULT_UPDATED` repaints its one row and the
+  footer's actions, the order kept, as stock. **Gamepad UI:** module off by default.
 
 ### Tests
 - `node tools/new-window.js groupfinder LFGParentFrame` (its stock-icon

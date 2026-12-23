@@ -7,7 +7,7 @@
 -- background faded (the game only shows and hides it); ours, inset to the
 -- stock plate (the buttons overlap), a ground, a 1px
 -- hairline, a hover wash (read from IsMouseOver: our doors' secure buttons
--- lie over some micro buttons and take their mouse, Core.lua ns.Doors) and,
+-- lie over some micro buttons and take their mouse, Core/Doors.lua ns.Doors) and,
 -- while its window shows (the game's pushed state, or our window of that
 -- door), the accent wash and hairline. The alert pulse's border is emptied
 -- (UIFrameFlash writes its alpha) and its alpha drives our accent hairline;

@@ -20,3 +20,8 @@ search("10-15")
 n = names()
 assert(n["Brown Linen Vest"] and n["Linen Bag"] and not n["Soft-soled Linen Boots"], "10-15")
 assert(not names()["Bolt of Linen Cloth"] and not f.Subtitle:GetText():find("matches", 1, true), "a level search is not a search")
+-- Closed and opened again on the same profession: still the level search the box shows, not a name search for it.
+f.Close:Click()
+stub.openTradeSkill()
+n = names()
+assert(f.Search:GetText() == "10-15" and n["Brown Linen Vest"] and n["Linen Bag"] and not n["Soft-soled Linen Boots"], "level search lost on reopening")

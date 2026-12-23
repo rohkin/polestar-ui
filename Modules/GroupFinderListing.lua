@@ -108,9 +108,11 @@ local function loadEntry()
 	if not a then return end
 	if s.cat ~= a.categoryID then s.cat, s.collapsed = a.categoryID, {} end
 	loadActivities()
-	s.npf = e.newPlayerFriendly and true or false
-	s.voice = e.voiceMode or (voiceModes() and voiceModes().None)
-	if e.generalPlaystyle and e.generalPlaystyle ~= 0 then s.playstyle = e.generalPlaystyle end
+	-- All but the activities may be secret (chat messaging lockdown): what was last chosen then stays.
+	local fresh, voice, style = ns.Clean(e.newPlayerFriendly), ns.Clean(e.voiceMode), ns.Clean(e.generalPlaystyle)
+	if fresh ~= nil then s.npf = fresh end
+	s.voice = voice or s.voice or (voiceModes() and voiceModes().None)
+	if style and style ~= 0 then s.playstyle = style end
 	s.dirty = false
 end
 
@@ -474,13 +476,15 @@ local function roleMenu(self)
 end
 
 local function playstyleMenu(self)
-	local items = {}
+	-- UpdateListing takes no playstyle (stock's sends none): only a new listing's can be picked.
+	local up, items = listed(), {}
 	for v = 1, 4 do
-		items[v] = { text = playstyleText(v), checked = s.playstyle == v, onClick = function()
+		items[v] = { text = playstyleText(v), checked = s.playstyle == v, disabled = up, onClick = function()
 			s.playstyle = v
 			redraw()
 		end }
 	end
+	if up then items[5] = { text = "Can't change while listed: unlist first.", disabled = true } end
 	W.ShowMenu(self, items, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", current = true })
 end
 

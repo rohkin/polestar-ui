@@ -48,7 +48,7 @@ itself) and bag slots to put more in.
   groups packed side by side as the combined bags (`Bags.lua`
   layoutGroups); a heading's click folds its group (its caret, `Cat.Caret`, shows which). The empty slots are one
   free entry ("35 slots", over the first empty slot's well at alpha 0, as the
-  bags', so a drop there lands in it), the rest hidden. A slot keeps its group
+  bags', so a drop there lands in it; its tooltip counts the free slots), the rest hidden. A slot keeps its group
   until the next layout: an item taken out leaves an empty well where it was;
   one put in an empty slot, or another item in a slot whose group differs,
   lays the bank out again (`repaint`; `Cat.Of` only for a slot whose item

@@ -42,7 +42,7 @@ frame, no method is hooked, nothing is moved, sized, shown or hidden.
   thresholds (over 600 ms `danger`, over 300 `warning`, else `success`). The
   latency and frame rate tooltip stays the game's.
 - **Bar:** `MicroMenu.BorderArt` and `BackgroundArt` faded.
-- **Doors:** untouched. The overlays (`ns.Doors`, Core.lua) are frames of
+- **Doors:** untouched. The overlays (`ns.Doors`, Core/Doors.lua) are frames of
   ours on UIParent above the button; our textures are the button's own
   regions, under them. A shift-click still clicks the micro button from
   secure code for the game's window.

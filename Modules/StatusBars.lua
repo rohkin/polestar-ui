@@ -8,11 +8,10 @@
 -- Each container holds one bar of every kind (StatusTrackingBarInfo.BarsEnum,
 -- `container.bars`) and shows one at a time. Under every bar a frame of ours
 -- (a child: it follows the bar's place, size, the container's alpha and the
--- bar's visibility) draws a track (the experience bar's wearing Polestar's
--- header band and its stars), a 1px hairline and the window shadow, a
--- fill whose edges hang on the game's fill texture (so it follows the value,
--- eased by the game, with no value or size read: rule 3), and a faint hairline tick
--- on each of the container's dividers. Ours sits a level over the game's
+-- bar's visibility) draws the guide window's progress line: a track, a fill
+-- whose ends hang on the game's fill texture (so it follows the value, eased
+-- by the game, with no value or size read: rule 3) and a line of text under
+-- it. Ours sits a level over the game's
 -- StatusBar: the game sets its fill's texture again from the bar's own
 -- OnUpdate (GradualAnimatedStatusBarMixin:ApplyPendingTextures, the
 -- reputation bar's colour deferred to its first update after it shows), with
@@ -42,23 +41,7 @@ local FADED = { "Background", "Underlay", "Overlay" }
 -- StatusTrackingBarInfo.BarsEnum.Experience.
 local XP = 4
 local REP, HONOR, ARTIFACT, AZERITE, HOUSE = 1, 2, 3, 5, 6 -- the others
--- XP_TRACK: the boxed look's see-through track (the experience bar is the guide line, LINE_H below).
-local XP_TRACK = 0.4
--- The divider ticks and the outline: the window border's colour (H.Edge),
--- its alpha raised to at least these (the house border, 0.1, vanished on
--- the dark track); the outline hidden with Polestar's border off.
-local TICK_MIN, EDGE_MIN = 0.3, 0.5
--- The reputation bar's track tinted in the standing's colour (as the game's
--- green bar on its green-tinted ground), at this alpha over the dark track.
-local TINT_ALPHA = 0.3
--- Rested experience: the portal violet (dungeon; apart from the fill's
--- Polestar blue and the quest XP's green) at this alpha past the fill (the
--- game's lighter prediction), a full-colour 1px line along its top and at its end,
--- so it reads on the dark track and apart from the solid fill. The quest XP
--- band (QUEST_ALPHA) has its lines along its bottom and at its end: both
--- start at the fill's end and overlap, the lines keep them apart.
-local REST_ALPHA = 0.4
--- The experience bar as the guide window's progress line (the "Guide line"
+-- Every bar as the guide window's progress line (the "Guide line"
 -- the player chose): no box, edge, shadow, ticks or stars; a LINE_H line
 -- across the bar's middle, the fill in the accent (H.ProgressColor) lit
 -- toward its end (FILL_LO at the start, FILL_HI of the way to white at the
@@ -154,47 +137,37 @@ local function look(c, kind, bar)
 	local box = Polestar.CreateFrameUnder("Frame", nil, bar)
 	box:SetAllPoints(bar)
 	box:SetFrameLevel(sb:GetFrameLevel() + 1)
-	-- Every kind is the guide line (reputation, honor... beside the experience it shares a container with).
-	l = { line = true, kind = kind, xp = (rawget(bar, "barIndex") == XP or rawget(bar, "isExpBar")) and true or nil, box = box, sb = sb, track = tex(box, "BACKGROUND"), edges = ns.Hairlines(box, box), shadow = H.Shadow(box, box, 8), ticks = {} }
-	l.track:SetAllPoints(box)
-	-- The fill, its stars and the previews inside the outline: on a frame
-	-- (art, as wide as the bar) in a frame clipped to the box less the
-	-- outline's inner pixel (inner, set in paint), so the outline shows
-	-- unbroken at 0% and 100% too. The ticks and marks over them (over).
-	l.inner = CreateFrame("Frame", nil, box)
-	l.inner:SetClipsChildren(true)
-	l.art = CreateFrame("Frame", nil, l.inner)
+	l = { kind = kind, xp = (rawget(bar, "barIndex") == XP or rawget(bar, "isExpBar")) and true or nil, box = box, sb = sb, track = tex(box, "BACKGROUND") }
+	-- The guide line (LINE_H): the track across the bar's middle, the text under it.
+	l.track:SetPoint("LEFT", box, "LEFT", 0, 0)
+	l.track:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+	l.track:SetHeight(LINE_H)
+	-- The fill and the rest clipped to the bar, the mark and text over them (over).
+	local inner = CreateFrame("Frame", nil, box)
+	inner:SetAllPoints(box)
+	inner:SetClipsChildren(true)
+	l.art = CreateFrame("Frame", nil, inner)
 	l.art:SetAllPoints(box)
 	l.fill = tex(l.art, "ARTWORK")
 	l.over = CreateFrame("Frame", nil, box)
 	l.over:SetAllPoints(box)
 	l.over:SetFrameLevel(box:GetFrameLevel() + 6)
-	l.tint = tex(box, "BACKGROUND", 2)
-	l.tint:SetAllPoints(box)
+	l.level = H.Text(l.over, "small", "text")
+	l.level:SetPoint("TOPLEFT", l.track, "BOTTOMLEFT", 0, -4)
+	l.info = H.Text(l.over, "small", "text")
+	l.info:SetJustifyH("RIGHT")
+	l.info:SetPoint("TOPRIGHT", l.track, "BOTTOMRIGHT", 0, -4)
 	-- Rested experience (ExpStatusBarTemplate's ExhaustionLevelFillBar, the
 	-- game's prediction from the bar's left to the experience plus the rest,
 	-- sized and shown by its ExhaustionTick): ours from our fill's end to its
-	-- right edge, the bar's full height, a hairline at its end where the
-	-- game's pip was (the pip's art faded, its mouse and tooltip the game's).
+	-- right edge, the line's height.
 	local rested = rawget(bar, "ExhaustionLevelFillBar")
 	if rested and rested.GetObjectType then
 		l.rested = rested
 		l.rest = tex(l.art, "ARTWORK", -1)
-		if l.line then
-			-- The guide line's rest: the line's height, ahead of the fill.
-			l.rest:SetPoint("LEFT", sb:GetStatusBarTexture(), "RIGHT", 0, 0)
-			l.rest:SetHeight(LINE_H)
-		else
-			l.rest:SetPoint("TOPLEFT", sb:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
-			l.rest:SetPoint("BOTTOMLEFT", sb:GetStatusBarTexture(), "BOTTOMRIGHT", 0, 0)
-		end
+		l.rest:SetPoint("LEFT", sb:GetStatusBarTexture(), "RIGHT", 0, 0)
+		l.rest:SetHeight(LINE_H)
 		l.rest:SetPoint("RIGHT", rested, "RIGHT", 0, 0)
-		l.restEdge = ns.Crisp(tex(l.art, "OVERLAY", 5))
-		l.restEdge:SetPoint("TOPRIGHT", l.rest, "TOPRIGHT", 0, 0)
-		l.restEdge:SetPoint("BOTTOMRIGHT", l.rest, "BOTTOMRIGHT", 0, 0)
-		l.restTop = ns.Crisp(tex(l.art, "OVERLAY", 5))
-		l.restTop:SetPoint("TOPLEFT", l.rest, "TOPLEFT", 0, 0)
-		l.restTop:SetPoint("TOPRIGHT", l.rest, "TOPRIGHT", 0, 0)
 	end
 	-- The game's pips (the rest's ExhaustionTick; the artifact bar's Tick, at
 	-- the power for the next trait): their art faded, their mouse and tooltip
@@ -214,18 +187,6 @@ local function look(c, kind, bar)
 				l.markOf = tick
 			end
 		end
-	end
-	if l.line then
-		-- The guide line (LINE_H): the track across the bar's middle, the text under it.
-		l.track:ClearAllPoints()
-		l.track:SetPoint("LEFT", box, "LEFT", 0, 0)
-		l.track:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-		l.track:SetHeight(LINE_H)
-		l.level = H.Text(l.over, "small", "text")
-		l.level:SetPoint("TOPLEFT", l.track, "BOTTOMLEFT", 0, -4)
-		l.info = H.Text(l.over, "small", "text")
-		l.info:SetJustifyH("RIGHT")
-		l.info:SetPoint("TOPRIGHT", l.track, "BOTTOMRIGHT", 0, -4)
 	end
 	looks[bar] = l
 	-- A kind other than experience writes its line's text as its value moves (no event for every kind:
@@ -259,39 +220,9 @@ local function hang(l)
 	if l.stockFill == fill then return end
 	l.stockFill = fill
 	l.fill:ClearAllPoints()
-	if l.line then
-		l.fill:SetPoint("LEFT", fill, "LEFT", 0, 0)
-		l.fill:SetPoint("RIGHT", fill, "RIGHT", 0, 0)
-		l.fill:SetHeight(LINE_H)
-	else
-		l.fill:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
-		l.fill:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
-	end
-end
-
--- A hairline on each of the container's dividers (positioned by them: Edit
--- Mode's Size moves them, ours follow); one the game released, hidden.
-local function paintTicks(c, l)
-	local pool = rawget(c, "HorizontalDividersPool")
-	local live = {}
-	if pool then
-		for d in pool:EnumerateActive() do live[#live + 1] = d; live[d] = true end
-	end
-	local _, r, g, b, a = H.Edge()
-	local px = Theme.Pixel(l.box)
-	for _, d in ipairs(live) do
-		if not l.ticks[d] then
-			local t = ns.Crisp(tex(l.over, "OVERLAY", 6))
-			t:SetPoint("TOP", d, "TOP", 0, 0)
-			t:SetPoint("BOTTOM", d, "BOTTOM", 0, 0)
-			l.ticks[d] = t
-		end
-	end
-	for d, t in pairs(l.ticks) do
-		t:SetShown(live[d] == true and d:IsShown())
-		t:SetWidth(px)
-			t:SetVertexColor(r, g, b, math.max(a or 1, TICK_MIN))
-	end
+	l.fill:SetPoint("LEFT", fill, "LEFT", 0, 0)
+	l.fill:SetPoint("RIGHT", fill, "RIGHT", 0, 0)
+	l.fill:SetHeight(LINE_H)
 end
 
 -- The game's prediction and pip faded; ours shown while the game's prediction
@@ -308,21 +239,9 @@ local function paintRest(l, on)
 	l.rested:SetAlpha(on and 0 or 1)
 	local shown = on and l.rested:IsShown()
 	l.rest:SetShown(shown)
-	l.restEdge:SetShown(shown and not l.line)
-	l.restTop:SetShown(shown and not l.line)
 	if not shown then return end
-	if l.line then
-		local c = l.color or { H.ProgressColor("player") }
-		l.rest:SetVertexColor(c[1], c[2], c[3], LINE_REST)
-		return
-	end
-	local r, g, b = token("dungeon", 0.58, 0.0, 0.55)
-	local px = Theme.Pixel(l.box)
-	l.rest:SetVertexColor(r, g, b, REST_ALPHA)
-	l.restEdge:SetVertexColor(r, g, b, 1)
-	l.restEdge:SetWidth(px)
-	l.restTop:SetVertexColor(r, g, b, 1)
-	l.restTop:SetHeight(px)
+	local c = l.color or { H.ProgressColor("player") }
+	l.rest:SetVertexColor(c[1], c[2], c[3], LINE_REST)
 end
 
 -- A count as short text: 12.4k, 1.2M, 9500.
@@ -402,70 +321,24 @@ function lineText(l)
 	l.info:SetFormattedText("%s", info)
 end
 
--- The guide line's look (paint, the experience bar): no box, the fill lit toward its end.
-local function paintLine(bar, l)
-	l.tint:Hide()
-	for _, t in ipairs(l.edges) do t:Hide() end
-	H.PaintShadow(l.shadow, false)
-	for _, t in pairs(l.ticks) do t:Hide() end
-	local r, g, b = Theme.Wash("progress")
-	l.track:SetVertexColor(r, g, b, LINE_TRACK)
-	l.fill:SetTexture(Theme.Media("white"))
-	local c = l.color
-	l.fill:SetVertexColor(1, 1, 1, 1)
-	l.fill:SetGradient("HORIZONTAL", CreateColor(c[1] * FILL_LO, c[2] * FILL_LO, c[3] * FILL_LO, 1),
-		CreateColor(c[1] + (1 - c[1]) * FILL_HI, c[2] + (1 - c[2]) * FILL_HI, c[3] + (1 - c[3]) * FILL_HI, 1))
-	l.inner:ClearAllPoints()
-	l.inner:SetPoint("TOPLEFT", l.box, "TOPLEFT", 0, 0)
-	l.inner:SetPoint("BOTTOMRIGHT", l.box, "BOTTOMRIGHT", 0, 0)
-	local text = rawget(rawget(bar, "OverlayFrame") or {}, "Text")
-	if text then text:SetAlpha(0) end
-	lineText(l)
-	paintRest(l, true)
-end
-
 function paint(c, kind, bar, l)
 	hang(l)
 	for _, k in ipairs(FADED) do
 		local t = rawget(l.sb, k)
 		if t then t:SetAlpha(0) end
 	end
-	H.Face(rawget(rawget(bar, "OverlayFrame") or {}, "Text"), "number", true)
-	local r, g, b = Theme.Color("bg")
-	if kind == XP then
-		r, g, b = Theme.Color("shade")
-		l.track:SetVertexColor(r, g, b, XP_TRACK)
-	else
-		l.track:SetVertexColor(r, g, b, H.GroundAlpha())
-	end
-	l.fill:SetTexture(H.FillTexture())
+	local text = rawget(rawget(bar, "OverlayFrame") or {}, "Text")
+	H.Face(text, "number", true)
+	if text then text:SetAlpha(0) end
+	local r, g, b = Theme.Wash("progress")
+	l.track:SetVertexColor(r, g, b, LINE_TRACK)
 	r, g, b = fillColor(kind)
 	if r then l.color = { r, g, b } elseif not l.color then l.color = { H.ProgressColor("player") } end
-	if l.line then
-		paintLine(bar, l)
-		l.box:SetIgnoreParentAlpha(fadingIn[c] == true)
-		l.box:Show()
-		return
-	end
-	l.fill:SetVertexColor(l.color[1], l.color[2], l.color[3], 1)
-	l.tint:SetShown(kind == REP)
-	l.tint:SetVertexColor(l.color[1], l.color[2], l.color[3], TINT_ALPHA)
-	local shown, er, eg, eb, ea, en = H.Edge()
-	ns.PaintHairlines(l.edges, shown, er, eg, eb, math.max(ea or 1, EDGE_MIN), en)
-	-- The outline's first pixel lies inside the box, the rest outward
-	-- (ns.PaintHairlines): the fill and previews stop one pixel in.
-	local d = shown and Theme.Pixel(l.box) or 0
-	l.inner:ClearAllPoints()
-	l.inner:SetPoint("TOPLEFT", l.box, "TOPLEFT", d, -d)
-	l.inner:SetPoint("BOTTOMRIGHT", l.box, "BOTTOMRIGHT", -d, d)
-	if l.restTop then
-		-- Its top line just under the clip's edge (the segment's own top is clipped off).
-		l.restTop:ClearAllPoints()
-		l.restTop:SetPoint("TOPLEFT", l.rest, "TOPLEFT", 0, -d)
-		l.restTop:SetPoint("TOPRIGHT", l.rest, "TOPRIGHT", 0, -d)
-	end
-	H.PaintShadow(l.shadow, true)
-	paintTicks(c, l)
+	-- The fill lit toward its end.
+	local k = l.color
+	l.fill:SetGradient("HORIZONTAL", CreateColor(k[1] * FILL_LO, k[2] * FILL_LO, k[3] * FILL_LO, 1),
+		CreateColor(k[1] + (1 - k[1]) * FILL_HI, k[2] + (1 - k[2]) * FILL_HI, k[3] + (1 - k[3]) * FILL_HI, 1))
+	lineText(l)
 	paintRest(l, true)
 	l.box:SetIgnoreParentAlpha(fadingIn[c] == true)
 	l.box:Show()
@@ -481,7 +354,7 @@ local function undress(bar, l)
 	end
 	local text = rawget(rawget(bar, "OverlayFrame") or {}, "Text")
 	H.Face(text, "number", false)
-	if l.line and text then text:SetAlpha(1) end
+	if text then text:SetAlpha(1) end
 	paintRest(l, false)
 end
 
@@ -621,13 +494,9 @@ local function paintQuest()
 	end
 	local shown = on and f.Tint:IsShown()
 	local r, g, b = Theme.Color("success")
-	local px = Theme.Pixel(f)
-	-- On the guide line (LINE_H across the bar's middle, the experience bar's look):
-	-- the quest XP as a run of its own on the line, no lines of its own.
+	-- On the guide line (LINE_H across the bar's middle): the quest XP as a run of its own on the line.
 	quest.band:SetShown(shown)
 	quest.band:SetVertexColor(r, g, b, QUEST_LINE)
-	quest.bottom:Hide()
-	quest.edge:Hide()
 	quest.band:ClearAllPoints()
 	quest.band:SetPoint("LEFT", f.Tint, "LEFT", 0, 0)
 	quest.band:SetPoint("RIGHT", f.Tint, "RIGHT", 0, 0)
@@ -645,14 +514,6 @@ local function hookQuest()
 	if not f or quest.band then return end
 	quest.band = f:CreateTexture(nil, "OVERLAY")
 	quest.band:SetTexture(Theme.Media("white"))
-	quest.bottom = ns.Crisp(f:CreateTexture(nil, "OVERLAY", nil, 1))
-	quest.bottom:SetTexture(Theme.Media("white"))
-	quest.bottom:SetPoint("BOTTOMLEFT", quest.band, "BOTTOMLEFT", 0, 0)
-	quest.bottom:SetPoint("BOTTOMRIGHT", quest.band, "BOTTOMRIGHT", 0, 0)
-	quest.edge = ns.Crisp(f:CreateTexture(nil, "OVERLAY", nil, 1))
-	quest.edge:SetTexture(Theme.Media("white"))
-	quest.edge:SetPoint("TOPRIGHT", quest.band, "TOPRIGHT", 0, 0)
-	quest.edge:SetPoint("BOTTOMRIGHT", quest.band, "BOTTOMRIGHT", 0, 0)
 	local label = rawget(f, "LevelLabel")
 	quest.labelColor = label and { label:GetTextColor() }
 	quest.tintTex = f.Tint:GetTexture()
@@ -690,7 +551,7 @@ local mark = {}
 local function rowText()
 	if not (started and ns.Enabled(KEY)) then return end
 	for _, l in pairs(looks) do
-		if l.line and l.color then lineText(l) end
+		if l.color then lineText(l) end
 	end
 end
 

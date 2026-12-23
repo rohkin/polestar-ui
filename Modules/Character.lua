@@ -57,6 +57,9 @@ local function paintSlotText(s, icon, q)
 	local name = link and link:match("%[(.-)%]")
 	s.psName:SetText(name or s.psLabel)
 	local r, g, b = ns.QualityRGB(q or 1)
+	-- Off W.Color's file first: its repaint (a look switch, the window's first
+	-- showing after one) would put the role colour back over the quality's.
+	W.Uncolor(s.psName)
 	if name and r then s.psName:SetTextColor(r, g, b) else W.Color(s.psName, name and "text" or "textMuted") end
 	local ench = link and enchantText(s:GetID())
 	s.psEnchant:SetText(ench or "")
@@ -76,7 +79,9 @@ end
 
 -- The slots an item in the bags would upgrade, by Polestar's own bag verdict
 -- (its settings, Pawn hand-off included) and the slot its advice compares
--- against. Read once per paint.
+-- against. Every bag is read, so only after something that changes the answer
+-- (upStale: the events in M.Enable).
+local upStale = true
 local function upgradeSlots()
 	local up, Gear = {}, Polestar.Gear
 	if not (Gear and Gear.Bags.IsOn() and C_Container) then return up end -- no Gear: the preview
@@ -147,21 +152,21 @@ local function paintSlot(s, up)
 	if s.psAmmo then s.psAmmo:SetShown(needsAmmo(s)) end
 	local cur, max = GetInventoryItemDurability(id)
 	local broken = icon and GetInventoryItemBroken("player", id)
-	local r, g, b, a
+	-- Through ns.WellBorder: kept over a look switch's repaint of the slot,
+	-- the palette's colours read again then.
 	-- The item on the cursor fits here: the accent, over every other state.
 	if CursorHasItem() and C_PaperDollInfo.CursorCanGoInSlot(id) then
-		r, g, b = Polestar.Theme.Color("accent"); a = 1
+		ns.WellBorder(s, "accent", nil, nil, 1)
 	elseif broken or (cur and max and max > 0 and cur == 0) then
-		r, g, b = Polestar.Theme.Color("danger"); a = 1
+		ns.WellBorder(s, "danger", nil, nil, 1)
 	elseif cur and max and max > 0 and cur / max < 0.25 then
-		r, g, b = Polestar.Theme.Color("warning"); a = 1
+		ns.WellBorder(s, "warning", nil, nil, 1)
 	else
 		local q = icon and GetInventoryItemQuality("player", id)
+		local r, g, b = ns.QualityRGB(q)
 		-- Common and poor items wear the hairline, as an empty slot does.
-		if q and q >= 2 then r, g, b = ns.QualityRGB(q); a = 0.9 end
+		if q and q >= 2 and r then ns.WellBorder(s, r, g, b, 0.9) else ns.WellBorder(s) end
 	end
-	if not r then r, g, b, a = Polestar.Theme.Wash("border") end
-	ns.Crisp(Polestar.Theme.Border(s, r, g, b, a))
 end
 
 -- Whether the worn item has a Use: effect (a trinket, an engineering belt).
@@ -399,9 +404,8 @@ function ns.CharacterSlotUnderMouse()
 end
 
 local function paintGear()
-	local up = upgradeSlots()
-	f.psUp = up -- for the cursor's repaint (CURSOR_CHANGED)
-	for _, s in ipairs(slots) do paintSlot(s, up) end
+	if upStale then f.psUp, upStale = upgradeSlots(), false end
+	for _, s in ipairs(slots) do paintSlot(s, f.psUp) end
 end
 
 ---------------------------------------------------------------------------
@@ -881,18 +885,36 @@ local function paintPortrait()
 	t:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
 end
 
+-- The band's title and subtitle for the section shown (its page painted before).
+local function paintTitle()
+	local gear = section == "PaperDollFrame"
+	if gear then
+		-- The stock sheet's title (UnitPVPName: the chosen title with the
+		-- name) and level line; the shell cuts either with an ellipsis.
+		W.ShellTitle(f, playerText(UnitPVPName) or playerText(ns.UnitFullName) or CHARACTER or "Character", levelLine(UnitLevel("player")) .. " · " .. repairLine())
+	end
+	local v = f.psPages[section]
+	if v then
+		-- The player leads the subtitle.
+		local who = playerText(ns.UnitFullName)
+		for _, s in ipairs(SECTIONS) do
+			if s.key == section then W.ShellTitle(f, s.label, who and v.psSub and (who .. " · " .. v.psSub) or who or v.psSub) end
+		end
+	end
+	-- The Character page's title (a chosen title with the name) steps down the
+	-- size ladder until it fits the band; every other page keeps the grid's.
+	for _, role in ipairs(gear and { "display", "title" } or { "display" }) do
+		Polestar.Theme.Font(f.Title, role)
+		if f.Title:GetUnboundedStringWidth() <= f.Title:GetWidth() then break end
+	end
+end
+
 function refresh()
-	local level = UnitLevel("player")
 	SECTIONS[4].icon = UnitFactionGroup("player") == "Alliance" and "Interface/ICONS/INV_SideTab_Honor_Alliance_c60"
 		or "Interface/ICONS/INV_SideTab_Honor_Horde_c60"
 	ns.TopNav(f, SECTIONS, section, function(k) M.Show(k) end)
 	paintPortrait()
 	local gear = section == "PaperDollFrame"
-	if gear then
-		-- The stock sheet's title (UnitPVPName: the chosen title with the
-		-- name) and level line; the shell cuts either with an ellipsis.
-		W.ShellTitle(f, playerText(UnitPVPName) or playerText(ns.UnitFullName) or CHARACTER or "Character", levelLine(level) .. " · " .. repairLine())
-	end
 	ns.Footer(f, {}, {})
 	local panes = #panesOf(section) > 0
 	f.psGear:SetShown(gear)
@@ -911,21 +933,9 @@ function refresh()
 	for key, v in pairs(f.psPages) do
 		local on = key == section
 		v:SetShown(on)
-		if on then
-			h = paintPage(v)
-			-- The player leads the subtitle.
-			local who = playerText(ns.UnitFullName)
-			for _, s in ipairs(SECTIONS) do
-				if s.key == key then W.ShellTitle(f, s.label, who and v.psSub and (who .. " · " .. v.psSub) or who or v.psSub) end
-			end
-		end
+		if on then h = paintPage(v) end
 	end
-	-- The Character page's title (a chosen title with the name) steps down the
-	-- size ladder until it fits the band; every other page keeps the grid's.
-	for _, role in ipairs(gear and { "display", "title" } or { "display" }) do
-		Polestar.Theme.Font(f.Title, role)
-		if f.Title:GetUnboundedStringWidth() <= f.Title:GetWidth() then break end
-	end
+	paintTitle()
 	-- After the page: a page chooses what its details show.
 	if f.psStats:IsShown() then paintDrawer() end
 	W.ShellBody(f, h)
@@ -935,6 +945,8 @@ end
 function ns.RefreshCharacter()
 	if f and f:IsShown() then refresh() end
 end
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+M.Repaint = ns.RefreshCharacter
 
 function M.Show(key)
 	if not f then build() end
@@ -960,7 +972,7 @@ function M.Enable()
 	-- When a spell waits for an item (an enchant), the game opens the sheet
 	-- through ShowCharacterFrameIfMatchesContext: it means "show", but finding
 	-- the stock frame hidden it toggles, which would close ours.
-	-- Switched off (Core.lua, ns.Switch), the hook stays and does nothing.
+	-- Switched off (Core/WindowMenu.lua, ns.Switch), the hook stays and does nothing.
 	hooksecurefunc("ToggleCharacter", function(key, onlyShow)
 		if not ns.Enabled("character") then return end
 		if CharacterFrame and CharacterFrame:IsShown() then CharacterFrame:Hide() end
@@ -969,34 +981,53 @@ function M.Enable()
 	end)
 	-- Out of combat, the stats are read even with the window closed (coalesced
 	-- to one read per half second), so a window first opened mid-fight shows
-	-- them from just before it (fill's lastRead).
-	local warming = false
+	-- them from just before it (fill's lastRead). A section page is read along
+	-- only after an event of its own (stalePages), and an event that changes
+	-- nothing but a page or the gear starts no read.
+	local warming, redrawing, stalePages = false, false, {}
+	local function stale(...)
+		for i = 1, select("#", ...) do stalePages[select(i, ...)] = true end
+	end
+	local function allStale() for key in pairs(ns.CharacterPages) do stale(key) end end
+	allStale()
 	local function warm()
 		warming = false
-		if InCombatLockdown() then return end
+		if InCombatLockdown() or not ns.Enabled("character") then return end
 		if not f then build() end
 		playerText(ns.UnitFullName)
 		playerText(UnitPVPName)
+		for key in pairs(stalePages) do paintPage(f.psPages[key]) end
+		stalePages = {}
 		for _, holder in pairs(f.psStats.panes) do paintPane(holder) end
-		for _, v in pairs(f.psPages) do paintPage(v) end
+	end
+	-- Events come in bursts: the open window redraws once a frame.
+	local function redraw()
+		if redrawing or not (f and f:IsShown()) then return end
+		redrawing = true
+		C_Timer.After(0, function()
+			redrawing = false
+			if not f:IsShown() then return end
+			if f.psGear:IsShown() then paintGear() end
+			for _, v in pairs(f.psPages) do
+				if v:IsShown() then W.ShellBody(f, paintPage(v)) end
+			end
+			if f.psStats:IsShown() then paintDrawer() end
+			paintTitle()
+		end)
 	end
 	local function changed()
-		if not (f and f:IsShown()) then
-			if not warming and not InCombatLockdown() then
-				warming = true
-				Polestar.After(0.5, warm)
-			end
-			return
-		end
-		if f.psGear:IsShown() then paintGear() end
-		if f.psStats:IsShown() then paintDrawer() end
-		for _, v in pairs(f.psPages) do
-			if v:IsShown() then W.ShellBody(f, paintPage(v)) end
-		end
+		if f and f:IsShown() then return redraw() end
+		if warming or InCombatLockdown() or not ns.Enabled("character") then return end
+		warming = true
+		Polestar.After(0.5, warm)
 	end
-	Polestar.RegisterEvent("PLAYER_ENTERING_WORLD", changed)
-	-- Polestar hidden or back: its bag upgrade marks go or return.
-	Polestar.On("POLESTAR_HIDDEN", changed)
+	Polestar.RegisterEvent("PLAYER_ENTERING_WORLD", function() allStale(); changed() end)
+	-- The bags' upgrade arrows: Polestar hidden or back, its verdicts redone
+	-- (gear, level, skills, settings, item data), the bags changed.
+	local function upgrades() upStale = true; redraw() end
+	Polestar.On("POLESTAR_HIDDEN", upgrades)
+	Polestar.On("GEAR_UPDATED", upgrades)
+	Polestar.RegisterEvent("BAG_UPDATE_DELAYED", upgrades)
 	-- The stock sheet's stat events (PaperDollFrame_OnLoad).
 	for _, e in ipairs({ "UNIT_STATS", "UNIT_RANGEDDAMAGE", "UNIT_RANGED_ATTACK_POWER", "UNIT_ATTACK", "UNIT_SPELL_HASTE",
 		"UNIT_RESISTANCES", "UNIT_DAMAGE", "UNIT_ATTACK_SPEED", "UNIT_MAXHEALTH", "UNIT_AURA", "UNIT_LEVEL" }) do
@@ -1004,17 +1035,18 @@ function M.Enable()
 	end
 	Polestar.RegisterEvent("COMBAT_RATING_UPDATE", changed)
 	Polestar.RegisterEvent("PLAYER_DAMAGE_DONE_MODS", changed)
-	Polestar.RegisterEvent("SKILL_LINES_CHANGED", changed)
+	Polestar.RegisterEvent("SKILL_LINES_CHANGED", function() stale("SkillsFrame"); changed() end)
 	-- The section pages' events.
-	Polestar.RegisterEvent("UPDATE_FACTION", changed)
-	Polestar.RegisterEvent("CURRENCY_DISPLAY_UPDATE", changed)
-	Polestar.RegisterEvent("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", changed)
-	Polestar.RegisterEvent("CRITERIA_UPDATE", changed)
+	Polestar.RegisterEvent("UPDATE_FACTION", function() stale("ReputationFrame", "PVPRankFrame"); changed() end)
+	Polestar.RegisterEvent("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", function() stale("ReputationFrame", "PVPRankFrame"); changed() end)
+	Polestar.RegisterEvent("CURRENCY_DISPLAY_UPDATE", function() stale("TokenFrame"); redraw() end)
+	Polestar.RegisterEvent("CRITERIA_UPDATE", function() stale("StatisticsFrame"); redraw() end)
 	-- Stats read in combat may be stand-ins (fill); read them again after it.
-	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", changed)
-	Polestar.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", changed)
-	-- Bags change what the upgrade arrows point at.
-	Polestar.RegisterEvent("BAG_UPDATE_DELAYED", changed)
+	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function() allStale(); changed() end)
+	-- Gear moves Defense's bonus on the Skills page too.
+	Polestar.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function() upStale = true; stale("SkillsFrame"); changed() end)
+	-- The slots' durability and Use: cooldowns, on the stock slot's events.
+	for _, e in ipairs({ "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS", "BAG_UPDATE_COOLDOWN" }) do Polestar.RegisterEvent(e, redraw) end
 	-- An item picked up or put down: the borders of the slots it fits.
 	Polestar.RegisterEvent("CURSOR_CHANGED", function()
 		if f and f:IsShown() and f.psGear:IsShown() then
@@ -1043,9 +1075,9 @@ function M.Enable()
 	end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return CharacterFrame end
--- The game's door to it, for "Use game window" (Core.lua); ours takes ToggleCharacter, not this button.
+-- The game's door to it, for "Use game window" (Core/WindowMenu.lua); ours takes ToggleCharacter, not this button.
 M.micro = CharacterMicroButton
 
 ns.Module("character", M)

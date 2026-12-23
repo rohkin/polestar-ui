@@ -166,10 +166,11 @@ end
 
 -- The roster as shown: online (or all), matching the search, sorted by the
 -- chosen column (a second click on it reverses) or in the stock order. With
--- the Profession column, grouped under each profession as stock.
+-- the Profession column, grouped under each profession as stock. From the
+-- roster refresh has just read.
 local function shownRoster()
-	local all, list = readRoster(), {}
-	for _, m in ipairs(all) do
+	local list = {}
+	for _, m in ipairs(roster) do
 		if (showOffline() or online(m)) and matches(m) then list[#list + 1] = m end
 	end
 	local col
@@ -181,7 +182,7 @@ local function shownRoster()
 		end
 		return stockLess(a, b)
 	end)
-	if extra ~= "prof" or not EXTRA.prof.can() then return list, all end
+	if extra ~= "prof" or not EXTRA.prof.can() then return list end
 	local profs, order = {}, {}
 	for _, m in ipairs(list) do
 		for i = 1, 2 do
@@ -204,7 +205,7 @@ local function shownRoster()
 		out[#out + 1] = { head = true, prof = id, name = ("%s (%d)"):format(p.name, #p.list) }
 		if profOpen[id] then for _, e in ipairs(p.list) do out[#out + 1] = e end end
 	end
-	return out, all
+	return out
 end
 
 ---------------------------------------------------------------------------
@@ -1133,6 +1134,9 @@ local ASK = {
 	log = function() QueryGuildEventLog() end,
 }
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() then refresh() end end
+
 function M.Show(key)
 	if not f then build() end
 	local was = page
@@ -1155,18 +1159,24 @@ function M.Enable()
 	-- The key and micro button open ours; the stock window is never touched
 	-- (docs/CLIENT.md, rule 8).
 	ns.Doors("guild", "Guild", { TOGGLEGUILDTAB = M.Toggle }, GuildMicroButton, M.Toggle)
-	local function changed() if f and f:IsShown() then refresh() end end
+	-- Roster and club events come in bursts: one redraw a frame.
+	local pending
+	local function changed()
+		if pending or not (f and f:IsShown()) then return end
+		pending = true
+		C_Timer.After(0, function() pending = nil; M.Repaint() end)
+	end
 	for _, ev in ipairs({ "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_MOTD", "GUILD_RANKS_UPDATE", "GUILD_NEWS_UPDATE",
 		"GUILD_REWARDS_LIST", "GUILD_REWARDS_LIST_UPDATE", "GUILD_EVENT_LOG_UPDATE", "GUILD_CHALLENGE_UPDATED", "CALENDAR_UPDATE_GUILD_EVENTS",
 		"CLUB_MEMBER_ADDED", "CLUB_MEMBER_REMOVED", "CLUB_MEMBER_UPDATED", "CLUB_MEMBERS_UPDATED", "CLUB_MEMBER_PRESENCE_UPDATED",
 		"INITIAL_CLUBS_LOADED", "PLAYER_MONEY" }) do
 		Polestar.RegisterEvent(ev, changed)
 	end
-	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() fighting = true; changed() end)
-	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function() fighting = false; changed() end)
+	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", function() fighting = true; M.Repaint() end) -- at once, before the lockdown
+	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function() fighting = false; M.Repaint() end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return CommunitiesFrame and CommunitiesFrame:IsShown() and CommunitiesFrame end
 
 ns.Module("guild", M)

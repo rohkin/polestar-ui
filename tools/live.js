@@ -286,18 +286,19 @@ function remindLua(why) {
 async function remind(o, dir, seen, why) {
 	const id = 'r' + Date.now().toString(36);
 	writeSlots(id, remindLua(why), 60, []);
-	signal(o);
+	try { signal(o); } catch (e) { say(`LIVE no reload button shown: ${String(e.message || e)}`); return; }
 	const got = await receive(dir, seen, id, 15);
 	for (const f of o.keep ? [] : got.mine) fs.rmSync(f, { force: true });
 	say(got.report && got.report.ok ? `LIVE the game shows its reload button: "${why}"` : 'LIVE no game answered: no reload button shown (type /reload).');
 }
 
+// Only these are options: anything else with a "=" is Lua or an argument of the file.
 function parse(argv) {
 	const o = { _: [] };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === '-e') o.e = argv[++i];
-		else if (/^(--)?[a-z]+=/.test(a)) { const [k, ...v] = a.replace(/^--/, '').split('='); o[k] = v.join('='); }
+		else if (/^(--)?(timeout|ttl|exe|note)=/.test(a)) { const [k, ...v] = a.replace(/^--/, '').split('='); o[k] = v.join('='); }
 		else if (/^(--)?(keep|nosignal|later)$/.test(a)) o[a.replace(/^--/, '')] = true;
 		else o._.push(a);
 	}
@@ -305,7 +306,11 @@ function parse(argv) {
 }
 
 function source(o, cmd) {
-	if (cmd === 'eval') return o._.join(' ');
+	if (cmd === 'eval') {
+		const lua = o._.join(' ');
+		if (!lua.trim()) throw new Error('usage: live eval "<lua>"');
+		return lua;
+	}
 	if (cmd === 'upgrade') {
 		const lua = fs.readFileSync(path.join(ADDON, 'Live.lua'), 'utf8');
 		let eq = '=';
@@ -370,16 +375,16 @@ async function main(argv) {
 		say(`LIVE ${id} queued: it runs about 3 s after the next login or reload (for ${Math.round(days / 86400)} days). Then: npm run live collect`);
 		return 0;
 	}
-	if (boot) {
-		fs.writeFileSync(bootFile, `PolestarUILiveBoot = ${envelope(id, src, ttl, args)}\n`);
-		say(`LIVE ${id} waits for a reload or login (${o.timeout} s): /reload in game.`);
-		if (!o.nosignal) await remind(o, dir, seen, o.note || `A check waits: ${o.e !== undefined ? 'a line' : path.basename(String(o._[0] || ''))}`);
-	} else {
-		writeSlots(id, src, ttl, args);
-		if (o.nosignal) say(`LIVE ${id} waits for /puilive in game (${o.timeout} s).`);
-		else signal(o);
-	}
 	try {
+		if (boot) {
+			fs.writeFileSync(bootFile, `PolestarUILiveBoot = ${envelope(id, src, ttl, args)}\n`);
+			say(`LIVE ${id} waits for a reload or login (${o.timeout} s): /reload in game.`);
+			if (!o.nosignal) await remind(o, dir, seen, o.note || `A check waits: ${o.e !== undefined ? 'a line' : path.basename(String(o._[0] || ''))}`);
+		} else {
+			writeSlots(id, src, ttl, args);
+			if (o.nosignal) say(`LIVE ${id} waits for /puilive in game (${o.timeout} s).`);
+			else signal(o);
+		}
 		return finish(id, await receive(dir, seen, id, o.timeout), o, t0);
 	} finally {
 		if (boot) fs.writeFileSync(bootFile, 'PolestarUILiveBoot = nil\n');
@@ -389,4 +394,4 @@ async function main(argv) {
 if (require.main === module) {
 	main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(String(e.message || e)); process.exitCode = 1; });
 }
-module.exports = { decode, receive, finish, envelope, adler };
+module.exports = { decode, receive, finish, envelope, adler, parse, source };

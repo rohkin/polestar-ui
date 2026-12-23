@@ -28,21 +28,8 @@ tooltips and the gain and level-up effects all stay the game's.
   `UPDATE_FACTION`. Over it, ours covers the fill whatever the game does to it;
   the game's gain flare and level-up flash now go under ours. Each bar is
   also painted again in the frame the game shows it (`HookScript("OnShow")` on
-  the bar: a widget script hook, no Lua key written): a track (`bg` at the Frames group's
-  ground alpha; the experience bar's see-through black, `shade` at 40%, `XP_TRACK`), a fill hung on the game's fill texture's corners (it follows
-  the value as the game eases it, with no value or size read: rule 3), a 1px
-  outline and the window shadow (`H.Edge`'s colour and size, its alpha at
-  least `EDGE_MIN` 0.5, hidden with Polestar's border off; `H.PaintShadow`,
-  the Frames look group), and a 1px tick (the same colour, its alpha at least
-  `TICK_MIN` 0.3: the house border's 0.1 vanished on the dark track) hung on
-  each live divider (Edit Mode's Size moves them;
-  ours follow).
-- **Experience bar as the guide line** (the player's pick of three mock-ups, 2026-12-16: guide line, constellation, guide card; the boxed bar in navy, then gold, did not please): the guide window's progress line on the world. No box, outline, shadow, divider ticks or stars. A 4-unit line (`LINE_H`) across the bar's middle (the bar keeps Edit Mode's place and Size): the track in the progress wash at 18% (`LINE_TRACK`: the world shows through), the fill hung on the game's fill's left and right ends (so it follows the value, eased by the game, nothing read), white texture, a horizontal gradient from the fill colour at 80% to 30% of the way to white (`FILL_LO`, `FILL_HI`: lit toward its end). Rested: a run of the fill's colour at 35% (`LINE_REST`) from the fill's end to the game's prediction's end, the line's height, no lines of its own. Under the line, one row of outlined `small` text (`H.Text`): "Level 41" at the left; "62% · 12.4k to 42 · rested +20%" at the right (the percent in the fill's colour; the rested share only from 1%: a few hundred XP read "rested +0%" in game), from `UnitLevel`, `UnitXP`, `UnitXPMax`, `GetXPExhaustion` through `ns.Clean` (secret keeps the last), on the module's events. The game's own text (`OverlayFrame.Text`) is faded while ours is on (ours always shows); the bar's hover and tooltip stay the game's. Polestar's quest XP band: a run on the line (below). Every other kind is the same line (2026-12-18: the reputation bar left boxed beside the experience line read as the old style): reputation's fill in its standing's colour, its text the faction at the left and "Friendly · 62% · 1.2k to Honored" at the right (`C_Reputation.GetWatchedFactionData`, `FACTION_STANDING_LABEL<n>`; a faction without thresholds: its standing and the percent off the game's StatusBar); honor, artifact and azerite: their name and "62% · 1.2k to go" off the StatusBar. Their text follows the StatusBar's `OnValueChanged` (a script hook; no event covers every kind). The boxed look below (outline, ticks, tint) is no longer drawn by any kind.
-- **Inside the outline:** the outline's first pixel lies inside the bar
-  (`ns.PaintHairlines`; a thicker border grows outward). The fill, its stars
-  and the rested preview are on a frame clipped to the bar less that pixel
-  on every side, so the outline shows whole at 0% and at 100%; the ticks and
-  marks sit on a frame over them. (The boxed kinds only; the experience line has no outline.)
+  the bar: a widget script hook, no Lua key written).
+- **The guide line, every kind** (the player's pick of three mock-ups, 2026-12-16: guide line, constellation, guide card; the boxed bar in navy, then gold, did not please): the guide window's progress line on the world. No box, outline, shadow, divider ticks or stars. A 4-unit line (`LINE_H`) across the bar's middle (the bar keeps Edit Mode's place and Size): the track in the progress wash at 18% (`LINE_TRACK`: the world shows through), the fill hung on the game's fill's left and right ends (so it follows the value, eased by the game, nothing read), white texture, a horizontal gradient from the fill colour at 80% to 30% of the way to white (`FILL_LO`, `FILL_HI`: lit toward its end). Rested: a run of the fill's colour at 35% (`LINE_REST`) from the fill's end to the game's prediction's end, the line's height, no lines of its own. Under the line, one row of outlined `small` text (`H.Text`): "Level 41" at the left; "62% · 12.4k to 42 · rested +20%" at the right (the percent in the fill's colour; the rested share only from 1%: a few hundred XP read "rested +0%" in game), from `UnitLevel`, `UnitXP`, `UnitXPMax`, `GetXPExhaustion` through `ns.Clean` (secret keeps the last), on the module's events. The game's own text (`OverlayFrame.Text`) is faded while ours is on (ours always shows); the bar's hover and tooltip stay the game's. Polestar's quest XP band: a run on the line (below). Every other kind is the same line (2026-12-18: the reputation bar left boxed beside the experience line read as the old style): reputation's fill in its standing's colour, its text the faction at the left and "Friendly · 62% · 1.2k to Honored" at the right (`C_Reputation.GetWatchedFactionData`, `FACTION_STANDING_LABEL<n>`; a faction without thresholds: its standing and the percent off the game's StatusBar); honor, artifact and azerite: their name and "62% · 1.2k to go" off the StatusBar. Their text follows the StatusBar's `OnValueChanged` (a script hook; no event covers every kind).
 - **Faded (SetAlpha):** the StatusBar's fill, `Background`, `Underlay`,
   `Overlay`; `BarFrameTexture`; each divider's `BarDividerTexture`. The fill
   is asked again on each repaint (`GetStatusBarTexture`): a new texture
@@ -56,9 +43,7 @@ tooltips and the gain and level-up effects all stay the game's.
   (`C_Reputation.GetWatchedFactionData().reaction`, as
   `ReputationStatusBarMixin:Update` reads it): 1-3 (hated, hostile,
   unfriendly) `danger`, 4 (neutral) `warning`, 5 and up `success`; a secret
-  or missing standing keeps the last colour. The reputation track is tinted in that
-  colour at 30% (`TINT_ALPHA`) over the dark track, as the game draws its
-  green bar on a green ground; the experience track keeps its stars. Renown, paragon and friendship
+  or missing standing keeps the last colour. Renown, paragon and friendship
   go by that same field for now (the game draws renown and a major faction's
   paragon blue and a friendship green). The other kinds: the progress
   fill (`H.ProgressColor`).
@@ -71,10 +56,8 @@ tooltips and the gain and level-up effects all stay the game's.
   hidden by `ExhaustionTickMixin:UpdateTickPosition`) and its pip
   (`ExhaustionTick`'s `Normal` and `Highlight`) are faded with SetAlpha; the
   pip keeps its mouse and the game's rest tooltip. Ours: from our fill's end
-  (the game's fill's corners) to the prediction's right edge, the bar's full
-  height, the portal violet (`dungeon`: apart from the blue fill and the
-  green quest XP) at 40% (`REST_ALPHA`), a 1px line along its top and a hairline at its end
-  in the full colour; shown while the game's prediction is (no rest, the
+  to the prediction's right edge, the line's height, the fill's colour at 35%
+  (`LINE_REST`); shown while the game's prediction is (no rest, the
   maximum level, XP off: hidden), read on the rest events and with every
   refade. Seen in game before: the game's prediction (green-grey) showed
   through our track and its pip over our fill.
@@ -84,7 +67,7 @@ tooltips and the gain and level-up effects all stay the game's.
   rested blue), a friendship (`C_GossipInfo.GetFriendshipReputation`) in
   `success` whatever its reaction (the game draws every friendship at
   reaction 5), a normal faction's paragon by its reaction, the rest by
-  reaction. The track's tint follows. A paragon reward pending overfills
+  reaction. A paragon reward pending overfills
   the game's bar; ours follows its fill. Watching none: the game hides the
   bar, ours with it; watching one again: dressed in the frame it shows
   (OnShow), recoloured on `UPDATE_FACTION`. "Show status bar 2" and the
@@ -101,7 +84,7 @@ tooltips and the gain and level-up effects all stay the game's.
 - **Combat:** nothing here is protected (the bars are not secure; ours
   are plain frames and textures). Every value read (the standing, renown,
   friendship, the rest state) goes through `ns.Clean`: secret, the last
-  colour stays; no geometry is read in combat (the stars' crop waits).
+  colour stays; no geometry is read.
 - **The click:** a left-click on the reputation bar opens our Character
   window on Reputation (`ns.modules.character.Toggle("ReputationFrame")`,
   its own toggle, as its key door calls it); with our Character window off

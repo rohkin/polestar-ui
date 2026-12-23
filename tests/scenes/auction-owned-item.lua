@@ -41,6 +41,15 @@ assert(stub.bids[1][1] == 901 and stub.bids[1][2] == 1800000, "another's not bou
 nav("Linen Cloth"):Click()
 r = rows()
 assert(#r == 3 and tostring(r[3].Line:GetText()) == "2 sellers" and not f.psBidBar:IsShown(), "the commodity's listings")
+-- Its next page, asked for near the end as on Buy.
+stub.moreListings[2589] = { { 900, 20, 0 } }
+stub.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+stub.advance(0)
+assert(#rows() == 4, "the next page not asked for on Auctions")
+table.remove(stub.commodity[2589])
+stub.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+stub.advance(0)
+r = rows()
 r[3]:Click()
 cancel:Click()
 PolestarModal.Box.Action:Click()

@@ -3,7 +3,7 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "scripts": {
-    "test": "node --test --test-reporter=dot \"tests/*.test.js\"",
+    "test": "node tools/test.js",
     "preview": "node tools/preview.js",
     "sync:fqt": "node tools/sync-fqt.js",
     "link": "node tools/link.js link",

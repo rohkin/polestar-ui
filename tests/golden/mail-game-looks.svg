@@ -46,7 +46,6 @@
 <path id="gInter-Mediumttf-1350" d="M192 0L840 -1283L840 -1295L90 -1295L90 -1490L1079 -1490L1079 -1287L431 0Z"/>
 <path id="gInter-Mediumttf-1341" d="M661 20Q401 20 257 -180Q113 -380 113 -744Q113 -1106 257.5 -1308Q402 -1510 661 -1510Q920 -1510 1064.5 -1308Q1209 -1106 1209 -744Q1209 -381 1065.5 -180.5Q922 20 661 20ZM661 -175Q816 -175 899.5 -324Q983 -473 983 -744Q983 -1016 899.5 -1166Q816 -1316 661 -1316Q506 -1316 422 -1165.5Q338 -1015 338 -744Q338 -473 422 -324Q506 -175 661 -175Z"/>
 <path id="gInter-Mediumttf-1342" d="M685 -1490L685 0L459 0L459 -1283L449 -1283L95 -1025L95 -1254L421 -1490Z"/>
-<path id="gInter-Mediumttf-375" d="M165 0L165 -1490L699 -1490Q871 -1490 986 -1426.5Q1101 -1363 1158 -1253.5Q1215 -1144 1215 -1006Q1215 -868 1157.5 -758.5Q1100 -649 985 -585.5Q870 -522 697 -522L393 -522L393 0ZM393 -715L675 -715Q839 -715 911.5 -797.5Q984 -880 984 -1006Q984 -1132 911.5 -1213.5Q839 -1295 673 -1295L393 -1295Z"/>
 <clipPath id="p0c0"><rect x="28.92" y="117.24" width="509.68" height="380.88"/></clipPath>
 </defs>
 <rect width="100%" height="100%" fill="url(#bg)"/>
@@ -126,7 +125,7 @@
 <g clip-path="url(#p0c0)"><g transform="translate(458.56 324.53) scale(0.005391)" fill="rgb(255,255,255)" fill-opacity="1"><use href="#gInter-Mediumttf-1342" x="0"/></g></g>
 <g clip-path="url(#p0c0)"><g transform="translate(482.48 325.45) scale(0.005391)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
 <g clip-path="url(#p0c0)"><g transform="translate(481.56 324.53) scale(0.005391)" fill="rgb(255,255,255)" fill-opacity="1"><use href="#gInter-Mediumttf-1343" x="0"/><use href="#gInter-Mediumttf-1341" x="1262"/></g></g>
-<g transform="translate(262.59 23.69) scale(0.005391)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-375" x="0"/><use href="#gInter-Mediumttf-790" x="1314"/><use href="#gInter-Mediumttf-736" x="2551"/><use href="#gInter-Mediumttf-614" x="3067"/><use href="#gInter-Mediumttf-871" x="4270"/><use href="#gInter-Mediumttf-889" x="5373"/><use href="#gInter-Mediumttf-507" x="6070"/><use href="#gInter-Mediumttf-852" x="7233"/></g>
-<g transform="translate(261.67 22.77) scale(0.005391)" fill="rgb(255,209,0)" fill-opacity="1"><use href="#gInter-Mediumttf-375" x="0"/><use href="#gInter-Mediumttf-790" x="1314"/><use href="#gInter-Mediumttf-736" x="2551"/><use href="#gInter-Mediumttf-614" x="3067"/><use href="#gInter-Mediumttf-871" x="4270"/><use href="#gInter-Mediumttf-889" x="5373"/><use href="#gInter-Mediumttf-507" x="6070"/><use href="#gInter-Mediumttf-852" x="7233"/></g>
+<g transform="translate(273.27 23.69) scale(0.005391)" fill="rgb(0,0,0)" fill-opacity="1"><use href="#gInter-Mediumttf-292" x="0"/><use href="#gInter-Mediumttf-507" x="1869"/><use href="#gInter-Mediumttf-689" x="3032"/><use href="#gInter-Mediumttf-736" x="3548"/></g>
+<g transform="translate(272.35 22.77) scale(0.005391)" fill="rgb(255,209,0)" fill-opacity="1"><use href="#gInter-Mediumttf-292" x="0"/><use href="#gInter-Mediumttf-507" x="1869"/><use href="#gInter-Mediumttf-689" x="3032"/><use href="#gInter-Mediumttf-736" x="3548"/></g>
 </g>
 </svg>

@@ -409,7 +409,8 @@ function M.SetReverseFill(self, v) self.reverseFill = v and true or nil end
 -- frame by its macro conditions (RegisterStateDriver; the stub knows @unit,
 -- exists, noexists, dead, group:raid, nogroup:raid and combat; stub.inRaid).
 -- stub.unitWatch() runs them again after a unit change, as the client does
--- each frame.
+-- each frame; the visibility drivers also run every 0.2 s by themselves, as
+-- SecureStateDriver.lua's manager: a frame hidden by hand shows again.
 local watched, drivers = {}, {}
 stub.unitWatched, stub.stateDrivers = watched, drivers
 stub.inRaid = false
@@ -460,12 +461,20 @@ function RegisterStateDriver(f, state, cond)
 	stub.unitWatch()
 end
 function UnregisterStateDriver(f) drivers[f] = nil end
+local function runDrivers()
+	for f, cond in pairs(drivers) do f:SetShown(evaluate(cond) == "show") end
+end
 function stub.unitWatch()
 	stub.secure(function()
 		for f in pairs(watched) do f:SetShown(UnitExists(f:GetAttribute("unit")) and true or false) end
-		for f, cond in pairs(drivers) do f:SetShown(evaluate(cond) == "show") end
+		runDrivers()
 	end)
 end
+local wait = 0.2
+CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
+	wait = wait - elapsed
+	if wait <= 0 then wait = 0.2; stub.secure(runDrivers) end
+end)
 
 ---------------------------------------------------------------------------
 -- The stock unit frames

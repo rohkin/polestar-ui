@@ -14,8 +14,15 @@ local function arrows(fr, n)
 end
 local hidden = true
 Polestar.Gear.Bags.IsOn = function() return not hidden end
-Polestar.Fire("POLESTAR_HIDDEN", true)
+stub.thenFrame(function() Polestar.Fire("POLESTAR_HIDDEN", true) end)
 assert(arrows(PolestarUICharacter) == 0, "upgrade arrows while Polestar is hidden")
 hidden = false
-Polestar.Fire("POLESTAR_HIDDEN", false)
+stub.thenFrame(function() Polestar.Fire("POLESTAR_HIDDEN", false) end)
 assert(arrows(PolestarUICharacter) > 0, "the arrows did not come back")
+-- The bags are read for them only when the answer may have changed, not on every stat event; one redraw a frame.
+local reads = 0
+Polestar.Gear.Bags.IsOn = function() reads = reads + 1; return true end
+stub.thenFrame(function() for _ = 1, 3 do stub.fire("UNIT_AURA", "player") end end)
+assert(reads == 0, "bags read on an aura")
+stub.thenFrame(function() for _ = 1, 3 do stub.fire("BAG_UPDATE_DELAYED") end end)
+assert(reads == 1, "bags read " .. reads .. " times on a bag change")

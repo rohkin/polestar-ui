@@ -133,7 +133,7 @@ local function hookTree(f, p, depth)
 end
 
 -- Frames that count as a piece's hover (by its module key): our secure
--- doors over the micro buttons (Core.lua ns.Doors) take those buttons' mouse.
+-- doors over the micro buttons (Core/Doors.lua ns.Doors) take those buttons' mouse.
 local links = {}
 local function hookLink(frame, p)
 	if byFrame[frame] then return end

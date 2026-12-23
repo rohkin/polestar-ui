@@ -271,11 +271,12 @@ function GetCurrentTitle() return currentTitle end
 function SetCurrentTitle(i) currentTitle, stub.title = i, i end
 
 -- Gear sets: two saved, the first worn; the second misses an item. Calls are
--- recorded: stub.equippedSet, stub.savedSet, stub.ignoredForSave.
+-- recorded: stub.equippedSet, stub.savedSet, stub.ignoredForSave (a save keeps
+-- it as the set's own, C_EquipmentSet.GetIgnoredSlots).
 function UIErrorsFrame:AddExternalErrorMessage(msg) stub.uiError = msg end
 function UnitCastingInfo(unit) end
 local SETS = { [3] = { "Tanking", 132341, true, 0 }, [7] = { "Fishing", 136245, false, 1 } }
-local setOrder = { 3, 7 }
+local setOrder, leftOut = { 3, 7 }, {}
 stub.ignoredForSave = {}
 C_EquipmentSet = {
 	GetEquipmentSetIDs = function() local t = {}; for i, id in ipairs(setOrder) do t[i] = id end; return t end,
@@ -295,7 +296,10 @@ C_EquipmentSet = {
 		setOrder[#setOrder + 1] = 9
 	end,
 	ModifyEquipmentSet = function(id, name, icon) SETS[id][1], SETS[id][2] = name, icon end,
-	SaveEquipmentSet = function(id, icon) stub.savedSet = id end,
+	SaveEquipmentSet = function(id, icon)
+		stub.savedSet, leftOut[id] = id, {}
+		for k in pairs(stub.ignoredForSave) do leftOut[id][k] = true end
+	end,
 	DeleteEquipmentSet = function(id)
 		SETS[id] = nil
 		for i, s in ipairs(setOrder) do if s == id then table.remove(setOrder, i) break end end
@@ -303,7 +307,7 @@ C_EquipmentSet = {
 	ClearIgnoredSlotsForSave = function() stub.ignoredForSave = {} end,
 	IgnoreSlotForSave = function(slot) stub.ignoredForSave[slot] = true end,
 	UnignoreSlotForSave = function(slot) stub.ignoredForSave[slot] = nil end,
-	GetIgnoredSlots = function(id) return { [4] = true } end,
+	GetIgnoredSlots = function(id) return leftOut[id] or { [4] = true } end,
 }
 function GameTooltip.SetEquipmentSet(self, id) self.lines = { SETS[id] and SETS[id][1] or "" } end
 
@@ -372,3 +376,11 @@ C_Reputation.IsFactionParagonForCurrentPlayer = function(id) return id == 68 end
 C_Reputation.GetFactionParagonInfo = function(id) return 10000, 10000, 54321, true, false end
 FACTION_STANDING_LABEL8, RENOWN_LEVEL_LABEL = "Exalted", "Renown %d"
 FACTION_BAR_COLORS[8] = { r = 0, g = 0.6, b = 0.1 }
+
+-- Runs fn, then only the timers it started (stub.advance runs every frame's
+-- and timer's: the drawer's seam too): a scene's event and its redraw a frame later.
+function stub.thenFrame(fn)
+	local n = #stub.timers
+	fn()
+	while #stub.timers > n do table.remove(stub.timers, n + 1).fn() end
+end

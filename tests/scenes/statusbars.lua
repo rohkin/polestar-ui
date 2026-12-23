@@ -80,15 +80,8 @@ stub.advance(0.05)
 assert(artFaded(), "the game's art shows the frame after the manager's event")
 assert(ours(rep):GetFrameLevel() > rep.StatusBar:GetFrameLevel(), "ours is not over the game's StatusBar")
 assert(is(rep, "success"), "a friendly faction is not green")
--- Its track tinted in the standing's colour (the game's green ground); the experience bar's not.
-local function tintOf(bar)
-	for _, r in ipairs(regionsOf(ours(bar))) do
-		local l, sub = r:GetDrawLayer()
-		if l == "BACKGROUND" and sub == 2 then return r end
-	end
-end
--- Reputation is the guide line too: no tinted track, no ticks.
-assert(not tintOf(rep):IsShown() and not tintOf(Main.bars[XP]):IsShown() and ticks(rep) == 0, "the reputation bar keeps the boxed look")
+-- Reputation is the guide line too: no ticks.
+assert(ticks(rep) == 0, "ticks on the reputation bar's guide line")
 stub.advance(0.2)
 assert(rep.StatusBar:GetStatusBarTexture():GetAlpha() == 1, "the stub did not reset the game's fill")
 assert(ours(rep):IsVisible() and fillOf(rep):IsShown() and ours(rep):GetFrameLevel() > rep.StatusBar:GetFrameLevel(), "the game's reset fill is not covered")

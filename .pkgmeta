@@ -8,6 +8,7 @@ required-dependencies:
   - polestar
 
 ignore:
+  - CLAUDE.md
   - docs
   - screenshots
   - tests

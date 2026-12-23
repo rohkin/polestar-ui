@@ -66,6 +66,27 @@ assert(bdb.view == "categories" and cats.get() and bdb.columns == 14 and cols.ge
 cats.set(false)
 assert(bdb.view == "grid", "categories not off")
 
+-- Every row's reset (Polestar calls set(nil), a section's reset one row after the other): its default again, live.
+-- Not the module switches (above); a look's rows are greyed here and write nothing.
+for section, rows in pairs(in_) do
+	for label, c in pairs(section ~= "Windows" and section ~= "HUD" and rows or {}) do
+		if c.set then
+			c.set(nil)
+			local default, other = c.get(), nil
+			if c.kind == "toggle" then other = not default
+			elseif c.kind == "slider" then other = default == c.min and c.max or c.min
+			else for _, x in ipairs(c.choices()) do if x.value ~= default then other = x.value end end end
+			c.set(other)
+			assert(c.get() == other or c.disabled and c.disabled(), section .. ", " .. label .. ": not set")
+			c.set(nil)
+			assert(c.get() == default, ("%s, %s: reset gives %s, not %s"):format(section, label, tostring(c.get()), tostring(default)))
+		end
+	end
+end
+for _, k in ipairs({ "Spec icons", "Class colour", "Mark your row" }) do assert(in_["Damage meter"][k].get() == true, k .. " off after a reset") end
+assert(ilvl.get() == true and cols.get() == 11 and in_["Damage meter"]["Text size"].get() == 100 and in_["Damage meter"]["Whole window opacity"].get() == 100, "a reset is not the default")
+assert(PolestarUIDB.bags == bdb, "a bags reset lost the other bag options")
+
 -- The HUD's look, per group: Polestar's by default (each value row greyed, showing Polestar's); "Override" seeds the group's own from Polestar's, which then rule it alone; reset follows again.
 local H, T, icons, frames = ns.HUD, Polestar.Theme, in_["Icons look"], in_["Frames look"]
 local override = icons["Override Polestar's look"]

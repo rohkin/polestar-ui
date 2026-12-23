@@ -12,7 +12,7 @@ part-by-part mapping and the in-place restyle kit.
 Paths: **S/** = `.ref/wow-ui-source-forever/Interface/AddOns` (Forever = mainline
 family, game type `camelot`; prefer `Mainline/` or `Camelot/` files over
 `Classic/`). **P/** = `D:\Projects\polestar\addon\Polestar` (read only):
-`P/Theme/Widgets.lua` (W), `P/Theme/Theme.lua` (Theme). **Ours**: `Core.lua`,
+`P/Theme/Widgets.lua` (W), `P/Theme/Theme.lua` (Theme). **Ours**: `Core/*.lua` (helpers: `docs/api.md`),
 `Modules/*.lua`. Cite code by file plus function or frame name, never by line number: grep the
 name. `docs/windows/<key>.md` holds each window's catalogue entry.
 
@@ -28,7 +28,7 @@ name. `docs/windows/<key>.md` holds each window's catalogue entry.
    windows', when it is new), and `docs/CLIENT.md` (all 17 rules; rules 8, 11, 14,
    15 most often decide it).
 3. **Break it into parts** and map each with `catalog.md` section A. Prefer,
-   in order: a W/Theme widget, an `ns.*` helper in Core.lua, a pattern
+   in order: a W/Theme widget, an `ns.*` helper (`grep docs/api.md`), a pattern
    already in a Module (copy its shape), a new local helper. Never repaint a
    colour by hand: tokens via `Theme.Color`/`W.Color`/`W.Painter`.
 4. **Plan doors, taint and tests** with the checklists below.
@@ -74,14 +74,14 @@ Replace:
 - [ ] Every stock door listed (Same Doors Rule): binding actions, micro
       button, slash, toggle functions, other windows, links, events.
 - [ ] Keys + micro: `ns.Doors(module, name, { ACTION = fn }, MicroButton, onMicro)`
-      (`ns.Doors`, `Core.lua`). Override bindings set out of combat; overlay placed by
+      (`ns.Doors`, `Core/Doors.lua`). Override bindings set out of combat; overlay placed by
       position, never anchored (rules 8, 10).
 - [ ] Doors only stock code knows: stay the game's; say so in the window's entry.
-- [ ] Off is off and live: `ns.Switch` (`Core.lua`), `m.stock` for the
+- [ ] Off is off and live: `ns.Switch` (`Core/WindowMenu.lua`), `m.stock` for the
       "Polestar" button above the stock frame, `reloadOff` if routing was
       stopped. Switching refused in combat.
 - [ ] Protected actions (cast, use, target slot): `ns.Overlay`
-      (`ns.Overlay`, `Core.lua`) secure button, out of combat (rules 4, 9).
+      (`ns.Overlay`, `Core/Doors.lua`) secure button, out of combat (rules 4, 9).
 - [ ] Combat: values may be secret (rule 3): read out of combat, guard with
       `issecretvalue`, no stock code writing into `W.Text` strings
       (`runStock` in `Character.lua`). Cooldowns via duration objects.

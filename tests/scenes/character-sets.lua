@@ -19,6 +19,41 @@ assert(stub.equippedSet == 7, "not equipped after the fight")
 stub.equippedSet = nil
 stub.RunScript(sf.rows[2], "OnDoubleClick")
 assert(stub.equippedSet == 7, "double-click")
+-- The chosen set's flyout edit goes into its save; another set, saved from its menu or by a New set's Replace, keeps out only its own slots.
+local menu
+local show = Polestar.Widgets.ShowMenu
+Polestar.Widgets.ShowMenu = function(a, items, o) menu = items; return show(a, items, o) end
+local slot = {}
+for _, c in ipairs({ PolestarUICharacter.psGear:GetChildren() }) do if c.psLabel then slot[c:GetID()] = c end end
+local function saveFromMenu(r)
+	r:Click("RightButton")
+	for _, it in ipairs(menu) do if it.text == "Save the gear worn now" then it.onClick() end end
+	PolestarModal.Box.Action:Click()
+end
+local function leaveOut(id)
+	stub.modified.SHOWITEMFLYOUT = true
+	stub.RunScript(slot[id], "OnEnter")
+	for _, w in ipairs({ PolestarUICharacterFlyout.Grid:GetChildren() }) do if w:IsShown() and w.psEntry.text == "Leave out of the set" then w:Click() end end
+	stub.modified.SHOWITEMFLYOUT = nil
+end
+sf.rows[1]:Click()
+leaveOut(1)
+saveFromMenu(sf.rows[1])
+assert(stub.savedSet == 3 and C_EquipmentSet.GetIgnoredSlots(3)[1], "the chosen set's edit not saved")
+saveFromMenu(sf.rows[2])
+assert(stub.savedSet == 7 and C_EquipmentSet.GetIgnoredSlots(7)[4] and not C_EquipmentSet.GetIgnoredSlots(7)[1], "another set took the chosen one's left-out slots")
+sf.rows[1]:Click()
+sf.New:Click()
+for _, c in ipairs({ PolestarModal.Box:GetChildren() }) do if rawget(c, "Field") then c.Field:SetText("Fishing") end end
+PolestarModal.Box.Action:Click()
+PolestarModal.Box.Action:Click()
+local out = C_EquipmentSet.GetIgnoredSlots(7)
+assert(out[4] and out[19] and not out[1], "Replace took the chosen set's left-out slots")
+Polestar.Widgets.ShowMenu = show
+-- The stock pane plays the equip sound on this event; ours would double it.
+SOUNDKIT.PUT_DOWN_SMALL_CHAIN = "chain"
+stub.fire("EQUIPMENT_SWAP_FINISHED", true, 3)
+for _, id in ipairs(stub.sounds) do assert(id ~= "chain", "the equip sound twice") end
 -- A new set: named, an icon picked, shirt and tabard left out.
 sf.New:Click()
 assert(PolestarModal:IsShown(), "no dialog")

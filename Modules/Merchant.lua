@@ -1,6 +1,6 @@
 -- The Merchant (docs/windows/merchant.md): the vendor's Buy and Buyback in a
 -- Polestar shell. The stock MerchantFrame ends the visit as it hides, so it is
--- never opened: ours takes the interaction (ns.Interaction, Core.lua).
+-- never opened: ours takes the interaction (ns.Interaction, Core/Doors.lua).
 -- Polestar's Vendor and Keep run on MERCHANT_SHOW with no frame; its Restock
 -- button hangs under MerchantFrame, so ours carries Restock in the footer.
 
@@ -361,12 +361,8 @@ local function build()
 	f.psEmpty:SetPoint("TOPLEFT", f.Body, "TOPLEFT", f.psPad, -24)
 	f:HookScript("OnReceiveDrag", sell)
 	f:HookScript("OnMouseUp", sell)
-	-- As the stock show and hide: the sounds, the filter reset, its dialogs gone.
-	f:HookScript("OnShow", function()
-		if ResetSetMerchantFilter then ResetSetMerchantFilter() end
-		f.Search:SetText("")
-		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
-	end)
+	-- As the stock show and hide: the sounds, its dialogs gone (the filter's reset is M.Show's).
+	f:HookScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) end)
 	f:HookScript("OnHide", function()
 		ns.CloseModal(asked)
 		if InRepairMode() then HideRepairCursor() end
@@ -551,10 +547,17 @@ local function sellJunk()
 	if MF.IsSellAllJunkEnabled and MF.IsSellAllJunkEnabled() and MF.GetNumJunkItems() > 0 then MF.SellAllJunkItems() end
 end
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() then paint() end end
+
 function M.Show()
 	sellJunk()
 	if not f then build() end
 	tab = "buy"
+	-- Before the rows are painted: the client's filter decides which ware an index is.
+	if ResetSetMerchantFilter then ResetSetMerchantFilter() end
+	query = ""
+	f.Search:SetText("")
 	paint()
 	f:Show()
 end
@@ -573,7 +576,7 @@ function M.Enable()
 	Polestar.On("POLESTAR_HIDDEN", changed)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return MerchantFrame and MerchantFrame:IsShown() and MerchantFrame end
 
 ns.Module("merchant", M)

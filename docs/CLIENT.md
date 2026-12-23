@@ -234,7 +234,7 @@ values, its execution was tainted, and the action bar call was blocked.
 
 **Rule:** never show or hide a stock window whose show/hide scripts touch
 secure frames (`PlayerSpellsFrame` does: action bars, micro buttons). Open
-ours from doors that run no stock code (`ns.Doors` in Core.lua): its keys as
+ours from doors that run no stock code (`ns.Doors` in Core/Doors.lua): its keys as
 override bindings to a button of ours (set out of combat), and a secure button
 of ours over its micro button, whose shift-click clicks the micro button from
 secure code for the stock window. Opening the stock window from our own code
@@ -263,7 +263,7 @@ row. A button that moves between rows on hover must stay on the pressed row
 from `OnMouseDown` until release, and drag the pressed row's spell. Otherwise
 a fast drag takes the next row's spell, or nothing.
 
-Both live in `ns.Overlay` (Core.lua), which the Spellbook rows and the
+Both live in `ns.Overlay` (Core/Doors.lua), which the Spellbook rows and the
 Character gear slots share: build any new hover button with it.
 
 **Caught by:** nothing automatic (the stub has no drag and drop); drag a spell
@@ -278,7 +278,7 @@ in combat, blamed on another addon (OpenMap) whose map toggle ran the game's
 `Enable()` of it was blocked whenever tainted code led there.
 
 **Rule:** never anchor a secure frame of ours to a Blizzard frame. Place it
-by position, relative to `UIParent`, out of combat (`ns.Doors` in Core.lua
+by position, relative to `UIParent`, out of combat (`ns.Doors` in Core/Doors.lua
 copies the micro button's rect each frame it changes).
 
 **Caught by:** the `talents` scene checks the overlay is not anchored to the
@@ -312,7 +312,7 @@ nothing anchored to it was placed or drawn. The stub placed it anyway.
 
 **Rule:** never anchor anything to a frame of size 0. To drop a shell's
 sidebar, anchor `f.Main` to the window itself, past the rail when there is
-one (`ns.Plain` in Core.lua).
+one (`ns.Plain` in Core/Shell.lua).
 
 **Caught by:** the `professions` scene checks the main column is anchored to
 the window.
@@ -359,7 +359,7 @@ and opens the stock map; never hide it after the game opened it from our code.
 The player's click on a secure button of ours that clicks its own close button
 (`WorldMapFrame.BorderFrame.CloseButton`; `WorldMapFrame.CloseButton` is set
 only for the gamepad) runs that as the game's code: the switch button does
-(Core.lua).
+(Core/WindowMenu.lua).
 
 **Exception, the map's head beside OpenMap** (`Addons/OpenMap.lua`,
 docs/addons.md "OpenMap"): on the stock map OpenMap shows, ours writes four

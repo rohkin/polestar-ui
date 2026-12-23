@@ -786,12 +786,14 @@ local function paintNode(b, config, n)
 	b.Rank:SetText(("%d/%d"):format(rank, max))
 	local state = rank >= max and "accent" or rank > 0 and "success" or nil
 	W.Color(b.Rank, state or "text")
+	-- The node is a well (ns.WellBorder: kept over a look switch's repaint);
+	-- the chip, a plain frame no look paints, takes its colour with the refresh.
 	if state then
 		local r, g, bl = Theme.Color(state)
-		ns.Crisp(Theme.Border(b, r, g, bl, 1))
+		ns.WellBorder(b, state, nil, nil, 1)
 		ns.Crisp(Theme.Border(b.Chip, r, g, bl, 1))
 	else
-		ns.Crisp(Theme.Border(b, Theme.Wash("border")))
+		ns.WellBorder(b)
 		ns.Crisp(Theme.Border(b.Chip, Theme.Wash("border")))
 	end
 	return match
@@ -1101,6 +1103,9 @@ function refresh()
 	W.ShellBody(f, h)
 end
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+M.Repaint = redraw
+
 function M.Show(key)
 	if not f then build() end
 	section = key or section
@@ -1125,23 +1130,30 @@ function M.Enable()
 		TOGGLELEGACYSYSTEM = function() M.Toggle() end,
 		TOGGLEACHIEVEMENT = function() M.Toggle("challenges") end,
 	}, LegacyMicroButton, function() M.Toggle() end)
-	Polestar.RegisterEvent("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", redraw)
-	Polestar.RegisterEvent("UPDATE_FACTION", redraw)
-	Polestar.RegisterEvent("PLAYER_ENTERING_WORLD", function() chal.stale = true; redraw() end)
-	for _, e in ipairs({ "ACHIEVEMENT_EARNED", "CRITERIA_UPDATE", "ACHIEVEMENT_SEARCH_UPDATED", "CONTENT_TRACKING_UPDATE",
-		"TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED" }) do
-		Polestar.RegisterEvent(e, redraw)
+	-- Events come in bursts: one redraw a frame.
+	local pending
+	local function changed()
+		if pending or not (f and f:IsShown()) then return end
+		pending = true
+		C_Timer.After(0, function() pending = nil; redraw() end)
 	end
+	Polestar.RegisterEvent("PLAYER_ENTERING_WORLD", function() chal.stale = true; changed() end)
+	for _, e in ipairs({ "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "UPDATE_FACTION", "ACHIEVEMENT_EARNED", "ACHIEVEMENT_SEARCH_UPDATED",
+		"CONTENT_TRACKING_UPDATE", "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED" }) do
+		Polestar.RegisterEvent(e, changed)
+	end
+	-- Only the challenges show criteria (their bars and tooltips).
+	Polestar.RegisterEvent("CRITERIA_UPDATE", function() if section == "challenges" then changed() end end)
 	-- A commit ends (applied or refused): the tree is open to changes again.
 	local function committed()
 		tree.committing = false
-		redraw()
+		changed()
 	end
 	Polestar.RegisterEvent("TRAIT_CONFIG_UPDATED", committed)
 	Polestar.RegisterEvent("CONFIG_COMMIT_FAILED", committed)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return LegacySystemFrame end
 
 ns.Module("legacy", M)

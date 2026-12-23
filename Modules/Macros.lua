@@ -15,17 +15,42 @@ local LOCKED = "Macros cannot change in combat."
 
 local f, p -- the window, the icon picker
 local tab, selected = "general", nil -- selected: the index in the tab
-local changed, pending -- the body typed and not saved; { index, text } saved when the fight ends
+local changed, pending -- the body typed and not saved; { index, text, macro } saved when the fight ends
+local shown -- the macro the lower half shows (remember)
 local M = {}
 
 local function maxes()
 	local c = Constants and Constants.MacroConsts
 	return c and c.MAX_ACCOUNT_MACROS or 120, c and c.MAX_CHARACTER_MACROS or 30
 end
-local function base() return tab == "character" and (maxes()) or 0 end
+local function base(t) return (t or tab) == "character" and (maxes()) or 0 end
 local function cap() local a, c = maxes(); return tab == "character" and c or a end
-local function count() local a, c = GetNumMacros(); return tab == "character" and c or a end
+local function count(t) local a, c = GetNumMacros(); return (t or tab) == "character" and c or a end
 local function actual(i) return base() + i end
+
+-- An index moves when macros are made, renamed or deleted, by another addon
+-- too: a macro is known by its name and body. `alone`: no other in its tab
+-- had that name, so the name is enough once its body changed.
+local function remember(i)
+	local name, _, body = GetMacroInfo(actual(i))
+	local m = { tab = tab, i = i, name = name, body = body, alone = true }
+	for k = 1, count() do if k ~= i and GetMacroInfo(actual(k)) == name then m.alone = false end end
+	return m
+end
+
+-- Its index in its tab now; nil once it is gone.
+local function find(m)
+	local same, named
+	for k = 1, count(m.tab) do
+		local name, _, body = GetMacroInfo(base(m.tab) + k)
+		if name == m.name then
+			if body ~= m.body then named = named or k
+			elseif k == m.i then return k
+			else same = same or k end
+		end
+	end
+	return same or m.alone and named or nil
+end
 
 -- The player's name, kept from out of combat (secret in it: docs/CLIENT.md, rule 3).
 local who
@@ -49,10 +74,13 @@ end
 -- combat, when the fight ends (EditMacro is refused in it).
 local function save()
 	if not (changed and selected) then return end
-	local i, text = actual(selected), f.psEdit:GetText() or ""
+	local text = f.psEdit:GetText() or ""
 	changed = nil
-	if InCombatLockdown() then pending = { i, text } return end
-	EditMacro(i, nil, nil, text)
+	if InCombatLockdown() then pending = { actual(selected), text, shown } return end
+	local i = find(shown)
+	if not i then return end
+	selected, shown.i, shown.body = i, i, text -- before the edit: it sends UPDATE_MACROS
+	EditMacro(actual(i), nil, nil, text)
 end
 
 -- A pickup for an action bar; none in combat, when no bar takes it.
@@ -133,7 +161,7 @@ local function paintIcons()
 			w:ClearAllPoints()
 			w:SetPoint("TOPLEFT", sf.Child, "TOPLEFT", ((i - 1) % cols) * step, -math.floor((i - 1) / cols) * step)
 			w.Icon:SetTexture(icon)
-			if icon == p.psIcon then ns.Crisp(Theme.Border(w, Theme.Color("accent"))) else ns.Crisp(Theme.Border(w, Theme.Wash("border"))) end
+			ns.WellBorder(w, icon == p.psIcon and "accent" or nil)
 		end
 	end
 end
@@ -181,7 +209,10 @@ local function okay()
 	if p.psMode == "new" then
 		i = CreateMacro(name, icon, nil, tab == "character")
 	else
-		i = EditMacro(actual(selected), name, icon)
+		i = find(shown)
+		if not i then return closePicker() end
+		shown.name = name -- before the edit: it sends UPDATE_MACROS
+		i = EditMacro(actual(i), name, icon)
 	end
 	local new = p.psMode == "new"
 	closePicker()
@@ -282,7 +313,7 @@ local function openPicker(mode)
 	end
 	p:Show()
 	-- Its width past the dock's room closes another docked window, never this
-	-- one (Core.lua layout: the picker makes Macros the newest); kept as a guard.
+	-- one (Core/Dock.lua layout: the picker makes Macros the newest); kept as a guard.
 	if not p:IsShown() then return end
 	W.ScrollTo(p.Scroll, 0)
 	choose(p.psIcon) -- sizes the grid first: a scroll is kept within it
@@ -355,7 +386,7 @@ local function paintGrid(n, total)
 		c.Name:SetText(c.psFree and "" or (name ~= "" and name or "(no name)"))
 		W.Color(c.Name, (i == selected and not c.psFree) and "text" or "textDim")
 		c:EnableMouse(not c.psFree)
-		if c.psFree then ns.Crisp(Theme.Border(c.Well, Theme.Wash("border"))) elseif i == selected then ns.Crisp(Theme.Border(c.Well, Theme.Color("accent"))) else ns.Crisp(Theme.Border(c.Well, Theme.Wash("border"))) end
+		ns.WellBorder(c.Well, (not c.psFree and i == selected) and "accent" or nil)
 		c:ClearAllPoints()
 		c:SetPoint("TOPLEFT", sf.Child, "TOPLEFT", ((i - 1) % cols) * (CELL + GAP), -math.floor((i - 1) / cols) * (CELL_H + GAP))
 		c:Show()
@@ -389,6 +420,7 @@ local function paintDetail(load)
 	local d = f.psDetail
 	d:SetShown(selected ~= nil)
 	if not selected then return end
+	shown = remember(selected)
 	local i = actual(selected)
 	local name, icon = GetMacroInfo(i)
 	f.psIcon.Icon:SetTexture(icon)
@@ -450,13 +482,14 @@ end
 -- The stock CONFIRM_DELETE_SELECTED_MACRO, in Polestar's dialog.
 function M.Delete()
 	if not selected or InCombatLockdown() then return end
-	local name = GetMacroInfo(actual(selected)) or ""
-	W.Modal({ title = ("Delete %s?"):format(name), text = CONFIRM_DELETE_MACRO or "Do you want to delete this macro?",
+	local m = shown
+	W.Modal({ title = ("Delete %s?"):format(m.name or ""), text = CONFIRM_DELETE_MACRO or "Do you want to delete this macro?",
 		action = DELETE or "Delete", danger = true, onAccept = function()
-			if not selected or InCombatLockdown() then return end
+			local i = find(m)
+			if not i or InCombatLockdown() then return end
 			closePicker()
-			DeleteMacro(actual(selected))
 			changed = nil
+			DeleteMacro(base(m.tab) + i)
 			M.Refresh(true)
 		end })
 end
@@ -572,6 +605,9 @@ local function build()
 end
 
 -- Opens on the general macros, as the stock OnShow.
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() then M.Refresh() end end
+
 function M.Show(key)
 	if not f then build() end
 	if f:IsShown() and not key then return end
@@ -579,10 +615,6 @@ function M.Show(key)
 	tab, selected, changed = key or "general", nil, nil
 	M.Refresh(true)
 	f:Show()
-end
-
-function M.Toggle()
-	if f and f:IsShown() then f:Hide() else M.Show() end
 end
 
 function M.Enable()
@@ -598,15 +630,31 @@ function M.Enable()
 	end)
 	player()
 	local function changedEv() if f and f:IsShown() then M.Refresh() end end
-	Polestar.RegisterEvent("UPDATE_MACROS", changedEv)
+	-- The selected macro where it now is (its typed body with it); gone, the
+	-- one in its place, as after our Delete.
+	Polestar.RegisterEvent("UPDATE_MACROS", function()
+		if not (f and f:IsShown()) then return end
+		local i = selected and find(shown)
+		local gone = selected and not i
+		if i then selected = i end
+		if gone then
+			changed = nil
+			if p and p.psMode == "edit" then closePicker() end
+		end
+		M.Refresh(gone)
+	end)
 	Polestar.RegisterEvent("PLAYER_REGEN_DISABLED", changedEv)
 	-- A body typed before the fight is saved after it.
 	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		player()
 		if pending then
-			local i, text = pending[1], pending[2]
+			local text, m = pending[2], pending[3]
 			pending = nil
-			EditMacro(i, nil, nil, text)
+			local i = find(m)
+			if i then
+				if shown and shown.tab == m.tab and shown.name == m.name and shown.body == m.body then shown.body = text end
+				EditMacro(base(m.tab) + i, nil, nil, text)
+			end
 		end
 		changedEv()
 	end)
@@ -632,7 +680,7 @@ function M.Enable()
 	end) end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return MacroFrame and MacroFrame:IsShown() and MacroFrame end
 
 ns.Module("macros", M)

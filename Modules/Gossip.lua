@@ -186,7 +186,7 @@ function M.Enable()
 	Polestar.RegisterEvent("QUEST_LOG_UPDATE", function() if f and f:IsShown() then refresh() end end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return GossipFrame and GossipFrame:IsShown() and GossipFrame end
 
 ns.Module("gossip", M)

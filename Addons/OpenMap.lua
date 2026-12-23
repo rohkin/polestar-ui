@@ -67,7 +67,7 @@ ns.AfterLogin(function()
 	local calm = setmetatable({}, weak) -- our texture -> the share of its palette alpha it is drawn at (the quest rows' ground)
 	local back, pending, dressed
 
-	-- The compact grid (ns.Compact, Core.lua): a 60 band over a 36 tab row, text
+	-- The compact grid (ns.Compact, Core/Shell.lua): a 60 band over a 36 tab row, text
 	-- PAD in from the window's edge. The game's head (TitleCanvasSpacerFrame,
 	-- Blizzard_WorldMap.lua) is 67 tall; ours makes it 96 (BAND + TABS).
 	local BAND, TABS = 60, 36

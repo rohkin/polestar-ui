@@ -27,3 +27,16 @@ assert(f.psProduct.Name:GetText() == "Mooncloth", "selection lost")
 stub.fire("TRADE_SKILL_CLOSE")
 assert(stub.closed == 1 and not f:IsShown(), "closed twice")
 stub.openTradeSkill()
+-- A spell's cooldown repaints the page's note, not the recipe list; a recipe ready again, the list too.
+local reads, ids, cd = 0, C_TradeSkillUI.GetFilteredRecipeIDs, C_TradeSkillUI.GetRecipeCooldown
+C_TradeSkillUI.GetFilteredRecipeIDs = function() reads = reads + 1; return ids() end
+C_TradeSkillUI.GetRecipeCooldown = function(id) if id == 18560 then return 3600 end end
+stub.fire("SPELL_UPDATE_COOLDOWN"); stub.advance(0)
+local note
+for _, fs in ipairs(f.psNotes) do if fs:IsShown() and tostring(fs:GetText()):find("Ready again", 1, true) then note = fs:GetText() end end
+assert(reads == 0 and note == "Ready again in " .. SecondsToTime(3600), "cooldown: " .. reads .. " list reads, " .. tostring(note))
+C_TradeSkillUI.GetRecipeCooldown = function() end
+stub.fire("SPELL_UPDATE_COOLDOWN"); stub.advance(0)
+assert(reads == 1, "the list not redrawn as the cooldown ended")
+C_TradeSkillUI.GetFilteredRecipeIDs, C_TradeSkillUI.GetRecipeCooldown = ids, cd
+stub.fire("TRADE_SKILL_LIST_UPDATE"); stub.advance(0)

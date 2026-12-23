@@ -32,7 +32,12 @@ Opened by the interaction manager (MailInfo), taken as above
   naming the price, or says the money is short (`COD_CONFIRMATION`,
   `COD_ALERT`); Delete asks only while items or money remain (`DELETE_MAIL`,
   `DELETE_MONEY`); closing a letter whose copy was taken and that holds
-  nothing more deletes it (not a pending sale's), as the stock `OnHide`.
+  nothing more deletes it (not a pending sale's), as the stock `OnHide`;
+  switching to another letter deletes none (`InboxFrame_OnClick`). An index
+  moves as letters come and go, so the Delete and COD dialogs and each step
+  of Take first check it still is the same letter (`letterAt`, `same`:
+  sender, subject, money, COD, items, days) and else do nothing. Both
+  dialogs close with the window.
   Outbid and cancelled auction letters are plain letters with money or items.
 - **Send:** To, Subject, Body (Tab walks them, Enter in To or Subject goes
   on). To completes names as the stock `SendMailNameEditBox`: the game's

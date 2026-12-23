@@ -10,9 +10,12 @@ const root = path.join(__dirname, "..");
 const args = process.argv.slice(2);
 const push = args.includes("--push");
 const dry = args.includes("--dry-run");
-const want = args.find((a) => !a.startsWith("--")) || "patch";
+const names = args.filter((a) => !a.startsWith("-"));
+const want = names[0] || "patch";
 const git = (c) => execSync("git " + c, { cwd: root, encoding: "utf8" }).trim();
 const fail = (m) => { console.error("release: " + m); process.exit(1); };
+const odd = args.filter((a) => a.startsWith("-") && a !== "--push" && a !== "--dry-run").concat(names.slice(1));
+if (odd.length) fail(`unknown argument "${odd.join(" ")}" (usage: release.js [version|patch|minor] [--push] [--dry-run])`);
 
 const tocFile = path.join(root, "PolestarUI.toc");
 const logFile = path.join(root, "CHANGELOG.md");
@@ -24,6 +27,8 @@ else if (want === "minor") next = [cur[0], cur[1] + 1, 0];
 else if (/^\d+\.\d+\.\d+$/.test(want)) next = want.split(".").map(Number);
 else fail(`bad version "${want}" (use x.y.z, patch or minor)`);
 const version = next.join(".");
+const d = next.map((n, i) => n - cur[i]).find((n) => n !== 0) || 0;
+if (d <= 0) fail(`${version} is not higher than the current ${cur.join(".")}`);
 const tag = "v" + version;
 
 if (git("status --porcelain")) fail("the working tree is not clean");
@@ -37,7 +42,7 @@ if (!/^\s*[-*] /m.test(m[1])) fail('"## Unreleased" has no entries');
 
 console.log(`Release ${version} (from ${cur.join(".")}), tag ${tag}`);
 console.log("Touches: PolestarUI.toc, CHANGELOG.md\n## " + version + "\n" + m[1].trimEnd() + "\n");
-const pushCmd = `git push origin main ${tag}`;
+const pushCmd = `git push --atomic origin main ${tag}`; // both or neither
 const notesFile = path.join(os.tmpdir(), `polestarui-notes-${version}.md`);
 const ghCmd = `gh release create ${tag} --title ${version} --notes-file "${notesFile}" --latest`;
 if (dry) { console.log("Dry run: nothing changed. Real run pushes with:\n  " + pushCmd + "\nthen creates the GitHub release with:\n  " + ghCmd); process.exit(0); }

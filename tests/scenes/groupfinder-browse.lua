@@ -69,6 +69,38 @@ pick("Reset")
 assert(stub.searched and table.concat(stub.searched.activityIDs, ",") == "11,12,14", "Reset did not search")
 stub.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 assert(act.Label:GetText() == "All Activities", "filter not reset")
+-- A redraw reads each result once; one that changed repaints its own row, the order kept.
+local get, reads = C_LFGList.GetSearchResultInfo, {}
+C_LFGList.GetSearchResultInfo = function(id) reads[id] = (reads[id] or 0) + 1; return get(id) end
+stub.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+for id = 1, 9 do assert(reads[id] == 1, ("result %d read %s times"):format(id, tostring(reads[id]))) end
+reads = {}
+stub.results[2].info.leaderName = "Aldric"
+stub.fire("LFG_LIST_SEARCH_RESULT_UPDATED", 2)
+assert(seen[2].r.psID == 2 and seen[2].r.Name:GetText() == "Aldric" and next(reads) == 2 and not next(reads, 2), "a changed result redrew more than its row, or not it")
+stub.results[2].info.leaderName = "Brannoc"
+seen[8].r:Click()
+assert(f.footerButtons.right[1]:IsEnabled(), "Hollin not selected")
+stub.results[7].info.isDelisted = true
+stub.fire("LFG_LIST_SEARCH_RESULT_UPDATED", 7)
+assert(seen[8].r.Sub:GetText() == "Delisted" and not seen[8].r.Sel:IsShown() and not f.footerButtons.right[1]:IsEnabled(), "a delisted selection kept")
+stub.results[7].info.isDelisted = nil
+C_LFGList.GetSearchResultInfo = get
+-- Chat messaging lockdown: the results' fields are secret. Every row still draws, none as one's own or delisted; no name, so no message, invite or report.
+stub.lockdown = true
+stub.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+for _, s in ipairs(seen) do
+	assert(s.r:IsShown() and s.r.Sub:GetText() == "" and s.r.Name:GetText() == "Unknown", "a secret row: " .. tostring(s.r.Name:GetText()) .. ", " .. tostring(s.r.Sub:GetText()))
+	stub.RunScript(s.r, "OnEnter")
+	stub.RunScript(s.r, "OnLeave")
+end
+seen[1].r:Click()
+assert(seen[1].r.Sel:IsShown() and not f.footerButtons.right[1]:IsEnabled() and f.footerButtons.right[1].psReason:find("hides", 1, true), "Send Message to a secret name")
+seen[1].r:Click("RightButton")
+for i = 2, 5 do assert(PolestarMenu.rows[i].psItem.disabled, "an action on a secret name") end
+Polestar.Widgets.HideMenu()
+stub.lockdown = false
+stub.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 -- Tooltip on Brannoc's group.
 stub.RunScript(seen[2].r, "OnEnter")
 local tip = table.concat(GameTooltip.lines, "/")

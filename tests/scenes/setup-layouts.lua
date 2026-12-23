@@ -23,10 +23,12 @@ asked.onAccept()
 local info = stub.savedLayouts
 assert(info and stub.reloaded, "not written, or no reload")
 assert(PolestarUIDB.setupStep == 2, "the next step not stored before the reload: " .. tostring(PolestarUIDB.setupStep))
-local l = info.layouts[#info.layouts]
+-- After the last account layout, before the character's, as the game's MakeNewLayout (the client keeps them so).
+assert(#info.layouts == 3 and info.layouts[1].layoutName == "Raid" and info.layouts[3].layoutName == "Mine", "not between the account's and the character's layouts")
+local l = info.layouts[2]
 assert(l.layoutName == "Polestar: UI" and l.layoutType == 1, "not an account layout: " .. tostring(l.layoutType))
--- Index after the 2 presets: Raid (1), Mine (2), ours (3).
-assert(info.activeLayout == 5 and stub.activeLayout == 5, "not made active: " .. tostring(stub.activeLayout))
+-- Index after the 2 presets: Raid (1), ours (2), Mine (3).
+assert(info.activeLayout == 4 and stub.activeLayout == 4, "not made active: " .. tostring(stub.activeLayout))
 local function sys(system, index)
 	for _, s in ipairs(l.systems) do if s.system == system and s.systemIndex == index then return s end end
 end

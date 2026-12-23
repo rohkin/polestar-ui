@@ -533,18 +533,25 @@ end
 -- hidden buffs' timer only re-deal buffs over buff buttons (temporary
 -- enchants come first), which changes nothing painted. The driver's
 -- OnUpdate is set by soon() and clears itself after one pass.
+local mine -- the player's buttons are due too
 local function flush(self)
 	self:SetScript("OnUpdate", nil)
+	local all = mine
+	mine = nil
 	-- The unit frames switched on or off, combat ended, auras no longer
 	-- secret: the game's target and focus auras veiled or given back.
 	veilRows()
 	-- A theme change while the container's buttons were out of reach.
 	if stale then redress() end
 	paintStack()
-	if not ns.Enabled(KEY) then return end
+	if not (all and ns.Enabled(KEY)) then return end
 	each(function(b, f) if b:IsVisible() then paint(b, f, true) end end)
 end
-local function soon() if driver then driver:SetScript("OnUpdate", flush) end end
+local function soonVeil() if driver then driver:SetScript("OnUpdate", flush) end end
+local function soon()
+	mine = true
+	soonVeil()
+end
 
 local EVENTS = { "UNIT_AURA", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
 	"WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_ENTERING_WORLD",
@@ -679,9 +686,9 @@ function M.Enable()
 		-- Combat starting: the fallback row's veil lifts now, while it still may (the container's holds).
 		if event == "PLAYER_REGEN_DISABLED" then fighting = true; veilRows() elseif event == "PLAYER_REGEN_ENABLED" then fighting = false end
 		if event == "UNIT_AURA" then paintRows(unit, event) else paintRows(nil, event) end
-		-- Only the units painted here: the player's (or vehicle's) buttons and the target's and focus's veil (auras
-		-- turned secret with no event of its own); a raid's or the nameplates' UNIT_AURA would repaint every frame.
-		if event ~= "UNIT_AURA" or unit == "player" or unit == "vehicle" or unit == "target" or unit == "focus" then soon() end
+		-- Only the units painted here: the player's (or vehicle's) buttons; for the target and focus their veil alone
+		-- (auras turned secret with no event of its own); a raid's or the nameplates' UNIT_AURA would repaint every frame.
+		if event ~= "UNIT_AURA" or unit == "player" or unit == "vehicle" then soon() elseif unit == "target" or unit == "focus" then soonVeil() end
 	end)
 	EventRegistry:RegisterCallback("EditMode.Enter", soon, M)
 	EventRegistry:RegisterCallback("EditMode.Exit", soon, M)

@@ -351,6 +351,9 @@ local function refresh()
 	W.ShellBody(f, y)
 end
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() then refresh() end end
+
 function M.Show()
 	if not f then build() end
 	refresh()
@@ -379,7 +382,7 @@ function M.Enable()
 	Polestar.RegisterEvent("TRADE_SKILL_SHOW", function() if f then f:Hide() end end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return ProfessionsFrame and ProfessionsFrame.BookPage and ProfessionsFrame.BookPage:IsShown() and ProfessionsFrame end
 
 ns.Module("professions", M)

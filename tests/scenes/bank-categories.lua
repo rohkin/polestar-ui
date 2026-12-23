@@ -53,6 +53,27 @@ assert(not heads.weapon:IsShown() and well(6, 7):IsShown() and well(6, 1):GetAlp
 PolestarUIDB.bags.view = "categories"
 PolestarUI.BagsRefresh()
 assert(heads.weapon:IsShown(), "categories did not come back")
+-- The free entry's tooltip stays its own under the secure overlay.
+local entry
+for _, w in ipairs({ f.psGrid:GetChildren() }) do if w.psFreeShown then entry = w end end
+stub.RunScript(entry, "OnEnter")
+stub.RunScript(PolestarUIBankSlot, "OnEnter")
+assert(GameTooltip.lines and GameTooltip.lines[1] == entry.psFreeCount .. " free", "the empty slot's tooltip over the free entry's")
+stub.RunScript(PolestarUIBankSlot, "OnLeave")
+stub.RunScript(entry, "OnLeave")
+-- The free entry in the second bag, then that bag gone and the first full: its words go too.
+local tabs, first = stub.bankTabs[0], stub.bankTabs[0][1].items
+local full = {}
+for i = 1, 28 do full[i] = first[i] or { 134400, 1, 20, false, "Linen Cloth" } end
+tabs[1].items = full
+stub.fire("BAG_CONTAINER_UPDATE")
+for _, w in ipairs({ f.psGrid:GetChildren() }) do if w.psFreeShown then entry = w end end
+assert(entry.psBag == 7 and entry.psFreeText:IsShown(), "no free entry in the second bag")
+local second = table.remove(tabs, 2)
+stub.fire("BAG_CONTAINER_UPDATE")
+assert(not entry.psFreeText:IsShown() and not entry.psFreeShown, "the free words outlived their slot")
+tabs[1].items, tabs[2] = first, second
+stub.fire("BAG_CONTAINER_UPDATE")
 -- A heading's click folds its group.
 stub.RunScript(heads.armor, "OnMouseUp", "LeftButton")
 assert(PolestarUIDB.bags.collapsed.armor and not well(6, 2):IsShown() and heads.armor:IsShown(), "Armor not folded")

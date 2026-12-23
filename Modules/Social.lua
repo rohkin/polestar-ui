@@ -180,6 +180,15 @@ local function bnTip(i, a, g, id)
 	end
 end
 
+-- A Battle.net friend's texts, each as last read clean (keep), under the keys
+-- friends() and bnTip read them back by.
+local function keepNames(a)
+	local g, id = a.gameAccountInfo or {}, a.bnetAccountID
+	keep("bn" .. id, a.accountName); keep("bnc" .. id, g.characterName)
+	keep("bnz" .. id, g.areaName); keep("bnr" .. id, g.richPresence)
+	keep("bnn" .. id, a.note); keep("bnm" .. id, a.customMessage)
+end
+
 -- The friends list as the stock one orders it (FriendsList_Update): Battle.net
 -- favorites, then online Battle.net and WoW friends, then offline ones; the
 -- client already lists each kind online first, favorites first.
@@ -212,7 +221,7 @@ local function friends()
 			local g, id = a.gameAccountInfo or {}, a.bnetAccountID
 			local name = keep("bn" .. id, a.accountName) or a.battleTag or ""
 			local char = keep("bnc" .. id, g.characterName)
-			keep("bnn" .. id, a.note); keep("bnm" .. id, a.customMessage) -- read out of combat for the tooltip
+			keepNames(a) -- the note and broadcast too, for the tooltip in combat
 			-- Who they play at the left, where they are (or were last) in the column.
 			local sub, where
 			if not g.isOnline then
@@ -1111,7 +1120,7 @@ local function build()
 	f = ns.Shell(NAME, { width = 580, height = 560 + STRIP, searchPlaceholder = "Search",
 		onSearch = function(text)
 			query = (text or ""):lower()
-			if f:IsShown() then M.Show() end
+			M.Repaint() -- not M.Show: a page's notice comes as it opens, not per keystroke
 		end })
 	ns.Dock(f)
 	ns.WindowMenu(f, "social", optionsItems)
@@ -1222,9 +1231,8 @@ local function refresh()
 	f.psFilter.psTip = not filtered and "Search" or n > 0 and ("Search and filter (%d on)"):format(n) or "Search and filter"
 	-- Nothing to search: an empty list, or the raid's groups (the search reaches the lockouts only).
 	local nothing = page == "raid" and (not raidInfo or #raidLocks() == 0) or page ~= "raid" and #lists[page] == 0
-	if nothing and n == 0 and query == "" then
-		ns.SetEnabled(f.psFilter, false, page == "raid" and not raidInfo and "The search does not reach the raid's groups." or "Nothing to search or filter.")
-	end
+	ns.SetEnabled(f.psFilter, not (nothing and n == 0 and query == ""),
+		page == "raid" and not raidInfo and "The search does not reach the raid's groups." or "Nothing to search or filter.")
 	st.Label:SetText(BNConnected() and battleTag() or "Battle.net offline")
 	st:SetEnabled(BNConnected())
 	st.Arrow:SetShown(BNConnected())
@@ -1304,6 +1312,9 @@ local function refresh()
 	W.ShellBody(f, h)
 end
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() then refresh() end end
+
 function M.Show(key)
 	if not f then build() end
 	page = key or page
@@ -1339,13 +1350,16 @@ function M.Enable()
 	-- has the names last read clean.
 	local function bnet()
 		if f and f:IsShown() then return refresh() end
-		friends()
+		for i = 1, (BNGetNumFriends()) do
+			local a = C_BattleNet.GetFriendAccountInfo(i)
+			if a then keepNames(a) end
+		end
 		ns.PlayerText(ns.UnitFullName)
 	end
 	for _, ev in ipairs({ "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_LIST_SIZE_CHANGED", "BN_CONNECTED" }) do Polestar.RegisterEvent(ev, bnet) end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 -- In game the Social UI (SocialUIFrame) stands in for FriendsFrame (ToggleFriendsFrame).
 function M.stock()
 	for _, fr in ipairs({ SocialUIFrame or false, FriendsFrame or false }) do

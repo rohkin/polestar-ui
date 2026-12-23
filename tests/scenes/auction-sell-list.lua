@@ -28,6 +28,17 @@ assert(#r == 3 and stub.sellQuery.key.itemID == 6975 and tostring(r[1].Line:GetT
 assert(coins(s.Total) == "180", "not the best buyout")
 r[3]:Click()
 assert(coins(s.Total) == "200", "the clicked listing's price not taken")
+-- Near the end the next page is asked for, an item's and a commodity's.
+local function nextPage(lists, id, row)
+	stub.moreListings[id] = { row }
+	stub.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+	stub.advance(0)
+	assert(#rows() == 4, "the next page of " .. id .. " not asked for on Sell")
+	table.remove(lists[id])
+	stub.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id })
+	stub.advance(0)
+end
+nextPage(stub.itemList, 6975, { 950, 2500000, nil, 3 })
 -- Sortable: Bid first asks again.
 local bidHead
 for _, h in ipairs({ f.psFixed:GetChildren() }) do if rawget(h, "Arrow") and h:IsShown() and tostring(h.Text:GetText()) == "Bid" then bidHead = h end end
@@ -40,6 +51,8 @@ stub.holdItem(2589)
 s.Well:Click("LeftButton")
 r = rows()
 assert(#r == 3 and tostring(r[3].Cells[2].Text:GetText()) == "50", "the commodity's listings")
+nextPage(stub.commodity, 2589, { 900, 20, 0 })
+r = rows()
 r[2]:Click()
 local silver = ({ s.Price:GetChildren() })[2]
 local copper = ({ s.Price:GetChildren() })[3]

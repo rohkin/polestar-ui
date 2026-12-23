@@ -47,6 +47,16 @@ assert(not named("Silk Cloth"), "the oldest did not leave")
 stub.advance(5.1)
 assert(#shown() == 0 and not F:IsShown(), "rows outlived their time")
 
+-- Rows let go under the mouse run their OnLeave as they hide (the client's): no timer stays on a pooled row.
+stub.lootLine("You receive loot: " .. stub.lootLink(4306) .. ".")
+local old, over = named("Silk Cloth"), true
+old:HookScript("OnHide", function(self) if over then stub.RunScript(self, "OnLeave") end end)
+stub.RunScript(old, "OnEnter")
+PolestarUI.Switch("lootfeed", false, true)
+assert(not old:IsShown() and not old.timer, "a timer on a pooled row")
+over = false
+PolestarUI.Switch("lootfeed", true, true)
+
 -- Hover holds every row; after the mouse leaves they stay at least 1.5 s.
 stub.lootLine("You receive loot: " .. stub.lootLink(4306) .. "x3.")
 stub.moneyLine("You loot 3 Silver, 25 Copper")

@@ -42,8 +42,11 @@ function processRun(root, sv, dry) {
 		return m && { name, ext: m[7].toLowerCase(), t: new Date(2000 + +m[3], m[1] - 1, +m[2], +m[4], +m[5], +m[6]).getTime() / 1000 };
 	}).filter(Boolean);
 
+	const shots = entries.filter((e) => !e.failed);
+	const pick = pair(shots, files, str('stamp') === 'capture' ? [0, 1] : [-2, 0]);
 	const dir = path.join(OUT, run), latest = path.join(OUT, 'latest');
-	if (!dry) {
+	// The old pictures go only once there are new ones to write.
+	if (!dry && pick.some(Boolean)) {
 		for (const d of [dir, latest]) {
 			fs.mkdirSync(d, { recursive: true });
 			for (const f of fs.readdirSync(d)) if (IMG.test(f)) fs.unlinkSync(path.join(d, f));
@@ -51,8 +54,6 @@ function processRun(root, sv, dry) {
 		fs.writeFileSync(path.join(latest, 'run.txt'), `${run}\n${str('info') || ''}\n`);
 	}
 	for (const e of entries) if (e.failed) say(`  failed in game: ${e.label}`);
-	const shots = entries.filter((e) => !e.failed);
-	const pick = pair(shots, files, str('stamp') === 'capture' ? [0, 1] : [-2, 0]);
 	const written = [];
 	for (const [k, e] of shots.entries()) {
 		const best = pick[k];
@@ -111,7 +112,7 @@ function main(argv) {
 		if (!r) { console.error(`${sv} lists no shots.`); return 1; }
 		say(`Manifest: ${sv}${r.info ? `\n  ${r.info}` : ''}`);
 		for (const f of r.written) say(`  ${dry ? 'would write' : 'wrote'} ${f}`);
-		if (!dry) { const s = readState(); if (!s.done.includes(r.run)) s.done.push(r.run); fs.writeFileSync(STATE, JSON.stringify(s, null, 1)); }
+		if (!dry) { const s = readState(); if (!s.done.includes(r.run)) s.done.push(r.run); fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(s, null, 1)); }
 		say(`SHOTS ${r.written.length} files -> ${path.relative(path.resolve(__dirname, '..'), r.dir).replace(/\\/g, '/')}/`);
 		return r.missing ? 1 : 0;
 	}

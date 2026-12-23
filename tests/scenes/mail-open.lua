@@ -85,6 +85,46 @@ f.psInbox:GetChildren():Click()
 stub.fire("CLOSE_INBOX_ITEM", 1)
 assert(not L:IsShown(), "the flyout stayed")
 
+-- Letters come and go under an index: every dialog and the take loop act on the letter asked about, or not at all.
+local kept, purse2 = stub.inbox, stub.money
+local function mail(sender, money, cod, items, created)
+	return { nil, 134939, sender, "Hello", money, cod, 20, false, false, true, "", items or {}, textCreated = created }
+end
+local function inbox(...) stub.inbox = { ... }; stub.fire("MAIL_INBOX_UPDATE") end
+local function silk() return stub.mailItem("Silk Cloth", 4306, 132905, 20, 1) end
+local gone, took = #stub.deleted, #stub.taken
+inbox(mail("Jaina", 100, 0), mail("Anduin", 200, 0))
+rows[1]:Click()
+L.Discard:Click()
+table.insert(stub.inbox, 1, mail("Arthas", 0, 0, { silk() }))
+PolestarModal.Box.Action:Click()
+assert(#stub.deleted == gone, "deleted another letter than the one asked about")
+inbox(mail("Jaina", 0, 500, { silk() }), mail("Anduin", 0, 0))
+rows[1]:Click()
+L.Take:Click()
+stub.inbox[1] = mail("Jaina", 0, 90000, { silk() })
+PolestarModal.Box.Action:Click()
+assert(#stub.taken == took and stub.money == purse2, "paid another price than the one shown")
+inbox(mail("Jaina", 0, 0, { silk(), silk() }), mail("Anduin", 0, 0))
+rows[1]:Click()
+L.Take:Click()
+assert(#stub.taken == took + 1, "the first item not taken")
+inbox(mail("Arthas", 0, 700, { silk() }), stub.inbox[1], stub.inbox[2])
+assert(#stub.taken == took + 1 and stub.money == purse2, "the loop went on into another letter")
+-- Switching letters deletes none (only closing does, as stock): the one clicked opens.
+inbox(mail("Jaina", 0, 0, nil, true), mail("Anduin", 0, 0), mail("Arthas", 0, 0))
+rows[1]:Click()
+rows[2]:Click()
+assert(#stub.deleted == gone and tostring(L.Sender:GetText()) == "Anduin" and not stub.inbox[3][8], "a switch deleted a letter, or opened another")
+-- The window's dialog goes with it.
+inbox(mail("Jaina", 100, 0))
+rows[1]:Click()
+L.Discard:Click()
+f:Hide()
+assert(not PolestarModal:IsShown(), "our dialog outlived the window")
+stub.interact(T.MailInfo)
+inbox(unpack(kept))
+
 -- For the picture: a fresh COD letter, open.
 stub.inbox[1] = { 132940, 134939, "Garrosh", "The axe, as agreed", 0, 250000, 0.4, false, false, false,
 	"Pay up first. The axe is yours once the gold is mine; it cuts through anything Ashenvale grows.",

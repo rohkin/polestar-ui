@@ -135,7 +135,8 @@ function M.Option(k)
 end
 local opt = M.Option
 
-local function clean(v) if issecretvalue and issecretvalue(v) then return nil end return v end
+local clean = ns.Clean
+local function inCombat() return UnitAffectingCombat("player") and true or false end
 
 -- Each window's state (type, session, shown, lock, interaction, minimized,
 -- size): PolestarUIDB.damagemeter.windows[i], account-wide (the game keeps
@@ -734,14 +735,16 @@ function refreshFlyout(w)
 	end
 	local guid, creature = s.sourceGUID, s.sourceCreatureID
 	local session
-	-- A secret GUID is taken only from the game's own code: the breakdown of
-	-- a player waits for the fight's end (refreshed then, its row's index
-	-- giving the GUID again).
-	if not ((guid ~= nil and not clean(guid)) or (creature ~= nil and not clean(creature))) then
+	-- In combat every field of it is secret (names and flags fillSpell reads),
+	-- one opened before the fight too, and a secret GUID is taken only from
+	-- the game's own code: it waits for the fight's end (refreshed then, its
+	-- row giving the GUID again).
+	if not inCombat() and not ((guid ~= nil and not clean(guid)) or (creature ~= nil and not clean(creature))) then
 		local d = w.data
 		if d.sessionType then session = C_DamageMeter.GetCombatSessionSourceFromType(d.sessionType, d.type, guid, creature)
 		elseif d.sessionID then session = C_DamageMeter.GetCombatSessionSourceFromID(d.sessionID, d.type, guid, creature) end
 	end
+	if session and session.maxAmount ~= nil and not clean(session.maxAmount) then session = nil end -- still secret
 	local spells = session and session.combatSpells or {}
 	f.note:SetShown(not session)
 	f.note:SetText(not session and "The breakdown shows once the fight is over." or "")
@@ -755,6 +758,12 @@ function refreshFlyout(w)
 	paintThumb(l, count, shown)
 end
 
+local function flyoutTitle(f, src)
+	f.title:SetFormattedText("%s", src.name)
+	local file = src.classFilename
+	if type(file) == "string" and file ~= "" then f.title:SetTextColor(Theme.ClassColor(file)) else f.title:SetTextColor(Theme.Color("text")) end
+end
+
 local function showFlyout(w, src, index, sticky)
 	-- A death: the game's death recap (as its meter does).
 	local recap = clean(src.deathRecapID)
@@ -765,9 +774,7 @@ local function showFlyout(w, src, index, sticky)
 	local f = flyout(w)
 	f.source, f.index, f.sticky = src, index, sticky and true or false
 	f.close:SetShown(f.sticky)
-	f.title:SetFormattedText("%s", src.name)
-	local file = src.classFilename
-	if type(file) == "string" and file ~= "" then f.title:SetTextColor(Theme.ClassColor(file)) else f.title:SetTextColor(Theme.Color("text")) end
+	flyoutTitle(f, src)
 	f.list.offset = 0
 	placeFlyout(w, f)
 	f:Show()
@@ -947,8 +954,6 @@ end
 -- The session timer (the game's ShouldDisplaySessionTimer): a past fight
 -- its length; Current and Overall the session's running length while in
 -- combat (GetSessionDurationSeconds: clean in combat, seen in game), else none.
-local function inCombat() return UnitAffectingCombat("player") and true or false end
-
 local function durationOf(w)
 	local d = w.data
 	if not d.sessionType or d.sessionType == S.Expired then
@@ -1004,11 +1009,22 @@ function refresh(w)
 	paintThumb(l, count, shown)
 	-- No rows: one muted line (the count is the list's length, clean in combat).
 	w.notActive:SetText(count == 0 and (EMPTY[d.type] or "Nothing yet") or "")
-	-- The breakdown follows its source (its index gives the GUID again once clean).
+	-- The breakdown follows its source: once clean, its row gives the GUID again
+	-- (yours by its flag; another's by its index, now maybe another player's: the title says whose).
 	local f = w.fly
 	if f and f:IsShown() and f.source and f.index then
-		local s = sources[f.index]
-		if s and clean(s.sourceGUID) ~= nil and f.source.sourceGUID ~= nil and not clean(f.source.sourceGUID) then f.source = s end
+		if f.source.sourceGUID ~= nil and not clean(f.source.sourceGUID) then
+			local i = f.index
+			if f.source.isLocalPlayer then
+				i = nil
+				for k, s in ipairs(sources) do if s.isLocalPlayer then i = k break end end
+			end
+			local s = i and sources[i]
+			if s and clean(s.sourceGUID) ~= nil then
+				f.source, f.index = s, i
+				flyoutTitle(f, s)
+			end
+		end
 		refreshFlyout(w)
 	end
 end

@@ -212,7 +212,7 @@ local function paintBase(r, o)
 	else r.Name:SetPoint("RIGHT", r, "RIGHT", -SIDE, o.sub and 7 or o.new and 7 or 0) end
 	r.Sub:SetPoint("RIGHT", r.Faction, "LEFT", -6, -8)
 	r.Well.Icon:SetAlpha(o.receding and 0.5 or 1)
-	if o.active then local cr, cg, cb = Theme.Color("accent"); ns.Crisp(Theme.Border(r.Well, cr, cg, cb, 1)) end
+	if o.active then ns.WellBorder(r.Well, "accent", nil, nil, 1) end
 end
 
 -- A row as the stock list shows it: usable in full, collected but unusable
@@ -1265,7 +1265,7 @@ local function paintSlots()
 			b.psLift:SetAlpha(0.3)
 		end
 		b.psLift:SetShown(loc ~= slotSel)
-		if loc == slotSel then local r, g, bl = Theme.Color("accent"); ns.Crisp(Theme.Border(b, r, g, bl, 1)) end
+		if loc == slotSel then ns.WellBorder(b, "accent", nil, nil, 1) end
 	end
 	local weapon = category and select(2, C_TransmogCollection.GetCategoryInfo(category))
 	looks.Weapon:SetShown(weapon and true or false)
@@ -1301,11 +1301,11 @@ local function paintLook(t, v)
 	end
 	m:SetDesaturation(v.canDisplayOnPlayer and 0 or 1)
 	if not v.isCollected then
-		ns.Crisp(Theme.Border(t, Theme.Color("textMuted")))
+		ns.WellBorder(t, "textMuted")
 	elseif not v.isUsable then
-		local r, g, b = Theme.Color("danger"); ns.Crisp(Theme.Border(t, r, g, b, 1))
+		ns.WellBorder(t, "danger", nil, nil, 1)
 	else
-		ns.Crisp(Theme.Border(t, Theme.Wash("border")))
+		ns.WellBorder(t)
 	end
 	t.Star:SetShown(v.isFavorite and true or false)
 	local new = C_TransmogCollection.IsNewAppearance(v.visualID)
@@ -2053,6 +2053,9 @@ local function pick(key)
 	return "mounts"
 end
 
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+M.Repaint = redraw
+
 function M.Show(key)
 	if not f then build() end
 	key = pick(key)
@@ -2145,7 +2148,7 @@ function M.Enable()
 	end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return CollectionsJournal and CollectionsJournal:IsShown() and CollectionsJournal end
 
 ns.Module("collections", M)

@@ -1,6 +1,6 @@
 -- The Bank (docs/windows/bank.md): the banker's Character and Warband banks in
 -- a Polestar shell. The stock BankFrame ends the bank as it hides, so it is
--- never opened: ours takes the interaction (ns.Interaction, Core.lua).
+-- never opened: ours takes the interaction (ns.Interaction, Core/Doors.lua).
 -- Forever's stock bank (Camelot's BankFrame.lua) is a bank of bags
 -- (C_Bank.ShouldUsePlayerBagsInBank): each bank shows every bought bag's slots
 -- in one grid, with a strip of its bag slots to put bags in and buy. A client
@@ -40,7 +40,13 @@ end
 
 local function enter(w)
 	GameTooltip:SetOwner(w, "ANCHOR_RIGHT")
-	GameTooltip:SetBagItem(w.psBag, w.psSlot)
+	if w.psFreeShown then -- the free entry (paintFree): the slot under it is only its first
+		GameTooltip:SetText(("%d free"):format(w.psFreeCount or 0))
+		GameTooltip:AddLine(w.psType == ACCT and "Free slots in the Warband bank." or "Free slots in the bank.", nil, nil, nil, true)
+		ns.TooltipHint("Drop an item here to put it in.")
+	else
+		GameTooltip:SetBagItem(w.psBag, w.psSlot)
+	end
 	GameTooltip:Show()
 end
 
@@ -394,10 +400,12 @@ local function build()
 	f:SetWidth(WIDTH)
 	f:SetHeight(TOP + GAP + FOOT)
 	f.psPad = PAD
+	-- The title a game-art look writes in its title bar (ns.WindowTitle), set before the first paint.
+	f.psTitle = "Bank"
 	Theme.Skin(f, "window")
 	M.psFrame = f
 	-- On the Menu scale, as our shells.
-	local function scale() f:SetScale(W.ScaleSetting("ui.menuScale") * W.SETTINGS_SCALE_BASE) end
+	local function scale() f:SetScale(ns.MenuScale()) end
 	scale()
 	Polestar.On("SETTING_CHANGED", function(path)
 		if path == "ui.menuScale" or path == "" or path == "ui" then scale(); ns.Relayout() end
@@ -648,14 +656,7 @@ local function paintFree(w, n)
 		w.psFreeWord = W.Text(t, "label", "textMuted")
 		w.psFreeWord:SetPoint("LEFT", w.psFreeN, "RIGHT", 4, 0)
 		w.psFreeWord:SetText("slots")
-		w:HookScript("OnEnter", function(self)
-			if not self.psFreeShown then return end
-			W.Color(self.psFreeWord, "text")
-			GameTooltip:SetText(("%d free"):format(self.psFreeCount or 0))
-			GameTooltip:AddLine(cur.t == ACCT and "Free slots in the Warband bank." or "Free slots in the bank.", nil, nil, nil, true)
-			ns.TooltipHint("Drop an item here to put it in.")
-			GameTooltip:Show()
-		end)
+		w:HookScript("OnEnter", function(self) if self.psFreeShown then W.Color(self.psFreeWord, "text") end end)
 		w:HookScript("OnLeave", function(self) W.Color(self.psFreeWord, "textMuted") end)
 	end
 	local t = w.psFreeText
@@ -738,11 +739,6 @@ end
 
 local function hideCats()
 	for _, head in pairs(heads) do head:Hide() end
-	for _, r in pairs(at) do
-		for _, w in pairs(r) do
-			if w.psFreeShown then w.psFreeShown = nil; w.psFreeText:Hide(); paintSearch(w, w.psIt) end
-		end
-	end
 end
 
 -- The grid's shape: the normal 11 columns of 36 while the screen holds them;
@@ -808,6 +804,11 @@ function paint()
 	local wells, k, free = grid.Layout(total), 0, 0
 	local cats = catView() and total > 0
 	cur.cats = cats
+	-- The last free entry goes, its words too: they are on the grid, and its
+	-- well may be past the slots laid out now.
+	for _, r in pairs(at) do
+		for _, w in pairs(r) do if w.psFreeShown then w.psFreeShown = nil; w.psFreeText:Hide() end end
+	end
 	at = {}
 	for _, id in ipairs(containers) do
 		at[id] = {}
@@ -950,6 +951,11 @@ function M.Enable()
 			later()
 		end
 	end)
+	-- An item a group's rule could not judge until the client loaded it.
+	ns.BagCategories.OnLoaded(function(bags)
+		if not (f and f:IsShown() and cur.cats) then return end
+		for bag in pairs(bags) do if at[bag] then return paint() end end
+	end)
 	on("PLAYERBANKSLOTS_CHANGED", later)
 	on("PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", later)
 	on("ITEM_LOCK_CHANGED", function(bag, slot)
@@ -968,7 +974,7 @@ function M.Enable()
 	end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return BankFrame and BankFrame:IsShown() and BankFrame end
 
 ns.Module("bank", M)

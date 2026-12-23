@@ -7,7 +7,7 @@ Training?, Talents Forever). Every such file:
 - loads after every module (the end of `PolestarUI.toc`) and never names its
   addon in `## OptionalDeps`: we do not suggest installing those addons
   alongside ours. It wraps its whole body in `ns.AfterLogin(function() ... end)`
-  (Core.lua; runs at PLAYER_LOGIN before the modules are enabled), so its
+  (Core/Modules.lua; runs at PLAYER_LOGIN before the modules are enabled), so its
   addon's globals and saved variables are there whatever the load order;
 - returns at once when the addon (or the API it uses) is not there: no
   module, no `/pui` entry, no tab or button; every scene without the addon's

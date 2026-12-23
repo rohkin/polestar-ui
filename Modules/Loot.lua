@@ -19,7 +19,8 @@ local secret = issecretvalue or function() return false end
 
 local f
 local rows, cleared = {}, {}
-local picked -- the row last clicked, for master loot's menu (the stock LootFrame.selectedSlot)
+local picked -- the slot last clicked, for master loot's menu (the stock LootFrame.selectedSlot)
+local asked -- our confirm, closed with the window
 local ended -- the game closed the loot: hiding ours must not close it again
 local sample -- shown as a sample while Move frames is open: no loot behind it
 local M = { reloadOff = true }
@@ -53,27 +54,32 @@ end
 local function click(r)
 	if sample then return end
 	if IsModifiedClick() then return HandleModifiedItemClick(ns.Clean(GetLootSlotLink(r.psSlot))) end
-	picked = r
+	picked = r.psSlot
 	LootSlot(r.psSlot)
 end
 
 -- Master loot (GroupLootFrame_OnLoad's menu, the gamepad one with the
 -- candidates in it): Assign Loot, by class in a raid, and Request Roll. An
 -- item of the threshold quality or better asks first (CONFIRM_LOOT_DISTRIBUTION).
-local function give(slot, p)
+-- `live()`: the loot asked about is still open with the item in it.
+local function give(slot, p, live)
+	if not live() then return end
 	local _, name, _, _, q = GetLootSlotInfo(slot)
 	name, q = ns.Clean(name), ns.Clean(q)
 	local min = Constants and Constants.LootConsts and Constants.LootConsts.MasterLootQualityThreshold or 2
 	if not (q and q >= min) then return GiveMasterLoot(slot, p.index) end
 	local col = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
 	local item = col and col.hex and (col.hex .. (name or "") .. "|r") or name or ""
-	W.Modal({ title = MASTER_LOOTER or "Master Looter", text = (CONFIRM_LOOT_DISTRIBUTION or "You wish to assign %s to %s. Is this correct?"):format(item, p.name),
-		action = YES or "Yes", onAccept = function() GiveMasterLoot(slot, p.index) end })
+	asked = { title = MASTER_LOOTER or "Master Looter", text = (CONFIRM_LOOT_DISTRIBUTION or "You wish to assign %s to %s. Is this correct?"):format(item, p.name),
+		action = YES or "Yes", onAccept = function() if live() then GiveMasterLoot(slot, p.index) end end }
+	W.Modal(asked)
 end
 local function masterMenu()
-	local r = picked
-	if not (r and r:IsShown() and f:IsShown()) then return end
-	local slot, players = r.psSlot, {}
+	local slot, loot, players = picked, cleared, {}
+	local r -- the row the slot is on now: one cleared above it moved it up
+	for _, x in ipairs(rows) do if slot and x:IsShown() and x.psSlot == slot then r = x end end
+	if not (r and f:IsShown()) then return end
+	local function live() return loot == cleared and not loot[slot] end -- `cleared` is a new table per loot
 	for i = 1, MAX_RAID_MEMBERS or 40 do
 		local name, class, className = GetMasterLootCandidate(slot, i)
 		if name then players[#players + 1] = { index = i, name = name, class = class or "", className = className } end
@@ -89,9 +95,9 @@ local function masterMenu()
 				class = p.class
 				list = assign:CreateButton(ns.ClassText(p.className, p.class), function() end)
 			end
-			list:CreateButton(ns.ClassText(p.className, p.name), function() give(slot, p) end)
+			list:CreateButton(ns.ClassText(p.className, p.name), function() give(slot, p, live) end)
 		end
-		root:CreateButton(REQUEST_ROLL or "Request Roll", function() DoMasterLootRoll(slot) end)
+		root:CreateButton(REQUEST_ROLL or "Request Roll", function() if live() then DoMasterLootRoll(slot) end end)
 	end)
 end
 
@@ -190,6 +196,8 @@ local function build()
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
+	-- The title a game-art look writes in its title bar (ns.WindowTitle), set before the first paint.
+	f.psTitle = "Loot"
 	Theme.Skin(f, "window")
 	f.Title = W.Text(f, "heading", "text")
 	f.Title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, -18)
@@ -200,6 +208,8 @@ local function build()
 	f:SetScript("OnHide", function()
 		if not (ended or sample) then CloseLoot() end
 		ended, sample = nil, nil
+		cleared, picked = {}, nil
+		ns.CloseModal(asked)
 	end)
 	Polestar.CloseOnEscape(NAME)
 	placed = ns.Place(NAME, f, { label = "Loot window", scaled = true, enabled = function() return not underMouse() end,
@@ -286,7 +296,7 @@ function M.Enable()
 	ns.OnMoveMode(showSample)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return LootFrame and LootFrame:IsShown() and LootFrame end
 
 ns.Module("loot", M)

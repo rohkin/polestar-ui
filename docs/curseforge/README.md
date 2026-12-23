@@ -37,7 +37,7 @@ Map) are not taken yet: their text sections have no picture.
 | `media/bags.jpg` | 387x575 | 83 KB | as stored | Combined bags in categories |
 | `media/collections.jpg` | 622x523 | 75 KB | as stored | Collections, Appearances |
 
-The in-game shots come from `npm run shots` (`/puishots`, see CLAUDE.md), the
+The in-game shots come from `npm run shots` (`/puishots`, see docs/ingame.md), the
 whole-screen ones from a real character in each layout. Show no version and no
 character names that matter.
 

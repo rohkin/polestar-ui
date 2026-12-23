@@ -168,6 +168,12 @@ stub.trial = false
 PolestarUIMail:Hide()
 stub.interact(T.MailInfo)
 f.tabButtons[2]:Click()
+-- The server's answer after the window closed: the bags' right-click stays theirs.
+PolestarUIMail:Hide()
+stub.fire("MAIL_SEND_SUCCESS")
+assert(not stub.sendShowing, "a late answer made the bags attach again")
+stub.interact(T.MailInfo)
+f.tabButtons[2]:Click()
 
 -- For the picture: a letter being written.
 send.To:SetText("Thrall")

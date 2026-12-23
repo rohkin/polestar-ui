@@ -110,6 +110,16 @@ assert(well(0, 1).points[1].x == 0 and well(0, 2).points[1].x == 40, "grid: not 
 f.psMenu:Click()
 row("Sort into categories"):Click()
 assert(PolestarUIDB.bags.view == "categories" and H.junk:IsShown(), "categories again")
+-- Empty folded: a repaint in place leaves the free words hidden.
+local entry
+for slot = 1, 20 do if well(0, slot) and well(0, slot).psFreeShown then entry = well(0, slot) end end
+PolestarUIDB.bags.collapsed.empty = true
+PolestarUI.BagsRefresh()
+stub.fire("BAG_UPDATE_DELAYED")
+assert(entry and not entry:IsShown() and not entry.psFreeText:IsShown(), "the free words back over a folded Empty")
+PolestarUIDB.bags.collapsed.empty = nil
+PolestarUI.BagsRefresh()
+assert(entry.psFreeText:IsShown(), "no free words once unfolded")
 -- Columns: the window follows.
 local wide = f:GetWidth()
 PolestarUIDB.bags.columns = 14

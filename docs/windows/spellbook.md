@@ -1,5 +1,6 @@
 #### Spellbook (`PlayerSpellsFrame`, its spellbook tab) — Risk: high
-Opened by its keys (`TOGGLESPELLBOOK`; `TOGGLEPETBOOK` at Pet) and
+Opened and closed by its keys (`TOGGLESPELLBOOK`; `TOGGLEPETBOOK` at Pet, with
+no pet on the first tab) and
 `SpellbookMicroButton` through `ns.Doors`, never touching the stock window
 (CLIENT.md, rule 8); shift-click on the micro button opens the stock one.
 Spell links and new-spell toasts stay the game's. Its talents tab is the
@@ -59,7 +60,7 @@ Talents window's.
   at the loose spells. The count in the subtitle leaves an opened flyout's
   spells out.
 - **Click** casts (out of combat: a secure button over the hovered row, as the
-  gear slots'); **drag** puts it on a bar; **shift-click** links it. In combat
+  gear slots', hidden once its row holds another spell); **drag** puts it on a bar; **shift-click** links it. In combat
   the rows still link, but do not drag: the client blocks a spell pickup from
   addon code then (CLIENT.md, rule 4).
 - **Cooldown:** the game's sweep over the icon (`CooldownFrameTemplate`), as

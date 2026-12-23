@@ -35,7 +35,10 @@ clean. So, in combat:
   clean number (it errors on a secret);
 - the breakdown of a source waits for the fight's end ("The breakdown shows
   once the fight is over.": `GetCombatSessionSourceFrom*` errors on a secret
-  GUID).
+  GUID, and what it returns is secret in combat, a spell's `creatureName`,
+  `unitName` and `isMob` too, so one opened before the fight waits as well).
+  After it yours is found by `isLocalPlayer`, another's by its row's index:
+  the order may have changed, so the title is painted from the row it shows.
 The local player's row is pinned into the first or last visible slot when it
 is scrolled out of view (`isLocalPlayer`, clean).
 

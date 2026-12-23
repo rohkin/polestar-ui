@@ -130,4 +130,11 @@ for _, menu in ipairs({ 0.7, 1.4 }) do
 	end
 end
 Polestar.Set("ui.menuScale", 1)
+-- The scheme switched while the window shows: its lines, which its refresh colours, follow
+-- (Core/Modules.lua's repaintWindows: the window's Repaint after the theme's refresh), and back.
+local scheme = Polestar.Get("ui.scheme")
+Polestar.Set("ui.scheme", scheme == "graphite" and "dusk" or "graphite")
+check("the scheme switched")
+Polestar.Set("ui.scheme", scheme)
+check("the scheme back")
 stub.assertNoErrors()

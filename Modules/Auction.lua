@@ -2,7 +2,7 @@
 -- Buy, Sell and Auctions in a Polestar shell. The stock window ends the
 -- auction house as it hides, and Forever opens it from two routes (the
 -- interaction manager and GameEvent's AUCTION_HOUSE_SHOW): ours takes both
--- (ns.Interaction, Core.lua), so the stock addon is never loaded. The calls
+-- (ns.Interaction, Core/Doors.lua), so the stock addon is never loaded. The calls
 -- the client restricts to a hardware event (buy, bid, post, cancel) run only
 -- straight from our buttons' clicks, never from an event or a timer.
 
@@ -1990,18 +1990,24 @@ end
 local askedMore
 function moreResults()
 	local l = list
-	if l.n == 0 or tab ~= "buy" then return end
+	if l.n == 0 then return end
+	-- The item whose listings show: Buy's view, Sell's listings, one of the player's.
+	local key, commodity
+	if tab == "sell" then key, commodity = sell.listKey, sell.listCommodity
+	elseif tab ~= "buy" then key, commodity = own, own and (AH.GetItemKeyInfo(own) or NOINFO).isCommodity
+	elseif view then key, commodity = view.key, view.info.isCommodity end
+	if not key and tab ~= "buy" then return end -- the player's own auctions and bids come whole
 	local last = (f.Scroll:GetVerticalScroll() + f.psListH - l.top) / ROW_H
 	if l.n - last >= 30 then return end
-	local mark = (view and view.key.itemID or "browse") .. ":" .. l.n
+	local mark = tab .. ":" .. (key and key.itemID or "browse") .. ":" .. l.n
 	if askedMore == mark then return end
 	askedMore = mark
-	if not view then
+	if not key then
 		if searched and not AH.HasFullBrowseResults() then AH.RequestMoreBrowseResults() end
-	elseif view.info.isCommodity then
-		if not AH.HasFullCommoditySearchResults(view.info.itemID) then AH.RequestMoreCommoditySearchResults(view.info.itemID) end
-	elseif not AH.HasFullItemSearchResults(view.key) then
-		AH.RequestMoreItemSearchResults(view.key)
+	elseif commodity then
+		if not AH.HasFullCommoditySearchResults(key.itemID) then AH.RequestMoreCommoditySearchResults(key.itemID) end
+	elseif not AH.HasFullItemSearchResults(key) then
+		AH.RequestMoreItemSearchResults(key)
 	end
 end
 local function askAgain()
@@ -2095,6 +2101,10 @@ function toTop()
 	list.first, chosen, chosenData = nil, nil, nil
 	f.Scroll:SetVerticalScroll(0)
 end
+
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+-- (later: the next frame, once, with the sidebar; no new query.)
+function M.Repaint() later(true) end
 
 function M.Show()
 	tree = tree or buildTree()
@@ -2289,7 +2299,7 @@ function M.Enable()
 	Polestar.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", onError)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame end
 
 ns.Module("auction", M)

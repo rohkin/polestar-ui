@@ -13,6 +13,7 @@ stub.RunScript(f.Search, "OnEnterPressed")
 assert(not PolestarMenu:IsShown() and f.psFilter.psActive, "Enter left the dropdown open, or the filter unlit")
 assert(stub.searched == "miner", "not searched")
 stub.fire("ACHIEVEMENT_SEARCH_UPDATED")
+stub.advance(0)
 local mining
 for _, b in ipairs({ f.psNav.Child:GetChildren() }) do if b:IsShown() and b.psCat and b.psCat.id == 21 then mining = b end end
 assert(mining and mining.psCat.count == 1, "Mining not unfolded by the search, or empty")

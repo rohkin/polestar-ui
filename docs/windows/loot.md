@@ -39,7 +39,9 @@ with autoloot the window flashes, as the stock one.
   Loot with the candidates (`GetMasterLootCandidate`, by class then name, in
   a raid under their class), Request Roll (`DoMasterLootRoll`). An item at
   `MasterLootQualityThreshold` or better asks first in `W.Modal` (the stock
-  `CONFIRM_LOOT_DISTRIBUTION` text), then `GiveMasterLoot`.
+  `CONFIRM_LOOT_DISTRIBUTION` text), then `GiveMasterLoot`. The menu and the
+  confirm keep the slot clicked and act only while that loot is open with
+  the slot unlooted; the confirm closes with the window.
 - **The game's:** the bind and roll confirms (`LOOT_BIND`, shown by
   `GameEvent`); group loot rolls (`GroupLootFrame`, `START_LOOT_ROLL`).
 - **Left out (client):** the stock frame hides `LOOT_BIND` and

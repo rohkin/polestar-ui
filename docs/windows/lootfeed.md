@@ -63,8 +63,8 @@ it leaves, each row gets what it had left, at least 1.5 s.
 - In: fades in and glides 48 px from its side (an instant offset and its way
   back, so the row ends on its anchor); a light sweep in its quality colour
   crosses it (clipped to the row).
-- Merge: the row bumps (scale 1.04), the count swells from 1.6x, the sweep
-  again.
+- Merge: the row bumps (scale 1.04), the count fades up from dim (no
+  scaling: a scaled font string stuck enlarged in game), the sweep again.
 - Epic and up: a glow burst from the icon and the well flashing, in the
   quality colour.
 - Out: fades while drifting 24 px outward; the rows that move glide to their

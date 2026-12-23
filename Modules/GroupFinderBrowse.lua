@@ -199,7 +199,31 @@ end
 ---------------------------------------------------------------------------
 -- Results.
 
-local function result(id) return call("GetSearchResultInfo", id) end
+-- A result, its leader and its members, each field read clean: in chat
+-- messaging lockdown the client hands them over secret
+-- (SecretInChatMessagingLockdown), and a secret can be neither tested nor
+-- compared. The member counts are never secret.
+local function result(id)
+	local r = call("GetSearchResultInfo", id)
+	if not r then return end
+	local ids, n = {}, ns.Clean(r.numMembers)
+	for _, a in ipairs(ns.Clean(r.activityIDs) or {}) do if ns.Clean(a) then ids[#ids + 1] = a end end
+	if not n then
+		local c = call("GetSearchResultMemberCounts", id) or {}
+		n = (c.TANK or 0) + (c.HEALER or 0) + (c.DAMAGER or 0) + (c.NOROLE or 0)
+	end
+	return { activityIDs = ids, leaderName = ns.Clean(r.leaderName), comment = ns.Clean(r.comment), numMembers = n, age = ns.Num(r.age),
+		voiceMode = ns.Clean(r.voiceMode), hasSelf = ns.Clean(r.hasSelf) or false, isDelisted = ns.Clean(r.isDelisted) or false,
+		newPlayerFriendly = ns.Clean(r.newPlayerFriendly), generalPlaystyle = ns.Clean(r.generalPlaystyle) }
+end
+local function person(m)
+	if not m then return end
+	local lr = ns.Clean(m.lfgRoles) or {}
+	return { name = ns.Clean(m.name), level = ns.Clean(m.level), classFilename = ns.Clean(m.classFilename), assignedRole = ns.Clean(m.assignedRole),
+		isLeader = ns.Clean(m.isLeader), lfgRoles = { tank = ns.Clean(lr.tank), healer = ns.Clean(lr.healer), dps = ns.Clean(lr.dps) } }
+end
+local function leaderInfo(id) return person(call("GetSearchResultLeaderInfo", id)) end
+local function playerInfo(id, i) return person(call("GetSearchResultPlayerInfo", id, i)) end
 
 local function matches(r)
 	local e, hit = entry(), {}
@@ -208,7 +232,7 @@ local function matches(r)
 end
 
 local function filtered(r)
-	if #chosen == 0 then return true end
+	if #chosen == 0 or #r.activityIDs == 0 then return true end -- none: secret, so not known to be left out
 	for _, id in ipairs(r.activityIDs) do if isChosen(id) then return true end end
 	return false
 end
@@ -228,35 +252,42 @@ end
 
 -- LFGBrowseUtil_SortSearchResults: own listing, matches to it, groups or solo
 -- players first (by whether the player is in a group), then roles, size, age.
-local function sortResults(list)
+-- Each result is read once; returns the sorted IDs and the results by ID.
+local function sortResults(all)
 	local e = entry()
 	local dungeonRoles = false
 	for _, id in ipairs(e and e.activityIDs or {}) do local a = info(id); if a and a.useDungeonRoleExpectations then dungeonRoles = true end end
 	local have = GetGroupMemberCounts and GetGroupMemberCounts()
 	local mine = C_LFGListRoles and C_LFGListRoles.GetRoles and C_LFGListRoles.GetRoles() or {}
+	local list, res, counts, hit = {}, {}, {}, {}
+	for _, id in ipairs(all) do
+		local r = result(id)
+		if r then
+			list[#list + 1] = id
+			res[id], counts[id], hit[id] = r, call("GetSearchResultMemberCounts", id) or {}, #matches(r) > 0
+		end
+	end
+	local order = { "TANK", "HEALER", "DAMAGER" }
+	if dungeonRoles and have then
+		for role, need in pairs({ TANK = 1, HEALER = 1, DAMAGER = 3 }) do
+			if (have[role] or 0) >= need then tDeleteItem(order, role); order[#order + 1] = role end
+		end
+	end
 	local function slots(id)
-		local c = call("GetSearchResultMemberCounts", id) or {}
+		local c = counts[id]
 		local t = (c.TANK_REMAINING or 0) > 0 and mine.tank or false
 		local h = (c.HEALER_REMAINING or 0) > 0 and mine.healer or false
 		local d = (c.DAMAGER_REMAINING or 0) > 0 and mine.dps or false
 		return (t or h or d) and true or false, t, h
 	end
-	local hit = {}
-	for _, id in ipairs(list) do hit[id] = #matches(result(id)) > 0 end
 	table.sort(list, function(id1, id2)
-		local a, b = result(id1), result(id2)
+		local a, b = res[id1], res[id2]
 		if a.hasSelf ~= b.hasSelf then return a.hasSelf end
 		if e and hit[id1] ~= hit[id2] then return hit[id1] end
 		local s1, s2 = a.numMembers == 1, b.numMembers == 1
 		if s1 ~= s2 then if inGroup() then return s1 end return s2 end
 		if s1 then
-			local order = { "TANK", "HEALER", "DAMAGER" }
-			if dungeonRoles and have then
-				for role, need in pairs({ TANK = 1, HEALER = 1, DAMAGER = 3 }) do
-					if (have[role] or 0) >= need then tDeleteItem(order, role); order[#order + 1] = role end
-				end
-			end
-			local c1, c2 = call("GetSearchResultMemberCounts", id1) or {}, call("GetSearchResultMemberCounts", id2) or {}
+			local c1, c2 = counts[id1], counts[id2]
 			for _, role in ipairs(order) do
 				local p1, p2 = c1["LEADER_ROLE_" .. role] and true or false, c2["LEADER_ROLE_" .. role] and true or false
 				if p1 ~= p2 then return p1 end
@@ -273,6 +304,7 @@ local function sortResults(list)
 		if a.age ~= b.age then return a.age > b.age end
 		return id1 < id2
 	end)
+	return list, res
 end
 
 -- The stock invite: only a solo listing, and only while the player may invite.
@@ -297,11 +329,11 @@ local function rowMenu(row)
 	local r = result(id)
 	if not r then return end
 	W.ShowMenu(row, {
-		{ text = ns.Clean(r.leaderName) or "", disabled = true },
+		{ text = r.leaderName or "", disabled = true },
 		{ text = SEND_MESSAGE or "Send Message", disabled = not r.leaderName, onClick = function() whisper(r) end },
 		{ text = GROUP_INVITE or "Group Invite", disabled = not canInvite(r), onClick = function() invite(r) end },
-		{ text = LFG_LIST_REPORT_GROUP_FOR or "Report Group", onClick = function() report(id, r) end },
-		{ text = REPORT_GROUP_FINDER_ADVERTISEMENT or "Report Advertisement", onClick = function() report(id, r) end },
+		{ text = LFG_LIST_REPORT_GROUP_FOR or "Report Group", disabled = not r.leaderName, onClick = function() report(id, r) end },
+		{ text = REPORT_GROUP_FINDER_ADVERTISEMENT or "Report Advertisement", disabled = not r.leaderName, onClick = function() report(id, r) end },
 	}, { point = "TOPLEFT", relPoint = "TOPRIGHT", x = -40, y = 0, minWidth = 180 })
 end
 
@@ -323,8 +355,8 @@ local function memberFacts(m, solo)
 	elseif ROLE_NAME[m.assignedRole] then
 		roles[1] = ROLE_NAME[m.assignedRole]
 	end
-	local text = ("%s %d"):format(LEVEL_ABBR or "Lvl", ns.Num(m.level))
-	if #roles > 0 then text = text .. " · " .. table.concat(roles, ", ") end
+	local text = m.level and ("%s %d"):format(LEVEL_ABBR or "Lvl", m.level) or ""
+	if #roles > 0 then text = (text ~= "" and text .. " · " or "") .. table.concat(roles, ", ") end
 	return text
 end
 
@@ -336,9 +368,9 @@ local function tooltip(row)
 	local counts = call("GetSearchResultMemberCounts", id) or {}
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	-- The leader heads it, in their class colour; then the group's members.
-	local leader = call("GetSearchResultLeaderInfo", id)
+	local leader = leaderInfo(id)
 	local tr, tg, tb = Theme.Color("text")
-	GameTooltip:SetText(leader and ns.Clean(leader.name) or ns.Clean(r.leaderName) or "", classRGB(leader and leader.classFilename))
+	GameTooltip:SetText(leader and leader.name or r.leaderName or UNKNOWN or "Unknown", classRGB(leader and leader.classFilename))
 	if r.isDelisted then GameTooltip:AddLine(LFG_LIST_ENTRY_DELISTED or "This group is no longer listed.", Theme.Color("danger")) end
 	if r.newPlayerFriendly and not r.isDelisted then GameTooltip:AddLine(LFG_LIST_NEW_PLAYER_FRIENDLY_HEADER or "New Player Friendly", Theme.Color("success")) end
 	if leader and leader.name then
@@ -348,14 +380,14 @@ local function tooltip(row)
 	if not solo and r.numMembers <= 10 then
 		local dr, dg, db = Theme.Color("textDim")
 		for i = 1, r.numMembers do
-			local m = call("GetSearchResultPlayerInfo", id, i)
+			local m = playerInfo(id, i)
 			if m and m.name and not m.isLeader then
 				local cr, cg, cb = classRGB(m.classFilename)
-				GameTooltip:AddDoubleLine(ns.Clean(m.name) or "", memberFacts(m, false), cr, cg, cb, dr, dg, db)
+				GameTooltip:AddDoubleLine(m.name, memberFacts(m, false), cr, cg, cb, dr, dg, db)
 			end
 		end
 	end
-	local comment = ns.Clean(r.comment) -- a kstring: shown as given, never compared
+	local comment = r.comment -- a kstring: shown as given, never compared
 	if comment then
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(comment, Theme.Color("textDim"))
@@ -472,7 +504,7 @@ local function paintDisplay(r, res, id, solo, off)
 	local counts = call("GetSearchResultMemberCounts", id)
 	local color = off and "textMuted" or "text"
 	if kind == DT.Comment then
-		r.Comment:SetText(res.comment) -- a kstring: shown as given
+		r.Comment:SetText(res.comment or "") -- a kstring: shown as given
 		W.Color(r.Comment, off and "textMuted" or "textDim")
 		r.Comment:Show()
 		return 220
@@ -485,7 +517,7 @@ local function paintDisplay(r, res, id, solo, off)
 		t:Show()
 	end
 	if solo then
-		local m = call("GetSearchResultPlayerInfo", id, 1)
+		local m = playerInfo(id, 1)
 		local lr = m and m.lfgRoles or {}
 		local on = {}
 		for k, v in ipairs({ lr.tank, lr.healer, lr.dps }) do if v then on[#on + 1] = k end end
@@ -539,8 +571,8 @@ local function paintRow(r, id, res)
 	r.psID = id
 	r.Sel:SetShown(selected == id)
 	-- The leader: their class icon and level for a solo player, the leader mark for a group.
-	local m = solo and call("GetSearchResultPlayerInfo", id, 1)
-	local leader = call("GetSearchResultLeaderInfo", id)
+	local m = solo and playerInfo(id, 1)
+	local leader = leaderInfo(id)
 	if solo and m and m.classFilename and m.level then
 		r.Icon:SetAtlas("groupfinder-icon-class-" .. m.classFilename:lower())
 		r.Level:SetText(("%s %d"):format(LEVEL_ABBR or "Lvl", ns.Num(m.level)))
@@ -551,7 +583,7 @@ local function paintRow(r, id, res)
 	r.Icon:SetShown(not solo or (m and m.classFilename) and true or false)
 	tint(r.Icon, res.isDelisted)
 	r.Level:SetShown(solo and m and m.level and true or false)
-	ns.NameText(r.Name, "body", ns.Clean(res.leaderName))
+	ns.NameText(r.Name, "body", res.leaderName or UNKNOWN or "Unknown")
 	W.Uncolor(r.Name)
 	if off then W.Color(r.Name, "textMuted")
 	elseif leader and leader.classFilename then r.Name:SetTextColor(classRGB(leader.classFilename))
@@ -566,12 +598,13 @@ local function paintRow(r, id, res)
 	local text
 	if res.isDelisted then text = LFG_LIST_DELISTED or "Delisted"
 	elseif res.hasSelf then text = LFG_SELF_LISTING or "Your listing"
+	elseif #shownIDs == 0 then text = "" -- secret
 	elseif #shownIDs == 1 then text = activityName(info(shownIDs[1]))
 	elseif #hit > 0 then text = (LFGBROWSE_ACTIVITY_MATCHING_COUNT or "%d matching activities"):format(#shownIDs)
 	else text = (LFGBROWSE_ACTIVITY_COUNT or "%d activities"):format(#shownIDs) end
 	if res.generalPlaystyle and GetGeneralPlaystyleString then
 		local p = GetGeneralPlaystyleString(res.generalPlaystyle)
-		if p and p ~= "" then text = text .. " · " .. p end
+		if p and p ~= "" then text = (text ~= "" and text .. " · " or "") .. p end
 	end
 	r.Sub:SetText(text)
 	W.Color(r.Sub, off and "textMuted" or res.hasSelf and "success" or #hit > 0 and "accent" or "textDim")
@@ -581,12 +614,12 @@ local function paintRow(r, id, res)
 	r:SetAlpha(res.isDelisted and 0.8 or 1)
 end
 
-local function paintList(list)
+local function paintList(list, results)
 	local y, nr, nh, kind = 0, 0, 0, nil
 	for _, t in ipairs(rows) do t:Hide() end
 	for _, t in ipairs(heads) do t:Hide() end
 	for _, id in ipairs(list) do
-		local res = result(id)
+		local res = results[id]
 		if res then
 			-- A heading where solo players give way to groups or back (the stock collapsible dividers).
 			local k = not res.hasSelf and (res.numMembers <= 1 and SOLO or GROUP) or nil
@@ -623,6 +656,35 @@ end
 
 local function redraw() if shown and f:IsShown() then G.Paint() end end
 
+-- Send Message and Group Invite, on the selection (the first right-hand
+-- button sits rightmost, so the primary Send Message is first).
+local function actions()
+	local sel = selected and result(selected)
+	local hidden = sel and not sel.leaderName and "The game hides the leader's name now."
+	return {
+		{ label = SEND_MESSAGE or "Send Message", onClick = function() whisper(result(selected)) end, opts = { primary = true },
+			on = sel and not hidden or false, why = hidden or "Select a listing first." },
+		{ label = GROUP_INVITE or "Group Invite", onClick = function() invite(result(selected)) end, on = canInvite(sel),
+			why = not sel and "Select a listing first." or hidden or sel.numMembers ~= 1 and "Only a solo player can be invited: whisper a group's leader." or "Only the leader or an assistant can invite." },
+	}
+end
+
+-- One result changed: its row and the actions, the order kept, as stock
+-- (LFGBrowseSearchEntry_OnEvent). Searches answer in full (RESULTS_RECEIVED).
+local function updated(_, id)
+	if not (shown and f:IsShown() and panel:IsShown()) then return end
+	if not ns.Clean(id) then return redraw() end
+	if selected == id then
+		local s = result(id)
+		if not s or s.isDelisted then selected = nil end
+	end
+	for _, r in ipairs(rows) do
+		local res = r:IsShown() and r.psID == id and result(id)
+		if res then paintRow(r, id, res) end
+	end
+	for i, d in ipairs(actions()) do ns.SetEnabled(f.footerButtons.right[i], d.on, d.why) end
+end
+
 local function build(frame)
 	f = frame
 	local row = f.TabRow
@@ -649,7 +711,8 @@ local function build(frame)
 	for _, t in ipairs({ catButton, actButton, refresh, optButton, panel, empty }) do t:Hide() end
 	Polestar.RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED", function() searching, failed, selected = false, false, nil; redraw() end)
 	Polestar.RegisterEvent("LFG_LIST_SEARCH_FAILED", function() searching, failed, selected = false, true, nil; redraw() end)
-	for _, e in ipairs({ "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_AVAILABILITY_UPDATE", "REPORT_PLAYER_RESULT" }) do Polestar.RegisterEvent(e, redraw) end
+	Polestar.RegisterEvent("LFG_LIST_SEARCH_RESULT_UPDATED", updated)
+	for _, e in ipairs({ "LFG_LIST_AVAILABILITY_UPDATE", "REPORT_PLAYER_RESULT" }) do Polestar.RegisterEvent(e, redraw) end
 	Polestar.RegisterEvent("CVAR_UPDATE", function(_, name)
 		if name == IGNORE_LEVELS then category, chosen = 0, {}; redraw() end
 	end)
@@ -686,23 +749,16 @@ local function paint()
 		empty:Show()
 	else
 		empty:Hide()
-		sortResults(list)
-		height = TOP + paintList(list) + 16
+		height = TOP + paintList(sortResults(list)) + 16
 	end
-	-- The footer (the first right-hand button sits rightmost, so the primary Send Message is first): Send Message and Group Invite on the selection; Unlist is the game's window.
-	local sel = selected and result(selected)
-	local right = {
-		{ label = SEND_MESSAGE or "Send Message", onClick = function() whisper(result(selected)) end, opts = { primary = true }, on = sel ~= nil, why = "Select a listing first." },
-		{ label = GROUP_INVITE or "Group Invite", onClick = function() invite(result(selected)) end, on = canInvite(sel),
-			why = not sel and "Select a listing first." or sel.numMembers ~= 1 and "Only a solo player can be invited: whisper a group's leader." or "Only the leader or an assistant can invite." },
-	}
+	-- The footer: the selection's actions; Unlist is the game's window.
 	local left = {}
 	if entry() and leads() then
 		left[1] = { label = LFG_LIST_UNLIST or "Unlist", game = true, on = LFDMicroButton ~= nil, why = "No Group Finder button.",
 			tip = "Addons can't unlist a group: this opens the game's Group Finder, where its Unlist button is." }
 	end
 	local fact = waiting and "Listed" or searching and "Searching…" or failed and "Search failed" or (total or 0) > 0 and ("%d %s"):format(total, total == 1 and "listing" or "listings") or nil
-	return fact, right, left, height
+	return fact, actions(), left, height
 end
 
 local function leave()

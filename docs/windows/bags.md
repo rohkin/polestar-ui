@@ -387,13 +387,16 @@ Made with the `stock-to-polestar` skill.
   (`bop`, `boe`, `bou`, `soulbound`, `boa`/`account`/`warbound`/
   `accountbound`): the client's bindType (`C_Item.GetItemInfo`'s 14th value,
   `Enum.ItemBind`; kept by item ID once known, an item not loaded answers
-  nothing) with the slot's `isBound` (clean only): boe = bind on equip and
+  nothing: a term that needs it, or an `ilvl` one, asks for it once,
+  `C_Item.RequestLoadItemDataByID`, and `ITEM_DATA_LOAD_RESULT` groups only
+  the bags holding it again, `Cat.OnLoaded`) with the slot's `isBound` (clean only): boe = bind on equip and
   not yet bound, bop = bind on pickup, bou likewise not yet bound, soulbound
   = bound and not an account bind, boa = bindType 7-9.
   Custom groups use the same test. Not built: "done". Columns:
   `PolestarUIDB.bags.columns` (11-20, both views; narrower would cut the band's subtitle), the window's width
   follows.
-  Grouping: out of combat only, per changed bag: `BAG_UPDATE(bag)` marks it,
+  Grouping: out of combat only, per changed bag: `BAG_UPDATE(bag)` marks it
+  (the player's bags only, never the bank's),
   `BAG_UPDATE_DELAYED` groups the marked bags (`ns.AfterCombat(fn,
   "bagsRegroup")`: in combat, once it ends), open or closed, so a window
   first opened mid-fight shows the groups worked out before it; an open
@@ -541,7 +544,7 @@ none is open.
 ### Parts
 | Stock part (template / S/ pointer) | Polestar element | API + example call site | Risk / gotcha |
 |---|---|---|---|
-| Frame `PortraitFrameFlatTemplate` (`ContainerFrame.xml`, `ContainerFrameCombinedBags`) | `W.Shell` + `ns.Compact`, floating | `ns.Float` (new, Core.lua); `build` in `Bank.lua` | Never `ns.Dock` (above) |
+| Frame `PortraitFrameFlatTemplate` (`ContainerFrame.xml`, `ContainerFrameCombinedBags`) | `W.Shell` + `ns.Compact`, floating | `ns.Float` (new, Core/Dock.lua); `build` in `Bank.lua` | Never `ns.Dock` (above) |
 | Portrait, title, free count `CountContainer` | band: `W.ShellTitle(f, "Bags", sub)` | `paint` in `Bank.lua` | name via `ns.PlayerText` |
 | Close `UIPanelCloseButton`, `CloseAllWindows` | shell close, `Polestar.CloseOnEscape` | every module | `CloseAllWindows` also calls `CloseAllBags()`: hooked, closes ours |
 | `BagItemSearchBox` (`BagSearchBoxTemplate`) | shell search on the tab row, `C_Container.SetItemSearch` | `build` in `Bank.lua` | One client search shared with the bank; ours clears it on hide as Bank does |

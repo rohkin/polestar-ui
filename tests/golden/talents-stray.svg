@@ -153,6 +153,10 @@
 <g clip-path="url(#p0c0)"><g transform="translate(652.05 151.57) scale(0.005391)" fill="rgb(0,0,5)" fill-opacity="0.36"><use href="#gInter-Mediumttf-1342" x="0"/><use href="#gInter-Mediumttf-1346" x="850"/></g></g>
 <g clip-path="url(#p0c0)"><g transform="translate(651.13 150.65) scale(0.005391)" fill="rgb(195,202,221)" fill-opacity="1"><use href="#gInter-Mediumttf-1342" x="0"/><use href="#gInter-Mediumttf-1346" x="850"/></g></g>
 <rect x="101.94" y="135.64" width="22.08" height="22.08" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
+<rect x="101.94" y="135.64" width="22.08" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="101.94" y="157.01" width="22.08" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="101.94" y="136.35" width="0.71" height="20.66" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="123.31" y="136.35" width="0.71" height="20.66" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="109.57" y="533.08" width="34.96" height="34.96" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
 <rect x="109.57" y="533.08" width="34.96" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="109.57" y="567.33" width="34.96" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
@@ -249,6 +253,10 @@
 <rect x="194.21" y="327.71" width="0.71" height="33.54" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="228.46" y="327.71" width="0.71" height="33.54" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="350.18" y="135.64" width="22.08" height="22.08" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
+<rect x="350.18" y="135.64" width="22.08" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="350.18" y="157.01" width="22.08" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="350.18" y="136.35" width="0.71" height="20.66" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="371.55" y="136.35" width="0.71" height="20.66" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="348.16" y="481.56" width="34.96" height="34.96" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
 <rect x="348.16" y="481.56" width="34.96" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="348.16" y="515.81" width="34.96" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
@@ -340,6 +348,10 @@
 <rect x="586.75" y="533.79" width="0.71" height="33.54" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="621" y="533.79" width="0.71" height="33.54" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="584.92" y="135.64" width="22.08" height="22.08" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
+<rect x="584.92" y="135.64" width="22.08" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="584.92" y="157.01" width="22.08" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="584.92" y="136.35" width="0.71" height="20.66" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
+<rect x="606.29" y="136.35" width="0.71" height="20.66" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="629.07" y="430.04" width="34.96" height="34.96" fill="rgb(0,0,5)" fill-opacity="0.25" clip-path="url(#p0c0)"/>
 <rect x="629.07" y="430.04" width="34.96" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>
 <rect x="629.07" y="464.29" width="34.96" height="0.71" fill="rgb(255,255,255)" fill-opacity="0.1" clip-path="url(#p0c0)"/>

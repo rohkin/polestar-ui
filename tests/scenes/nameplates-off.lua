@@ -11,6 +11,10 @@ PolestarUI.Switch("nameplates", false)
 PolestarUI.Switch("nameplates", true)
 stub.advance(0.1)
 assert(NamePlate1.UnitFrame.healthBar.bgTexture:GetAlpha() == 0 and PolestarUI.modules.nameplates.look(NamePlate1.UnitFrame).box:IsShown(), "not restyled when on again")
+do -- The aura icons it dressed before: ours again too.
+	local it = NamePlate1.UnitFrame.AurasFrame.DebuffListFrame.items[1]
+	assert(it.Icon.mask.atlas ~= "UI-HUD-CoolDownManager-Mask" and (it.CountFrame.Count:GetFont()) == Polestar.Theme.FontSpec("number"), "an aura icon keeps the game's look when on again")
+end
 PolestarUI.Switch("nameplates", false)
 stub.advance(0.1)
 for _, p in ipairs({ NamePlate1, NamePlate2 }) do

@@ -27,12 +27,6 @@ local function fillOf(bar)
 		if r.points[1] and r.points[1].rel == bar.StatusBar:GetStatusBarTexture() then return r end
 	end
 end
-local function tintOf(bar)
-	for _, r in ipairs(regionsOf(ours(bar))) do
-		local l, sub = r:GetDrawLayer()
-		if l == "BACKGROUND" and sub == 2 then return r end
-	end
-end
 local function near(a, b) return math.abs(a - b) < 0.01 end
 -- The guide line's fill: lit toward its end, from the standing's colour at 0.8 (its gradient's start).
 local function is(bar, token)

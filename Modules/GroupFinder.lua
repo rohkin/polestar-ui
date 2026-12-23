@@ -135,6 +135,9 @@ function G.Paint()
 end
 
 -- The page shown: the one asked for, else the last one (kept in PolestarUIDB).
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+M.Repaint = redraw
+
 function M.Show(key)
 	if not f then build() end
 	key = key or page or (PolestarUIDB and PolestarUIDB.groupFinderPage) or "listing"
@@ -173,7 +176,7 @@ function M.Apply()
 	for _, p in pairs(G.pages) do if p.apply then p.apply(on) end end
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return LFGParentFrame and LFGParentFrame:IsShown() and LFGParentFrame end
 
 ns.Module("groupfinder", M)

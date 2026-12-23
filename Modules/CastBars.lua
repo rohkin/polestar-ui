@@ -212,14 +212,6 @@ end
 -- (`o.noIcon`: the name from the bar's left end, the caller hides the icon),
 -- `o.text` the texts' size (their roles' faces, outlined as H.Text's),
 -- `o.look` its HUD look group (H.Edge: a nameplate's, H.PLATES).
-local function sized(fs, role, size)
-	Polestar.Widgets.Painter(fs, function(s)
-		-- A nameplate's name and cast are secret in combat: never Polestar's retry (CLIENT.md rule 22).
-		ns.HUD.SetFace(s, (Theme.FontSpec(role)), size, "OUTLINE")
-		s:SetShadowOffset(1, -1)
-		s:SetShadowColor(0, 0, 0, 1)
-	end)
-end
 local function fit(l, o)
 	l.look = o.look
 	l.box:SetHeight(o.height)
@@ -241,8 +233,8 @@ local function fit(l, o)
 	end
 	l.name:SetPoint("RIGHT", l.time, "LEFT", -4, 0)
 	if o.text then
-		sized(l.name, "label", o.text)
-		sized(l.time, "number", o.text)
+		H.Sized(l.name, "label", o.text)
+		H.Sized(l.time, "number", o.text)
 	end
 end
 

@@ -28,14 +28,22 @@ stub.repairCost, stub.guildRepair, stub.junk = 23456, false, 3
 stub.bought, stub.boughtBack, stub.sold, stub.repaired, stub.junkSold = {}, {}, 0, {}, 0
 stub.cursorItem = false
 
-local function ware(i) return stub.wares[i] end
+-- A ware marked `other` is another class's: listed only under the filter All,
+-- so the filter changes which ware an index is.
+local function listed()
+	if stub.filter == LE_LOOT_FILTER_ALL then return stub.wares end
+	local out = {}
+	for _, w in ipairs(stub.wares) do if not w.other then out[#out + 1] = w end end
+	return out
+end
+local function ware(i) return listed()[i] end
 
 local unitName = UnitName
 function UnitName(unit, ...)
 	if unit == "npc" then return "Harlan Bagley" end
 	return unitName(unit, ...)
 end
-function GetMerchantNumItems() return #stub.wares end
+function GetMerchantNumItems() return #listed() end
 C_MerchantFrame = {}
 function C_MerchantFrame.GetItemInfo(i)
 	local w = ware(i)
@@ -60,7 +68,7 @@ function GetMerchantItemCostItem(i, k)
 	local c = (ware(i)[10] or {})[k]
 	if c then return c[1], c[2], c[4], c[3] end
 end
-function BuyMerchantItem(i, n) stub.bought[#stub.bought + 1] = { i, n } end
+function BuyMerchantItem(i, n) stub.bought[#stub.bought + 1] = { i, n, name = ware(i)[1] } end
 function PickupMerchantItem(i)
 	if i == 0 and stub.cursorItem then stub.sold, stub.cursorItem = stub.sold + 1, false end
 	if i > 0 then stub.pickedUp = i end

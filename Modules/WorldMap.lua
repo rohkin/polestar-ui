@@ -718,7 +718,7 @@ function M.Enable()
 	Polestar.RegisterEvent("GET_ITEM_INFO_RECEIVED", function() if f and f.psQuests.Details:IsShown() then quests() end end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return WorldMapFrame end
 
 ns.Module("map", M)

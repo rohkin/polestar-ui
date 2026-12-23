@@ -30,3 +30,35 @@ stub.dmUpdate()
 stub.advance(0.1)
 assert(not f.note:IsShown() and f.list.rows[1] and f.list.rows[1].who:GetText() == "Fireball", "the breakdown does not fill after the fight")
 assert(w.timer:GetText() == "", "the timer stays after the fight")
+-- Pinned out of combat (a clean GUID), a new fight: its data is secret now, so it waits as well, and fills again after.
+local list = {
+	{ name = "Thrall", class = "SHAMAN", amount = 412000, aps = 6866, spells = { { id = 6603, amount = 300000 }, { id = 2136, amount = 112000 } } },
+	{ name = "Jaina", class = "MAGE", amount = 388000, aps = 6466, me = true, spells = { { id = 133, amount = 288000 }, { id = 116, amount = 100000 } } },
+}
+local function fight(on, order)
+	stub.inCombat = on
+	stub.damage(order)
+	stub.fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+	stub.dmUpdate()
+	stub.advance(0.1)
+end
+local function first() local r = f.list.rows[1] return r:IsShown() and r.who:GetText() end
+local function click(i) w.list.rows[i]:GetScript("OnClick")(w.list.rows[i], "LeftButton") end
+fight(true, list)
+assert(f:IsShown() and f.note:IsShown() and not first(), "a breakdown pinned before the fight reads secret data in it")
+stub.assertNoErrors()
+fight(false, list)
+assert(not f.note:IsShown() and first() == "Fireball", "the pinned breakdown does not fill after the fight")
+-- Opened in a fight, the order changed after it: yours stays yours; another's row says whose it is now.
+fight(true, list)
+click(2)
+fight(false, { list[2], list[1] })
+assert(f.title:GetText() == "Jaina" and first() == "Fireball", "your breakdown shows another's: " .. tostring(f.title:GetText()) .. ", " .. tostring(first()))
+fight(true, list)
+click(1)
+fight(false, { list[2], list[1] })
+local cr, cg, cb = Polestar.Theme.ClassColor("MAGE")
+local tr, tg, tb = f.title:GetTextColor()
+assert(f.title:GetText() == "Jaina" and first() == "Fireball" and tr == cr and tg == cg and tb == cb, "the breakdown's title is not its source's: " .. tostring(f.title:GetText()))
+fight(false, list)
+click(2)

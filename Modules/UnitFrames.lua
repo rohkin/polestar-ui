@@ -431,31 +431,6 @@ local function setAlpha(f, a)
 	f:SetAlpha((checked and not inRange) and a * RANGE_ALPHA or a)
 end
 
--- Heal prediction as the client works it out (UnitGetDetailedHealPrediction):
--- incoming heals up to the missing health, shields up to what is still
--- missing after them, heal absorbs up to the health, each netted against
--- the incoming heals as stock shows them; and whether the shields (heal
--- absorbs) went past that (the end glows). All secret: handed to the bars
--- and glows unread. A client without the calculator: the plain totals.
-local calc
-local function prediction(unit)
-	if not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction) then
-		return UnitGetIncomingHeals(unit) or 0, UnitGetTotalAbsorbs(unit) or 0, false, UnitGetTotalHealAbsorbs(unit) or 0, false
-	end
-	if not calc then
-		calc = CreateUnitHealPredictionCalculator()
-		calc:SetIncomingHealClampMode(Enum.UnitIncomingHealClampMode.MissingHealth)
-		calc:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MissingHealth)
-		calc:SetHealAbsorbClampMode(Enum.UnitHealAbsorbClampMode.CurrentHealth)
-		calc:SetHealAbsorbMode(Enum.UnitHealAbsorbMode.ReducedByIncomingHeals)
-	end
-	UnitGetDetailedHealPrediction(unit, "player", calc)
-	local heals = calc:GetIncomingHeals()
-	local absorbs, over = calc:GetDamageAbsorbs()
-	local healAbsorbs, overHeal = calc:GetHealAbsorbs()
-	return heals, absorbs, over, healAbsorbs, overHeal
-end
-
 -- Stock's end glows (UnitFrameHealPredictionBars_Update): shields past the
 -- missing health light the health bar's right end, heal absorbs past the
 -- health its left end. The flag is secret: SetAlphaFromBoolean takes it
@@ -622,7 +597,7 @@ local function paint(f, snap)
 	H.SetValue(f.Health, health, smooth)
 	H.SetTrail(f.Health, health, snap, opt("trail"), max)
 	-- Incoming heals: `success`, lighter, continuing the fill over the missing part.
-	local heals, absorbs, over, healAbsorbs, overHeal = prediction(unit)
+	local heals, absorbs, over, healAbsorbs, overHeal = H.Prediction(unit)
 	local hr, hg, hb = Theme.Color("success")
 	f.Heal:SetStatusBarColor(H.HealColor(hr, hg, hb, 0.6))
 	f.Heal:SetMinMaxValues(0, max)
@@ -1433,7 +1408,8 @@ local function preview(f)
 	paint(f)
 end
 
-function M.Apply()
+-- `snap`: other units may show now (paint).
+function M.Apply(snap)
 	if InCombatLockdown() then
 		pending = true
 		return
@@ -1451,7 +1427,7 @@ function M.Apply()
 		settleAll()
 		for _, fn in pairs(placers) do fn() end
 		place()
-		paintAll()
+		paintAll(snap)
 	end
 end
 
@@ -1508,6 +1484,15 @@ local ALL_EVENTS = {
 	"GROUP_ROSTER_UPDATE", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "PLAYER_ROLES_ASSIGNED",
 	"PLAYER_UPDATE_RESTING", "RAID_TARGET_UPDATE", "PARTY_LEADER_CHANGED", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED",
 }
+-- The CVars read here (healthText, powerText, watch, partyGap), lower case: CVAR_UPDATE says the name as it was set.
+local CVARS = { statustext = true, statustextdisplay = true, showpartypets = true, showtargetoftarget = true }
+-- The unit tokens a frame of ours can show (shown), and the events that name one.
+local TOKENS, UNIT_EVENT = {}, {}
+for _, spec in ipairs(SPECS) do
+	TOKENS[spec.unit] = true
+	if spec.vehicle then TOKENS[spec.vehicle] = true end
+end
+for _, e in ipairs(UNIT_EVENTS) do UNIT_EVENT[e] = true end
 -- What changes only the status icons: those repainted, not the bars.
 local ICON_EVENTS = { PLAYER_UPDATE_RESTING = true, RAID_TARGET_UPDATE = true, PARTY_LEADER_CHANGED = true, READY_CHECK = true,
 	READY_CHECK_CONFIRM = true, READY_CHECK_FINISHED = true }
@@ -1547,6 +1532,9 @@ local function onEvent(_, event, unit, _, spellID)
 		if unit == "player" then castCost(event, spellID) end
 		return
 	end
+	-- A unit no frame of ours shows (a nameplate, a raid member): nothing here. A secret token could be ours.
+	local token = ns.Clean(unit)
+	if token and UNIT_EVENT[event] and not TOKENS[token] then return end
 	if ICON_EVENTS[event] then
 		if event == "READY_CHECK" then
 			readyRound = readyRound + 1 -- a new check ends the last one's hold
@@ -1568,7 +1556,7 @@ local function onEvent(_, event, unit, _, spellID)
 	if event == "UNIT_IN_RANGE_UPDATE" then
 		-- Only the alpha: the range fade (its payload is secret; asked again).
 		for _, f in ipairs(frames) do
-			if f:IsVisible() and shown(f) == unit then setAlpha(f, stockAlpha(f) * ns.Fader.K(f)) end
+			if f:IsVisible() and (token == nil or shown(f) == token) then setAlpha(f, stockAlpha(f) * ns.Fader.K(f)) end
 		end
 		return
 	end
@@ -1591,14 +1579,19 @@ local function onEvent(_, event, unit, _, spellID)
 		C_Timer.After(0, function() if InCombatLockdown() then pending = true else place() end end)
 	end
 	if event == "PLAYER_REGEN_ENABLED" then
-		if pending then M.Apply() end
+		if pending then return M.Apply() end
 		return paintAll()
 	elseif event == "EDIT_MODE_LAYOUTS_UPDATED" or event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" or event == "PLAYER_ENTERING_WORLD" then
 		-- Next frame: Edit Mode applies the new layout in its own handler of
 		-- this event. A layout may switch Raid-Style Party Frames: shown again.
 		C_Timer.After(0, function()
 			if InCombatLockdown() then pending = true return end
-			for _, f in ipairs(frames) do if f.spec.party or f.spec.owner then watch(f, true) end end
+			for _, f in ipairs(frames) do
+				if f.spec.party or f.spec.owner then
+					if not f.psPreview then watch(f, true) end -- a stand-in stays, while it still should (Edit Mode, Move frames)
+					preview(f)
+				end
+			end
 			place()
 			paintAll()
 		end)
@@ -1606,7 +1599,9 @@ local function onEvent(_, event, unit, _, spellID)
 	elseif event == "CVAR_UPDATE" or event == "GROUP_ROSTER_UPDATE" then
 		-- New party members get the game's frames from its pool: veiled too,
 		-- and placed on them.
-		if not InCombatLockdown() then M.Apply() else pending = true end
+		if event == "CVAR_UPDATE" and not CVARS[(unit or ""):lower()] then return end
+		if not InCombatLockdown() then return M.Apply(snap) end
+		pending = true
 		return paintAll(snap)
 	end
 	if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_ROLES_ASSIGNED"
@@ -1683,7 +1678,8 @@ function M.Enable()
 		EventRegistry:RegisterCallback("EditMode.Exit", function()
 			editing = false
 			driver:SetScript("OnUpdate", nil)
-			if not ns.Enabled(KEY) or InCombatLockdown() then return end
+			if not ns.Enabled(KEY) then return end
+			if InCombatLockdown() then pending = true return end -- the stand-ins go back after the fight (M.Apply)
 			for _, f in ipairs(frames) do preview(f) end
 			place()
 			paintAll()

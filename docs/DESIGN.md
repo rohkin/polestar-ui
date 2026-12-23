@@ -95,7 +95,7 @@ How a stock element is replaced, for every module.
    `/pui <window> on|off` (`/pui help` lists them), the "Use game window" entry
    of the window's own menu (the "..." left of ✕, Polestar's `W.ShowMenu`), or a
    small "Polestar" button of ours above the stock window's top right corner
-   while that one is in use (`ns.Switch` in Core.lua). The switch is live: off,
+   while that one is in use (`ns.Switch` in Core/WindowMenu.lua). The switch is live: off,
    ours closes and its doors step aside (`ns.Doors` binds and overlays only a
    module that is on; Character's toggle hook stays and does nothing); on, they
    come back. Never in combat (override bindings and secure buttons cannot
@@ -126,7 +126,7 @@ navigation), *high* (protected actions or secure headers).
 ## The Game Window Shell
 
 Every stock window becomes one `W.Shell(name, opts)` on the **compact grid**
-(`ns.Compact`, Core.lua): the band 0–60 (the title in Display, its subtitle
+(`ns.Compact`, Core/Shell.lua): the band 0–60 (the title in Display, its subtitle
 one line under it), the tab row 60–96 (36; the skin's when smaller), the
 hairline under it, the 44px footer, a 24 pad (the skin's less 8; content is
 laid out by `f.psPad`). Polestar's own grid (112 band, 40 tabs, 56 footer,
@@ -267,7 +267,7 @@ where Forever also routes the open through `GameEvent` (`TRAINER_SHOW`,
 interaction when the player closes it (`C_PlayerInteractionManager.ClearInteraction`
 or the stock close call), never twice when the game ended it. Off waits for
 `/reload` (`reloadOff`): routed back from our code, the stock window would open
-tainted. One helper does this for all five (`ns.Interaction`, Core.lua).
+tainted. One helper does this for all five (`ns.Interaction`, Core/Doors.lua).
 Doors only the stock code knows: none; the NPC is the only door. Gossip,
 the quest dialog and loot open on events their own frames register
 (below): each says how.

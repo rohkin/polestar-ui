@@ -10,7 +10,14 @@
 ## SavedVariables: PolestarUIDB
 ## SavedVariablesPerCharacter: PolestarUICharDB
 
-Core.lua
+Core\Modules.lua
+Core\Shell.lua
+Core\Widgets.lua
+Core\NpcWidgets.lua
+Core\Restyle.lua
+Core\Doors.lua
+Core\Dock.lua
+Core\WindowMenu.lua
 Movers.lua
 Modules\CharacterPages.lua
 Modules\Character.lua

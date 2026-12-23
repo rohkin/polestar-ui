@@ -1,7 +1,7 @@
 --@ title: HUD fade: the micro menu and bag bar on hover only
 --@ roots: MicroMenuContainer
 --@ stubs: stub_micromenu.lua
--- "Micro menu and bag bar on hover only" (Fader.lua, on by default): the micro menu stays at alpha 0 until the cursor is on one of its buttons or on one of our doors over them (Core.lua ns.Doors: the secure button takes the micro button's mouse), back to 0 once it leaves; Edit Mode shows it; the setting off gives it the HUD fade's alpha again. Drawn: pointed at.
+-- "Micro menu and bag bar on hover only" (Fader.lua, on by default): the micro menu stays at alpha 0 until the cursor is on one of its buttons or on one of our doors over them (Core/Doors.lua ns.Doors: the secure button takes the micro button's mouse), back to 0 once it leaves; Edit Mode shows it; the setting off gives it the HUD fade's alpha again. Drawn: pointed at.
 local Fader = PolestarUI.Fader
 local M = MicroMenuContainer
 local function near(a, b) return math.abs(a - b) < 0.01 end

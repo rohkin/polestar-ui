@@ -177,8 +177,10 @@ function look(o) {
 	if (point) { const b = box(o, info, info.mouse, lastMark()); o = { ...o, region: `${b.x},${b.y},${b.w},${b.h}` }; }
 	const dir = path.join(OUT, 'look'), s = source(o, 5, null, o.game && info.hwnd);
 	const line = still('LOOK', s.input, [...s.pre, ...cutFilters(o)], path.join(dir, `look-${clock(new Date()).replace(/:/g, '')}.jpg`));
-	const old = fs.readdirSync(dir).filter((f) => /^look-d+.jpg$/.test(f)).sort().reverse().slice(20);
-	for (const f of old) fs.unlinkSync(path.join(dir, f));
+	// By age, not name: the name is only the time of day.
+	const age = (f) => fs.statSync(f).mtimeMs;
+	const old = fs.readdirSync(dir).filter((f) => /^look-\d+\.jpg$/.test(f)).map((f) => path.join(dir, f)).sort((a, b) => age(b) - age(a)).slice(20);
+	for (const f of old) fs.unlinkSync(f);
 	return line;
 }
 

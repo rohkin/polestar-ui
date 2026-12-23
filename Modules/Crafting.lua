@@ -104,8 +104,18 @@ local function levelFilter(text)
 	return levelFiltered
 end
 
+-- Seconds until the recipe can be made again, or nil.
+local function cooldown(id)
+	local cd = C_TradeSkillUI.GetRecipeCooldown(id)
+	return cd and cd > 0 and cd or nil
+end
+-- The recipes the last redraw showed waiting for their cooldown: out of "Can
+-- make now", or on the page; and the recipe the page shows.
+local waiting, shown = {}, nil
+
 local function sections()
 	local byID, cats, list = {}, {}, {}
+	waiting = {}
 	local match = query ~= "" and not levelFiltered and query
 	for _, id in ipairs(C_TradeSkillUI.GetFilteredRecipeIDs() or {}) do
 		local info = C_TradeSkillUI.GetRecipeInfo(id)
@@ -129,7 +139,9 @@ local function sections()
 	local make, last = { key = "make", label = "Can make now", recipes = {} }, { key = "recent", label = "Recent", recipes = {} }
 	for _, c in ipairs(list) do
 		for _, r in ipairs(c.recipes) do
-			if r.count > 0 and not select(2, notes(r)) then table.insert(make.recipes, r) end
+			if r.count > 0 then
+				if not select(2, notes(r)) then table.insert(make.recipes, r) elseif cooldown(r.recipeID) then waiting[r.recipeID] = true end
+			end
 		end
 	end
 	for _, id in ipairs(recent()) do
@@ -762,6 +774,7 @@ function refresh()
 	if info then
 		W.ShellTitle(f, "Professions", lead .. (linked and who and ("%s's recipe: you cannot craft it."):format(who) or info.psCategory))
 		W.ShellBody(f, paintPage(info))
+		if cooldown(info.recipeID) then waiting[info.recipeID] = true end
 	else
 		hidePage()
 		W.ShellTitle(f, "Professions", lead .. ((query ~= "" or filtering()) and "No recipe you know matches." or "You know no recipes yet: a trainer teaches them."))
@@ -771,6 +784,17 @@ function refresh()
 	W.ShellWatermark(f, info == nil)
 	W.SetIconState(f.psFilter, filtering())
 	paintFooter(info)
+	shown = info
+end
+
+-- A cooldown changed: the page's note and the footer. A recipe ready again may
+-- move in the list, so then everything.
+local function paintCooldown()
+	for id in pairs(waiting) do if not cooldown(id) then return refresh() end end
+	if not shown then return end
+	W.ShellBody(f, paintPage(shown))
+	if cooldown(shown.recipeID) then waiting[shown.recipeID] = true end
+	paintFooter(shown)
 end
 
 -- The game's own recipe filters, as its Filter menu: skill-ups, materials,
@@ -1008,6 +1032,7 @@ function M.Show()
 		f.Search:SetText("")
 	end
 	closing = nil
+	levelFilter(query) -- cleared as the window hid, its search kept
 	refresh()
 	f:Show()
 end
@@ -1029,14 +1054,18 @@ function M.Enable()
 		end
 	end)
 	-- Bags, ranks and item names change in bursts: one redraw a frame.
+	-- Spell cooldowns change with every cast: alone, only what shows one.
 	local pending
-	local function changed()
+	local function changed(event)
 		if wanted and not (f and f:IsShown()) then return M.Show() end
-		if pending or not (f and f:IsShown()) then return end
-		pending = true
+		if not (f and f:IsShown()) then return end
+		local queued = pending
+		if event ~= "SPELL_UPDATE_COOLDOWN" then pending = refresh else pending = pending or paintCooldown end
+		if queued then return end
 		C_Timer.After(0, function()
+			local paint = pending
 			pending = nil
-			if f:IsShown() and not (C_TradeSkillUI.IsDataSourceChanging and C_TradeSkillUI.IsDataSourceChanging()) then refresh() end
+			if f:IsShown() and not (C_TradeSkillUI.IsDataSourceChanging and C_TradeSkillUI.IsDataSourceChanging()) then paint() end
 		end)
 	end
 	Polestar.RegisterEvent("GUILD_RECIPE_KNOWN_BY_MEMBERS", guildRecipeKnown)
@@ -1044,10 +1073,15 @@ function M.Enable()
 		"GET_ITEM_INFO_RECEIVED", "SPELL_UPDATE_COOLDOWN", "TRACKED_RECIPE_UPDATE", "PLAYER_EQUIPMENT_CHANGED" }) do
 		Polestar.RegisterEvent(e, changed)
 	end
-	Theme.OnChanged(changed, true)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows),
+-- not while the data source changes under it (as changed's redraw).
+function M.Repaint()
+	if f and f:IsShown() and not (C_TradeSkillUI.IsDataSourceChanging and C_TradeSkillUI.IsDataSourceChanging()) then refresh() end
+end
+
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return ProfessionsFrame and not (ProfessionsFrame.BookPage and ProfessionsFrame.BookPage:IsShown()) and ProfessionsFrame end
 
 ns.Module("crafting", M)

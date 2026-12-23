@@ -88,6 +88,8 @@ local function paintSlot(s)
 	local name = link and link:match("%[(.-)%]")
 	s.psName:SetText(name or s.psLabel)
 	local r, g, b = ns.QualityRGB(q or 1)
+	-- Off W.Color's file first, as the Character slots' names: its repaint would put the role colour back.
+	W.Uncolor(s.psName)
 	if name and r then s.psName:SetTextColor(r, g, b) else W.Color(s.psName, name and "text" or "textMuted") end
 	local ench = link and enchantText(id)
 	s.psEnchant:SetText(ench or "")
@@ -391,6 +393,9 @@ local function refresh()
 end
 
 -- Opens ours on the inspected unit (its data in: INSPECT_READY).
+-- Drawn again on a look or scheme switch while open (Core/Modules.lua, repaintWindows).
+function M.Repaint() if f and f:IsShown() and unit then refresh() end end
+
 function M.Show(u)
 	unit = u or unit
 	if not unit then return end
@@ -450,7 +455,7 @@ function M.Enable()
 	Polestar.RegisterEvent("INSPECT_HONOR_UPDATE", function() if shown() and section == "pvp" then refresh() end end)
 end
 
--- The stock window, for the button that switches back to ours (Core.lua).
+-- The stock window, for the button that switches back to ours (Core/WindowMenu.lua).
 function M.stock() return InspectFrame and InspectFrame:IsShown() and InspectFrame end
 
 ns.Module("inspect", M)

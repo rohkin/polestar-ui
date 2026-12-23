@@ -13,10 +13,13 @@ const { POLESTAR_DIR } = require('./helpers/lua');
 const { SCENES, GOLDEN, render, loadFonts } = require('../tools/preview');
 const { audit, describe } = require(path.join(POLESTAR_DIR, 'tools', 'preview', 'fit'));
 
-const out = render();
+// SHARD=i/n (tools/test.js): every n-th scene only, from the i-th. None: all.
+const [shard, shards] = (process.env.SHARD || '0/1').split('/').map(Number);
+const scenes = SCENES.filter((_, i) => i % shards === shard);
+const out = scenes.length ? render(scenes.map((s) => s.file.replace(/\.svg$/, ''))) : {};
 const fonts = loadFonts();
 
-for (const scene of SCENES) {
+for (const scene of scenes) {
 	const name = scene.file.replace(/\.svg$/, '');
 	const r = out[scene.file];
 

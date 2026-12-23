@@ -1,6 +1,6 @@
 # Move frames and places
 
-`Movers.lua` (after `Core.lua` in the .toc). The design and the later phases
+`Movers.lua` (after `Core/` in the .toc). The design and the later phases
 are in the moving plan (section 7); this is what phases 1 and 2 built.
 
 ## What moves
@@ -68,7 +68,7 @@ answers true (the unit frames: only while placed by Polestar).
 
 `PolestarUIDB.pos` (kept one more release) into the active layout: the bag
 windows' `{x, y}` (their `TOPLEFT` off `BOTTOMLEFT`, in their own units, the
-Menu scale) times the Menu scale; the feed's `{x, y}` off the bottom right as
+Menu scale) times the Menu scale (at Polestar's 0.92 base from 0.4.3; the setting itself before); the feed's `{x, y}` off the bottom right as
 is. The loot window followed the stock `LootFrame`'s Edit Mode place: with
 `PolestarUIDB.lootSeed` that place is read once off it as ours first shows.
 Other `pos` keys (Professions) are left alone.
@@ -134,8 +134,10 @@ Healer, Minimal) is:
   system, index and settings by enum name, looked up at apply time; a name
   the client lacks is skipped. Saved as the layout "Polestar: UI"
   (`C_EditMode.SaveLayouts`, `SetActiveLayout`; not protected, out of combat
-  only): the existing one by that name, else a new account layout, else a new
-  character layout (5 per type, `EditModeMaxLayoutsPerType`); both full: a
+  only): the existing one by that name, else a new account layout (after the
+  last account one, before the character's, as the game's own: the active
+  index would name another layout after the reload), else a new character
+  layout (5 per type, `EditModeMaxLayoutsPerType`); both full: a
   chat line, nothing written.
 - Our places for it (`places[ns.LayoutKey(name, type)]`: the unit frame
   pieces replaced whole, the damage meter and loot feed set, the rest kept),

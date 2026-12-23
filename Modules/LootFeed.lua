@@ -110,10 +110,11 @@ local layout
 local function release(row)
 	if row.timer then row.timer:Cancel(); row.timer = nil end
 	for _, g in ipairs(row.anims) do g:Stop() end
-	row:Hide()
+	-- Out of the list first: hiding a hovered row runs its OnLeave, which arms every row listed.
 	for i, r in ipairs(rows) do
 		if r == row then table.remove(rows, i) break end
 	end
+	row:Hide()
 	pool[#pool + 1] = row
 	if GameTooltip:GetOwner() == row then GameTooltip:Hide() end
 	layout(true)
@@ -233,8 +234,10 @@ local function makeRow()
 	g = row:CreateAnimationGroup() -- a merge: the ground brightens, inside the row's box
 	local up = g:CreateAnimation("Alpha"); up:SetTarget(row.Glint); up:SetFromAlpha(0.16); up:SetToAlpha(0); up:SetDuration(0.25)
 	row.Bump = g
-	g = row.Count:CreateAnimationGroup() -- the count swells back to size
-	local swell = g:CreateAnimation("Scale"); swell:SetOrigin("LEFT", 0, 0); swell:SetScaleFrom(1.3, 1.3); swell:SetScaleTo(1, 1); swell:SetDuration(0.25); swell:SetSmoothing("OUT")
+	-- A merge: the count fades up from dim. No Scale animation: on a font string the
+	-- client left the glyphs stuck enlarged and pixelated after quick merges.
+	g = row.Count:CreateAnimationGroup()
+	local swell = g:CreateAnimation("Alpha"); swell:SetFromAlpha(0.25); swell:SetToAlpha(1); swell:SetDuration(0.3); swell:SetSmoothing("OUT")
 	row.Swell = g
 	g = row.Sweep:CreateAnimationGroup()
 	local on = g:CreateAnimation("Alpha"); on:SetFromAlpha(1); on:SetToAlpha(1); on:SetDuration(0.5)

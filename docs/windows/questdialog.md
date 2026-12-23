@@ -14,8 +14,8 @@ marks (`QoL.Rewards`, feature-detected) sit on our choices.
 - **Shell:** plain, 520×540 on the compact grid (`ns.Compact`): the 60 band,
   the 44 footer, content by `f.psPad`. Band: the quest NPC's portrait in a
   40px well and its name as the title (`questnpc`, the quest book with none,
-  as `QuestFrame_SetPortrait`; `ns.NpcPortrait`, Core.lua). A
-  friendship NPC's standing heads the body (`ns.FriendshipBar`, Core.lua).
+  as `QuestFrame_SetPortrait`; `ns.NpcPortrait`, Core/NpcWidgets.lua). A
+  friendship NPC's standing heads the body (`ns.FriendshipBar`, Core/NpcWidgets.lua).
 - **3D portrait:** the giver's on an offer (`GetQuestPortraitGiver`), the
   turn-in's on the reward page (`GetQuestPortraitTurnIn`), in a flyout off
   the right edge (`ns.Flyout`, `ns.DockFlyout`): our own

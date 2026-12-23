@@ -18,7 +18,8 @@ label; gone when the plan is empty).
   player's money and, ending the row, the filter: Polestar's dropdown
   (`ns.SearchInFilter`), the search on top (the wares' names, on both tabs),
   then `MENU_MERCHANT_FRAME`'s choices with "Clear filters": lit while it
-  hides anything (the visit starts on the class, as the stock show resets it)
+  hides anything (the visit starts on the class, as the stock show resets it:
+  before the rows are painted, as the filter decides which ware an index is)
   or a search runs, "Search and filter (1 on)" in its tooltip; under the
   `MerchantFilterDisabled` game rule the dropdown holds the search alone.
 - **Buy:** every item on one scrolling page (the stock 10 a page is gone):
