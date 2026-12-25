@@ -175,7 +175,12 @@ local function page()
 	return p, h
 end
 
--- 1: a choice per screen layout (Layouts.lua), the one for the player's class and specialization marked.
+-- Layout cards: three to a row, the thumbnail 16:9 (a wireframe of the screen, LayoutPreview.lua), under
+-- it the name (the suggested one's tag under that) and a Use button. Smaller to fit the step's room
+-- (CARDS_ROOM: the 580 high window's body less the intro and the keep row), never scrolled.
+local CARD_GAP, CARD_FOOT, USE_W, CARDS_ROOM = 16, 34, 64, 330
+
+-- 1: a card per screen layout (Layouts.lua), the one for the player's class and specialization marked.
 local function layoutPage()
 	local p, h = page()
 	h.intro("Each lays out the whole screen for a role: unit frames, bars, chat, minimap and the rest. It goes into an Edit Mode layout of its own at UI scale "
@@ -183,19 +188,53 @@ local function layoutPage()
 	local suggested = ns.SuggestedLayout()
 	f.psSuggested = suggested
 	f.psLayout, f.psChoice = {}, {}
-	for _, l in ipairs(ns.LAYOUTS) do
-		local b, name, note = h.action(l.label, PICK[l.key] or l.help, "Use",
-			function() ns.AskLayout(l.key, function() resumeAt(LAYOUT + 1) end) end, { primary = l.key == suggested })
+	local pad, w, list = f.psPad, f.BodyWidth, ns.LAYOUTS
+	local perRow = 3
+	local rows = math.ceil(#list / perRow)
+	local cw = math.floor((w - (perRow - 1) * CARD_GAP) / perRow)
+	-- The thumbnail's height from the width, both cut down while the rows run past the room.
+	local th = math.floor(cw * 9 / 16 + 0.5)
+	local fit = math.floor((CARDS_ROOM - (rows - 1) * CARD_GAP) / rows) - CARD_FOOT
+	if th > fit then th, cw = fit, math.floor(fit * 16 / 9) end
+	local ch = th + CARD_FOOT
+	local top = p.y
+	for i, l in ipairs(list) do
+		local row, col = math.floor((i - 1) / perRow), (i - 1) % perRow
+		-- A short last row centred under the full ones.
+		local inRow = math.min(perRow, #list - row * perRow)
+		local x0 = math.floor((w - inRow * cw - (inRow - 1) * CARD_GAP) / 2)
+		local c = CreateFrame("Frame", nil, p)
+		c:SetSize(cw, ch)
+		c:SetPoint("TOPLEFT", p, "TOPLEFT", pad + x0 + col * (cw + CARD_GAP), -(top + row * (ch + CARD_GAP)))
+		local thumb = ns.LayoutWireframe(c, cw, th)
+		thumb:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		thumb:SetPreset(l.key)
+		-- What it gives: the card's tooltip (the full help is in the question after).
+		local tip = PICK[l.key] or l.help
+		c:EnableMouse(true)
+		c:SetScript("OnEnter", function(self) W.Tooltip(self, "ANCHOR_RIGHT", l.label, { tip }) end)
+		c:SetScript("OnLeave", function(self) W.HideTooltip(self) end)
+		local b = W.Button(c, "Use", function() ns.AskLayout(l.key, function() resumeAt(LAYOUT + 1) end) end,
+			{ primary = l.key == suggested, width = USE_W })
+		b:SetWidth(USE_W)
+		b:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+		local name = W.Text(c, "label", "text")
+		name:SetWidth(cw - USE_W - 8)
+		name:SetText(l.label)
 		local tag
 		if l.key == suggested then
-			tag = W.Text(p, "small", "accent")
-			tag:SetPoint("LEFT", name, "LEFT", math.ceil(name:GetStringWidth()) + 8, 0)
+			name:SetPoint("TOPLEFT", thumb, "BOTTOMLEFT", 0, -6)
+			tag = W.Text(c, "small", "accent")
+			tag:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -1)
+			tag:SetWidth(cw - USE_W - 8)
 			tag:SetText("Suggested for you")
+		else
+			name:SetPoint("LEFT", b, "LEFT", -(cw - USE_W), 0)
 		end
 		f.psLayout[l.key] = b
-		f.psChoice[l.key] = { button = b, name = name, note = note, tag = tag }
+		f.psChoice[l.key] = { button = b, name = name, tag = tag, thumb = thumb, tip = tip, card = c }
 	end
-	h.gap(4)
+	p.y = top + rows * ch + (rows - 1) * CARD_GAP + 16
 	f.psKeepLayout = h.action("Keep my current layout", "Nothing moves. The Layout tab in the settings has these any time.", "Keep mine",
 		function() done[LAYOUT] = true; show(LAYOUT + 1) end)
 	return p
@@ -305,6 +344,10 @@ local function build()
 	nav()
 	footer()
 	for i, make in ipairs(BUILD) do f.psPages[i] = make() end
+	-- Closed by the player (the close button, Escape, "All settings…"): not asked again. A hidden parent
+	-- (Alt+Z, a cinematic) also runs OnHide, the window itself still shown. A reload asked for from a step
+	-- resumes by setupStep either way.
+	f:HookScript("OnHide", function(self) if not self:IsShown() then markSeen() end end)
 	return f
 end
 
@@ -343,10 +386,6 @@ end
 
 -- Opens it if due and nothing is in the way; else the next try is the end of
 -- what blocks it (the fight, the Welcome, What's new, the clash prompt).
-	-- Closed by the player (the close button, Escape, "All settings…"): not asked again. A hidden parent
-	-- (Alt+Z, a cinematic) also runs OnHide, the window itself still shown. A reload asked for from a step
-	-- resumes by setupStep either way.
-	f:HookScript("OnHide", function(self) if not self:IsShown() then markSeen() end end)
 local function try()
 	-- Already open (not yet marked): a later retry event leaves it as it is.
 	if not due or not wanted() or (f and f:IsShown()) or InCombatLockdown() then return end

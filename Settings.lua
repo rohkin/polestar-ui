@@ -405,13 +405,39 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		scale("PolestarUIBags", "Bags scale", "bags' window"),
 	} })
 	-- A whole-screen layout to start from (Layouts.lua): the choice, then a button that writes it (again).
-	local picked
+	local picked, wireframes = nil, setmetatable({}, { __mode = "k" })
 	-- None applied yet: the one for the player's class and specialization. An old "dps" reads as Physical DPS.
 	local function presetChoice()
 		local p = ns.LayoutPreset(picked or PolestarUIDB.layoutPreset or ns.SuggestedLayout())
 		return p and p.key or "physical"
 	end
-	register({ tab = LAYOUT, section = "Screen layout", controls = {
+	-- The tab's pinned preview: the picked layout's wireframe (LayoutPreview.lua, the setup's cards' too),
+	-- 16:9 across the width (at most PREVIEW_W), drawn again when the dropdown picks another.
+	local PREVIEW_W = 480
+	local function layoutPreview(host)
+		local f = CreateFrame("Frame", nil, host)
+		local wire = ns.LayoutWireframe(f, PREVIEW_W, PREVIEW_W * 9 / 16)
+		f.Wireframe = wire
+		wireframes[wire] = true
+		f.caption = function()
+			local p = ns.LayoutPreset(presetChoice())
+			return p and p.label or nil
+		end
+		-- Polestar's page sizes a registered frame's width only (UI.Preview.Place): the height is ours to
+		-- set, or the frame has no rect and the wireframe anchored to it is never placed (CLIENT.md rule 12).
+		function f:Layout(width)
+			local w = math.min(PREVIEW_W, math.max(160, (width or PREVIEW_W) - 32))
+			local h = math.floor(w * 9 / 16 + 0.5)
+			self:SetSize(width or PREVIEW_W, h + 24)
+			wire:SetSize(w, h)
+			wire:ClearAllPoints()
+			wire:SetPoint("TOP", self, "TOP", 0, -12)
+			wire:SetPreset(presetChoice())
+			return h + 24
+		end
+		return f
+	end
+	register({ tab = LAYOUT, section = "Screen layout", preview = layoutPreview, controls = {
 		{ kind = "dropdown", label = "Layout", search = "layout, preset, dps, physical, melee, caster, tank, healer, minimal, edit mode, reset",
 			help = "A whole screen laid out for a role: the bars, chat, cast bar, cooldowns and unit frames. Picking one changes nothing until you use the button below.",
 			choices = function()
@@ -419,7 +445,10 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 				for _, p in ipairs(ns.LAYOUTS) do out[#out + 1] = { value = p.key, label = p.label } end
 				return out
 			end,
-			get = presetChoice, set = function(v) picked = v end },
+			get = presetChoice, set = function(v)
+				picked = v
+				for wire in pairs(wireframes) do wire:SetPreset(presetChoice()) end
+			end },
 		{ kind = "button", wide = true, button = "Use layout",
 			label = "Use the layout picked above, or put the one you use back as it started",
 			search = "layout, preset, reset, dps, physical, melee, caster, tank, healer, minimal",

@@ -322,6 +322,12 @@ local PRESETS = {
 }
 ns.LAYOUTS = PRESETS
 ns.LAYOUT_NAME, ns.LAYOUT_SCALE = NAME, SCALE
+-- The measures above the wireframe (LayoutPreview.lua) draws the presets with, so it keeps in step:
+-- the chat's box { w, h, x, y }, the minimap's right inset in its cluster and its top from the screen's,
+-- the loot feed's, boss column's and party holder's sizes (the party frames 140 wide, UnitFrames.lua), the unit frames' own.
+ns.LAYOUT_GEOMETRY = { EDGE = EDGE, CHAT = { CHAT_W, CHAT_H, CHAT_X, CHAT_Y }, MINIMAP_RIGHT = MINIMAP_RIGHT,
+	MINIMAP_TOP = GUIDE_TOP, FEED = { FEED_W, 200 }, BOSS = { BOSS_W, BOSS_H }, PARTY = { 140, 4 * 34 + 3 * 10 },
+	UNIT_SIZE = UNIT_SIZE }
 
 -- Keys saved by earlier versions (PolestarUIDB.layoutPreset): "dps" is Physical DPS now.
 local OLD_KEYS = { dps = "physical" }

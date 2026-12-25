@@ -2,7 +2,7 @@
 --@ roots: PolestarUISetup
 -- A first install (no saved data): the setup opens 4 s after login, at its first step. Six steps as top
 -- tabs; Next and Back walk them, a step left with Next is checked. The layout step: each layout a choice with
--- its name, a short line on what it gives and a Use button; the one for the class and specialization marked.
+-- its wireframe, its name and a Use button, what it gives in its tooltip; the one for the class and specialization marked.
 local ns = PolestarUI
 assert(PolestarUIDB.setupSeen == 0, "a fresh install not due")
 -- Polestar hidden (/polestar hide hides its layer, W.Shell's parent): the setup, opened by the addon, still shows.
@@ -33,7 +33,11 @@ assert(f.psStep == 1 and f.Title:GetText() == "Screen layout", "not on the layou
 assert(f.footerButtons.right[1].Label:GetText() == "Next" and not f.psBack, "first step: Next, no Back")
 for _, l in ipairs(ns.LAYOUTS) do
 	local c = f.psChoice[l.key]
-	assert(c and c.name:GetText() == l.label and (c.note:GetText() or "") ~= "", "no choice or description for " .. l.key)
+	assert(c and c.name:GetText() == l.label and (c.tip or "") ~= "", "no choice or description for " .. l.key)
+	-- Its thumbnail: the layout's own wireframe, the player's frame and the chat in it.
+	local ids = {}
+	for _, pc in ipairs(c.thumb.psPieces) do ids[pc.id] = true end
+	assert(c.thumb.psKey == l.key and ids.PolestarUIPlayerFrame and ids["ChatFrame:"], "no wireframe for " .. l.key)
 	assert((c.tag ~= nil) == (l.key == f.psSuggested) and c.button.psPrimary == (l.key == f.psSuggested), "suggested mark on " .. l.key)
 end
 assert(f.psKeepLayout, "no keep-my-layout choice")

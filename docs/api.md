@@ -107,6 +107,12 @@ Do not read whole: `grep -n "ns.TopNav" docs/api.md` (or `"H.Bar("`) lands on th
 ## Layouts.lua
 
 - `ns.LAYOUTS` (Layouts.lua): the screen layouts (Tank, Physical DPS, Caster DPS, Healer, Minimal; `ns.LayoutPreset(key)`, an old "dps" read as "physical"); `ns.SuggestedLayout()` (the key for the player's class and spec: role, then primary stat; the setup page marks it); `ns.AskLayout(key, applied?)` (modal, then `applied()` and reload), `ns.ApplyLayout(key)` (writes the Edit Mode layout "Polestar: UI", our places/sizes under `ns.LayoutKey(name, type)` (Movers.lua), UI scale 0.65; false in combat or with no layout slot), `PolestarUIDB.layoutPreset`; `docs/movers.md`. Tests: `stub_layouts.lua` (after `stub_movers.lua`; `stub.savedLayouts`).
+- `ns.LAYOUT_GEOMETRY` (Layouts.lua): the measures the presets are laid out with, for the wireframe: `EDGE`, `CHAT` (`{w, h, x, y}`), `MINIMAP_RIGHT`, `MINIMAP_TOP`, `FEED`, `BOSS`, `PARTY` (`{w, h}`), `UNIT_SIZE` (group -> `{w, h}`).
+
+## LayoutPreview.lua
+
+- `ns.LayoutWireframe(parent, w, h)` (LayoutPreview.lua): a frame drawing a preset's wireframe (a 16:9 screen, a box per piece toned by group, fitted and centred in the frame's size); `f:SetPreset(key)` draws `key`'s (`f.psKey`, `f.psPieces`), `f:Redraw()` again at its size now; theme changes repaint it. The setup's layout cards and the settings' Layout tab preview.
+- `ns.LayoutPieces(key)` (LayoutPreview.lua): preset `key`'s pieces from its own data (`systems`, `places`, `sizes`): `{ x, y, w, h, tone, dim, label?, id }` in UI units at the layouts' scale on a 16:9 screen (768 / 0.65 high), bottom-left origin, in drawing order; hidden pieces left out, in-combat and hover-only ones `dim`. nil for an unknown key.
 
 ## Settings.lua
 

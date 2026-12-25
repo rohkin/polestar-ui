@@ -132,6 +132,31 @@ icons["Border"].set(2)
 assert(pf.laidOut >= laid + 2, "the preview did not repaint on a look change")
 override.set(nil)
 pf:Hide()
+-- The Layout tab's pinned preview: the picked layout's wireframe (LayoutPreview.lua), drawn again on a pick.
+assert(previews.Layout, "no layout preview")
+local layoutDrop = in_["Screen layout"]["Layout"]
+local lf = previews.Layout(UIParent)
+local lh = lf:Layout(400)
+assert(lh > 0 and lf.Wireframe.psKey == layoutDrop.get(), "the wireframe is not the picked layout")
+-- Polestar's page sizes only its width: the height is ours, else the frame has no rect in the client (rule 12).
+assert(lf:GetHeight() == lh, "the preview frame has no height of its own")
+-- Moved under a panel standing higher (the grouped page's Preview panel): the boxes come back over it on show.
+local panel = CreateFrame("Frame", nil, UIParent)
+panel:SetFrameLevel(lf:GetFrameLevel() + 40)
+local cascaded = stub.cascadeVisibility
+stub.cascadeVisibility = true -- as the client: a shown parent shows (OnShow) what it holds
+lf:Hide()
+lf:SetParent(panel)
+lf:Show()
+stub.cascadeVisibility = cascaded
+assert(lf.Wireframe.psBoxes[1]:GetFrameLevel() > panel:GetFrameLevel(), "the wireframe's boxes stay under the panel")
+layoutDrop.set("minimal")
+assert(lf.Wireframe.psKey == "minimal" and lf.caption() == "Minimal", "the wireframe did not follow the pick")
+local shown = {}
+for _, pc in ipairs(lf.Wireframe.psPieces) do shown[pc.id] = pc end
+assert(not shown["ActionBar:RightBar1"] and shown["ActionBar:Bar2"].dim and not shown["ActionBar:MainBar"].dim, "Minimal's hidden and in-combat bars")
+layoutDrop.set(nil)
+lf:Hide()
 -- The Frames look's rows as Polestar's page makes them (W.SetDisabledWhen, then psControl): turning the
 -- override on enables every row at once (the page re-checks `disabled` on a setting change only), and each
 -- row writes the frames group's own value, which the painted edge follows.

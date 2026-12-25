@@ -2,7 +2,7 @@
 
 One row per file the game loads (`PolestarUI.toc`, plus what `WorldMap.xml` and the client load). Key: the `/pui` name (`ns.Module`). Stubs: `tests/lua/stub_<name>.lua`. Scenes: `tests/scenes/<key>*.lua`. A new file gets its row here (`tests/docs.test.js` checks).
 
-Load order is the .toc's: `Core/`, `Movers.lua`, `Modules/`, `Addons/`, `Layouts.lua`, `Settings.lua`, `Setup.lua`. A new window goes before Tooltips.
+Load order is the .toc's: `Core/`, `Movers.lua`, `Modules/`, `Addons/`, `Layouts.lua`, `LayoutPreview.lua`, `Settings.lua`, `Setup.lua`. A new window goes before Tooltips.
 
 ## Core
 
@@ -109,6 +109,7 @@ Load order is the .toc's: `Core/`, `Movers.lua`, `Modules/`, `Addons/`, `Layouts
 | File | Key | What | Doc | Stubs |
 | --- | --- | --- | --- | --- |
 | `Layouts.lua` | - | Screen layout presets | `docs/movers.md` | layouts, layoutknown |
+| `LayoutPreview.lua` | - | A layout preset's wireframe (setup cards, the Layout tab's preview) | `docs/settings.md` | - |
 | `Settings.lua` | - | Our page in Polestar's settings | `docs/settings.md` | - |
 | `Setup.lua` | - | First-run setup window | `docs/settings.md` | layouts |
 | `Bindings.xml` | - | Key bindings (damage meter toggle), not in .toc | - | - |
