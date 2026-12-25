@@ -700,6 +700,16 @@ restyled out of combat. `SetAlpha(0)` is allowed on an action button's own
 state frames and textures whose alpha the game never writes (cast, interrupt,
 reticle, cooldown flash, autocast, proc alert): `Modules/ActionStates.lua`.
 
+**The way to move or size one:** change its entry in the player's saved layout
+and let the game apply it: `C_EditMode.GetLayouts`, `SaveLayouts`, then
+`SetActiveLayout` with the same index (saving alone applies nothing). None of
+these is protected; we call them out of combat only, never on a preset and never
+while Edit Mode is open. Seen in game (2026-12-25): the game applies it at once
+through `EDIT_MODE_LAYOUTS_UPDATED`, and `EditModeManagerFrame.layoutInfo` and the
+systems' `systemInfo` stay secure (`issecurevariable`). Only through
+`ns.EditLayout`: `Layouts.lua` and `Modules/EditModeMovers.lua`
+(`docs/movers.md`).
+
 **Exception (the user's leave), the minimap's screen clamp:** from
 `Modules/Minimap.lua` only, `MinimapCluster:SetClampRectInsets(...)` to
 the visible map square's edges inside the cluster's box, re-set by

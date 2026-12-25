@@ -45,10 +45,12 @@ Modules\HUD.lua
 Modules\Fader.lua
 Modules\UnitFrames.lua
 Modules\Minimap.lua
+Modules\EditModeMovers.lua
 Modules\ActionStates.lua
 Modules\ActionBars.lua
 Modules\BagBar.lua
 Modules\MicroMenu.lua
+Modules\GameMenu.lua
 Modules\Auras.lua
 Modules\CastBars.lua
 Modules\StatusBars.lua

@@ -56,7 +56,7 @@ the settings gear and minimize; the guide's divider under it; the list
 under that, a thumb when it scrolls, a resize grip (min 180x80). Head drag
 moves it (not while locked or non-interactive); `ns.Place(NAME..i, …)` keeps
 its place per Edit Mode layout (window 1 seeded from where the game's meter
-stood), placed on its first show. Visibility (Always, In combat, In a group,
+stood), placed on its first show; its Move frames box is the window's own size, and a right-click on it sets width and height ([movers.md](../movers.md)). Visibility (Always, In combat, In a group,
 Swap with the loot window, Hidden) and Opacity are per meter.
 
 **Swap with the loot window** (the player's pick, 2026-12-17: ElvUI's

@@ -45,12 +45,11 @@ stub.fire("GROUP_ROSTER_UPDATE")
 stub.inCombat = false
 stub.fire("PLAYER_REGEN_ENABLED")
 stub.assertNoErrors()
--- The power text shares the health value's right edge, and follows the Status Text CVar.
+-- The power text stands in the middle of the power bar, and follows the Status Text CVar.
 do
-	local _, _, _, hx = P.healthText:GetPoint()
-	local _, rel, _, px = P.powerText:GetPoint()
-		assert(rel == P.Power and P.powerText:GetParent():GetFrameLevel() > P.Health:GetFrameLevel(), "power text on the power bar, above the health")
-	assert(P.powerText:GetJustifyH() == "RIGHT" and hx == px, "power text on the health value's right edge")
+	local point, rel, relPoint, x, y = P.powerText:GetPoint()
+	assert(rel == P.Power and P.powerText:GetParent():GetFrameLevel() > P.Health:GetFrameLevel(), "power text on the power bar, above the health")
+	assert(point == "CENTER" and relPoint == "CENTER" and x == 0 and y == 0 and P.powerText:GetJustifyH() == "CENTER", "power text not centred on the power bar")
 	stub.cvars.statusText = "0"
 	stub.fire("CVAR_UPDATE", "statusText")
 	assert(P.powerText:GetText() == "", "power text follows statusText off")

@@ -212,7 +212,7 @@ local function build()
 		ns.CloseModal(asked)
 	end)
 	Polestar.CloseOnEscape(NAME)
-	placed = ns.Place(NAME, f, { label = "Loot window", scaled = true, enabled = function() return not underMouse() end,
+	placed = ns.Place(NAME, f, { label = "Loot window", scaled = true, page = "loot", enabled = function() return not underMouse() end,
 		size = function() return WIDTH * ns.PlaceScale(NAME), (TOP + 4 * ROW_H) * ns.PlaceScale(NAME) end,
 		default = function() return "TOPLEFT", "TOPLEFT", 16, -116 end })
 end

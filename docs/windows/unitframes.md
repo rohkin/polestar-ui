@@ -18,10 +18,16 @@ resize anything, so the stock layout (round portraits, bars where the
 stock art puts them) would stay. The user chose our own frames and gave
 leave for rule 16: the stock frame is kept and only veiled.
 
-**Layout.** Each group has a size (the Unit frames tab's width and height
-sliders, 60-400 x 16-120, per Edit Mode layout as the scale is:
-`PolestarUIDB.unitSizes[layout][group] = {w, h}`, unset = the default; a
-layout seen for the first time copies the last one's). The defaults: player
+**Layout.** Each group has a size (the Unit frames tab's and the Move frames
+panel's sliders, per Edit Mode layout as the scale is:
+`PolestarUIDB.unitSizes[layout][group] = {w, h, share = s}`, `h` the whole
+frame's height, `s` the power line's part of it (nil: automatic, below), unset
+= the default; a layout seen for the first time copies the last one's). Width
+60-400, height 16-300; a group with a power line also has "Power bar", 0-50%
+of the height (`Power` / `SetPower`): the line is that share of the height, 1
+unit at least, and health gets the rest, so it never changes the frame's size,
+and a new height keeps the share; 0 hides line, divider and power text.
+The defaults: player
 and target 220 x 32, focus 150 x 22, targets of target 110 x 18, pet
 110 x 18, a party member 140 x 34, a party pet 72 x 16, a boss 200 x 30
 (at the bosses' scale, 0.75). Layouts.lua's presets build on them. The
@@ -34,8 +40,8 @@ Every frame is one row: the health bar over a 1px divider (the guide
 window's rule, `Theme.Wash("divider")`) and the power line under it: 3
 units on the player, target and bosses, 2 on the focus, pet and party
 (a 32-high frame: 26 health, 1 divider, 3 power, 1 in), none on a target of
-target or a party pet. A frame made 44 units or more over the line (26 for
-the focus and pet) takes two rows: level and name on top, the value bottom
+target or a party pet (automatic: 6% of a taller frame). A frame whose health
+is 43 units or more (25 for the focus and pet) takes two rows: level and name on top, the value bottom
 right. On the bar, 5 in (3 on the small frames): the level (Small,
 `textDim`; the rank a suffix: "25", "25+" elite, "25R" rare, "25R+" rare
 elite, "??" for an unknown level), then the name (Label; Small on the focus,
@@ -44,9 +50,9 @@ pet, targets of target and party pets), and the value at the far end
 threat percent) starts, in an ellipsis in the client. There is no class stripe (removed 2026-12-20): bars start 1 px in, inside
 the hairline, and the 3D portrait, when chosen, stands on the outer side.
 No portrait at first
-(the "3D portraits" setting brings the square back on the outer side, the
-frame's height less the hairlines; the hit text rides on it, so it shows
-only with portraits on).
+(a group's "Portrait" option brings the square back on the outer side, the
+frame's height less the hairlines, half its width at most; the hit text rides
+on it, so it shows only with portraits on).
 - **Player:** level, name, value, power 3. **Target:** the same, its rank.
   **Focus:** level, name, the percent (narrow), power 2.
 - **Target of target:** the name on an 18-unit bar; no power or value.
@@ -68,7 +74,24 @@ only with portraits on).
 All text is outlined with a hard shadow, as on the transparent guide window
 (HUD rule).
 
-**Value text** (Status Text: shown with the game's "statusText" on, else on
+**Text and portrait per group** (`PolestarUIDB.unitLooks[group] = {portrait,
+healthText, powerText}`, for every layout; the module's `Look` / `SetLook`,
+nil = none of its own). Health text and power text: `game` (as the game's
+Status Text options, the paragraph below), `value`, `max` ("Value / max"),
+`percent`, `both`, `off`; every one but `game` shows always, on the small
+frames too (the name shortens). Defaults: health `game`, a party member
+`missing` (its deficit; it has no `game`), power `off`, no portrait. A save
+from before with "3D portraits" or "Power text" on
+(`PolestarUIDB.unitframes.portrait` / `.powerText`, options for every frame at
+once) keeps that look: a group with nothing of its own reads them (`game` for
+the power; never the party's). Dead, Ghost and Offline show even with `off`.
+A power format shows nothing on a unit known to have no power. A party
+member's power text is made the first time it is asked for.
+The power text stands in the middle of the power line, over its edges where the
+line is thin, in Polestar's `text` token with the HUD outline and shadow; it
+never changes a size, and goes with a hidden line.
+
+**Value text** (`game`; Status Text: shown with the game's "statusText" on, else on
 mouse-over, as before): "Both" is "84.2K · 78%", the percent and its dot in
 `textMuted` (`Theme.Hex`, one `SetFormattedText` on the secret values);
 "Percent" the percent; "Numeric" "84.2K / 108K". The focus, pet and bosses
@@ -282,11 +305,11 @@ stand in with the player too, and go back to their units as it closes.
 | Stock | Ours |
 |---|---|
 | Health and power bars, values | ours, from the client's secret values (StatusBar, SetFormattedText, AbbreviateNumbers, UnitHealthPercent) |
-| Status text: `statusText` (always or on mouse-over), `statusTextDisplay` (NUMERIC, PERCENT, BOTH, NONE) | the same CVars: NUMERIC "12.4K / 20.0K", PERCENT "62%", BOTH "12.4K · 62%" (the percent muted) (SetFormattedText, the pipe escaped); NONE (the game's default, with `statusText` 0) is NUMERIC on mouse-over, as stock; a party block always shows its percent. Power text follows them too, on by default (the "Power text" setting), right-aligned at the health value's x (centred on the power bar on every frame, in its own unclipped frame above both bars; on a slim frame's 4 px strip it overhangs): PERCENT "65%", BOTH "2600 | 65%"\| 65%" (`UnitPowerPercent` on `CurveConstants.ScaleTo100`, secret-safe), else the value |
+| Status text: `statusText` (always or on mouse-over), `statusTextDisplay` (NUMERIC, PERCENT, BOTH, NONE) | the same CVars: NUMERIC "12.4K / 20.0K", PERCENT "62%", BOTH "12.4K · 62%" (the percent muted) (SetFormattedText, the pipe escaped); NONE (the game's default, with `statusText` 0) is NUMERIC on mouse-over, as stock; a party block shows its deficit. Each group can have a format of its own instead ("Text and portrait per group"). Power text (off by default) follows them too on "Game setting", centred on the power bar both ways, in its own unclipped frame above both bars (on a thin line it overhangs): PERCENT "65%", BOTH "2600 | 65%"\| 65%" (`UnitPowerPercent` on `CurveConstants.ScaleTo100`, secret-safe), else the value |
 | Dead, Ghost, Offline | the health text says so; bar in textMuted |
 | Name, level, `??` skull, elite/rare/boss dragon | name, level ("??" for the skull, in its red), the rank a suffix on the level; the stock skull is veiled |
-| Portrait | off by default (the B1 look); the setting brings a square 3D model (2D game portrait while the unit is out of sight). The model loads only for another unit (its GUID; while that is secret, on the events that change the unit), its portrait camera set before `SetUnit` and again on `OnModelLoaded`, kept at alpha 0 until then (a quarter second at most), so the unframed model never shows |
-| Hit text on the portrait (player, pet: `PlayerFrame...HitIndicator.HitText`, `PetHitIndicator`, `CombatFeedback_OnCombatEvent` on `UNIT_COMBAT`) | ours over the portrait's model, centred, in Polestar's number face, outlined: stock's words, colours (magic yellow, heals green, energize blue) and sizes (crit 1.5, glancing/absorb/block/resist 0.75, immune 0.5) on half the frame's height, faded as stock's (0.2 in, 0.7 held, 0.3 out; an OnUpdate only while it shows). The units stock listens to (player and vehicle; pet and player), so a vehicle shows on its frame. Stock gates it on nothing and so does ours (always shown, as on the game's own frames), except with the portrait setting off. The amount is secret: `BreakUpLargeNumbers` into `SetFormattedText`, never compared (a secret amount under ABSORB, BLOCK or RESIST is taken as a full one: the word). The stock pet's text is veiled with its plain frame (rule 16); the player's goes with its hidden Main |
+| Portrait | off by default (the B1 look); the option per group (player, target, focus, pet) brings a square 3D model (2D game portrait while the unit is out of sight). The model loads only for another unit (its GUID; while that is secret, on the events that change the unit), its portrait camera set before `SetUnit` and again on `OnModelLoaded`, kept at alpha 0 until then (a quarter second at most), so the unframed model never shows |
+| Hit text on the portrait (player, pet: `PlayerFrame...HitIndicator.HitText`, `PetHitIndicator`, `CombatFeedback_OnCombatEvent` on `UNIT_COMBAT`) | ours over the portrait's model, centred, in Polestar's number face, outlined: stock's words, colours (magic yellow, heals green, energize blue) and sizes (crit 1.5, glancing/absorb/block/resist 0.75, immune 0.5) on half the frame's height (120 and half its width at most), faded as stock's (0.2 in, 0.7 held, 0.3 out; an OnUpdate only while it shows). The units stock listens to (player and vehicle; pet and player), so a vehicle shows on its frame. Stock gates it on nothing and so does ours (always shown, as on the game's own frames), except with the portrait setting off. The amount is secret: `BreakUpLargeNumbers` into `SetFormattedText`, never compared (a secret amount under ABSORB, BLOCK or RESIST is taken as a full one: the word). The stock pet's text is veiled with its plain frame (rule 16); the player's goes with its hidden Main |
 | Heal prediction, absorbs, heal absorbs | the client's calculator (`CreateUnitHealPredictionCalculator`, `UnitGetDetailedHealPrediction`): incoming heals up to the missing health, shields up to what is still missing after them, heal absorbs up to the health, netted against the heals (stock's maths, done by the client on secrets); the over-absorb and over-heal-absorb end glows from its clamped flags. Without the calculator: the plain totals |
 | Mana cost prediction (player) | the cast's cost eating into the power fill (above) |
 | Threat (glow), combat flash | the edge in the threat colour (player, pet, party), the underline and percent (target, focus, bosses); no glow (Cues above) |
@@ -344,11 +367,13 @@ Asked again on `UNIT_IN_RANGE_UPDATE` (the alpha only), each paint and each
 HUD fade step. Scene: `unitframes-range`.
 
 **Settings** (`/pui unitframes`, a small page of ours,
-`PolestarUIUnitFramesOptions`): 3D portraits (off), Power text (off), Smooth bars, Fade out of range (on), Damage trail, saved in
-`PolestarUIDB.unitframes`. Our settings page's Unit frames tab has them too,
-and "Unit frame places": a Move frames button, then per group "Placed by"
-(Polestar, Edit Mode), its scale (50-200%, per layout) and its width and
-height (per layout). Its "..." menu has "Use game window".
+`PolestarUIUnitFramesOptions`): Smooth bars, Fade out of range (on), Damage trail, saved in
+`PolestarUIDB.unitframes`, and a button to our settings page. Its Unit frames
+tab has them too; "Unit frame places": a Move frames button, then per group
+"Placed by" (Polestar, Edit Mode) and its scale (50-200%, per layout); and a
+section per group with its width, height and power bar (per layout), portrait, health
+text and power text (what its spec has: `M.Rows(group)`, the same rows as its
+box's panel in Move frames). Its "..." menu has "Use game window".
 
 **Switch:** `/pui unitframes on|off`, live (refused in combat): off hides ours,
 gives the stock frames their mouse, art and bars back at once.
@@ -406,7 +431,8 @@ frames (`stub.updateBosses`), and state drivers. `stub_editmode.lua` (minimap an
 `unitframes-options`, `unitframes-tot`, `unitframes-group`,
 `unitframes-group-editmode`, `unitframes-pet` (the pet stays on its box
 while the game unanchors its frame: dismissed, summoned, a vehicle),
-`unitframes-predict` (heals, a shield past the missing health, a heal
+`unitframes-looks` (each group's text formats and portrait, the power bar's share,
+old saves read or converted), `unitframes-predict` (heals, a shield past the missing health, a heal
 absorb and their colours, smooth bars, a cast's power cost), `unitframes-trail`
 (the damage trail: a loss held then drained, a heal snapping past it, no red
 past the new health on a heal with and without Smooth bars, a maximum change in

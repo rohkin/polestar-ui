@@ -3,15 +3,18 @@
 -- Mode layout, PolestarUIDB.places[layout][key] = { point, relPoint, x, y,
 -- scale = s } (UIParent's units; scale absent at 1), and moved in Polestar's
 -- Move frames (Polestar.Movers; nothing of Polestar edited). Edit Mode's
--- active layout is only read (EditModeManagerFrame:GetActiveLayoutInfo):
--- nothing is ever written to Edit Mode or registered with it. A layout seen
+-- active layout is only read here (EditModeManagerFrame:GetActiveLayoutInfo;
+-- the game's own pieces in Move frames: Modules/EditModeMovers.lua). A layout seen
 -- for the first time starts as a copy of the one before, so nothing jumps;
 -- after that, each layout keeps its own. /pui move and the settings' buttons
 -- open the mode; the game's Edit Mode neither opens nor closes it.
 
 local ADDON, ns = ...
+local W, Theme = Polestar.Widgets, Polestar.Theme
 
 local pieces, order, after = {}, {}, {}
+local panels = {} -- key -> what a right-click on its box sets: a piece of ours, or ns.MoverPanel's
+local scaleOwner = {} -- scale key -> the piece that keeps it for Revert (pieces can share one: the bags)
 local active -- the layout key places are read from and written to
 
 -- The active Edit Mode layout's key: its name (a character's: with the
@@ -102,6 +105,8 @@ end
 local function placeAll()
 	for _, key in ipairs(order) do place(pieces[key]) end
 	for _, fn in ipairs(after) do fn() end
+	-- The boxes (and our panel's values) are the last layout's.
+	if ns.Moving() and Polestar.Movers.Refresh then Polestar.Movers.Refresh() end
 end
 
 -- fn() after every piece is placed again (a layout switch): Bags restacks.
@@ -125,6 +130,52 @@ function ns.SetPlaceScale(key, s)
 	if pieces[key] then place(pieces[key]) end
 end
 
+-- A piece as Move frames keeps it for Revert and Discard: its place (nil: the
+-- default), its size (or all its `keep` holds), its scale. A shared scale is kept by one piece only, or
+-- another's older copy could undo the revert.
+local function stateOf(p)
+	local e, t = layout()[p.key], {}
+	if e and e[1] then t.place = { e[1], e[2], e[3], e[4], early = e.early } end
+	if p.keep then t.kept = p.keep.save() elseif p.resize then t.size = { p.resize.get() } end
+	if p.scaleKey and scaleOwner[p.scaleKey] == p.key then t.scale = ns.PlaceScale(p.scaleKey) end
+	return t
+end
+
+-- Back to such a state; nil: every default.
+local function restoreState(p, v)
+	v = v or { scale = 1 }
+	local t, at = layout(), v.place
+	local s = t[p.key] and t[p.key].scale
+	if at then
+		-- An early seed is only early until Edit Mode has said its layout.
+		t[p.key] = { at[1], at[2], at[3], at[4], scale = s, early = not known and at.early or nil }
+	else
+		t[p.key] = s and { scale = s } or nil
+	end
+	local r = p.resize
+	if p.keep then
+		p.keep.restore(v.kept)
+	elseif r then
+		if v.size then r.set(v.size[1], v.size[2]) else r.set(r.w, r.h) end
+	end
+	place(p)
+	-- Last, and through ns: Bags' wrap rescales and restacks its windows.
+	if p.scaleKey then ns.SetPlaceScale(p.scaleKey, v.scale or ns.PlaceScale(p.scaleKey)) end
+	if p.done then p.done() end
+end
+
+-- The panel of a box whose spec is not ns.Place's (Modules/EditModeMovers.lua):
+-- o = { label, page (nil: no Its settings button), note = a dim line under the
+-- rows, done = fn (as resize.done), loose = fn (true: something else places
+-- it, so a size change leaves its corner alone), sliders = fn -> { { key, label,
+-- help?, min, max, step, format (a string or fn), get = fn -> v, set = fn(v),
+-- default = fn -> v (nil: set(nil)), shown = fn?, hold = fn(on)? (pressed, let go) } } }. A row may
+-- also be of kind = "toggle" or "dropdown" (choices = a list of { value, text }, or
+-- a function giving one), and `look` (no size: Reset size leaves it alone).
+function ns.MoverPanel(key, o)
+	panels[key] = { key = key, label = o.label or key, page = o.page, note = o.note, done = o.done, loose = o.loose, sliders = o.sliders }
+end
+
 -- ns.Place(key, frame, o): `frame` placed from the active layout's place, else
 -- o.default() -> point, relPoint, x, y (UIParent's units), and moved in
 -- Polestar's Move frames. o = { label, default, size = fn -> w, h (its box
@@ -135,11 +186,25 @@ end
 -- layout that has none, saved; else default), fixedSize, dragged = true (the player drags
 -- it: a point set on it by the drag, TOPLEFT off UIParent's BOTTOMLEFT as
 -- ns.DragWindow and the bag windows' drop set it, is kept as its place; the
--- points we set are not) }. -> place(): puts it there again.
+-- points we set are not), scaleKey = the key its scale is kept under (its own
+-- while `scaled`; the bags share one), resize = its width and height, page = the
+-- module key whose settings tab its panel opens }. -> place(): puts it there again.
+-- A right-click on its box opens the panel: a slider for the scale of scaleKey,
+-- and for resize = { get = fn -> w, h (the piece's own units), set = fn(w, h)
+-- (light: runs at each step of a slider's drag), w, h (the default), minW, maxW,
+-- minH, maxH (the screen's size at most), fixedH = fn (true: no height to set
+-- now), help (the sliders' tooltip), done = fn (once the panel closes, and after
+-- a revert) }. rows = fn -> more rows (as ns.MoverPanel's sliders): before the
+-- scale, those marked `look` after it; `inside`: it changes no size of the box.
+-- keep = { save = fn -> value, restore = fn(value; nil: the defaults) }: what Revert
+-- and Discard put back in place of the size (that and what the rows set).
 function ns.Place(key, f, o)
-	local p = { key = key, frame = f, default = o.default, enabled = o.enabled, scaled = o.scaled, seed = o.seed }
+	local p = { key = key, label = o.label or key, page = o.page, frame = f, default = o.default, enabled = o.enabled, scaled = o.scaled, seed = o.seed,
+		resize = o.resize, more = o.rows, keep = o.keep, scaleKey = o.scaleKey or o.scaled and key or nil }
+	if p.scaleKey and not scaleOwner[p.scaleKey] then scaleOwner[p.scaleKey] = key end
 	if not pieces[key] then order[#order + 1] = key end
-	pieces[key] = p
+	pieces[key], p.done = p, o.resize and o.resize.done
+	panels[key] = (p.resize or p.scaleKey or p.more) and p or nil -- else Polestar's own menu
 	if o.dragged then
 		hooksecurefunc(f, "SetPoint", function(_, point, rel, relPoint, x, y)
 			if p.applying or not (point == "TOPLEFT" and rel == UIParent and relPoint == "BOTTOMLEFT") then return end
@@ -165,7 +230,9 @@ function ns.Place(key, f, o)
 				local s = layout()[key] and layout()[key].scale
 				layout()[key] = s and { scale = s } or nil
 				place(p)
-			end })
+			end,
+			save = function() return stateOf(p) end,
+			restore = function(v) restoreState(p, v) end })
 	end
 	return function() place(p) end
 end
@@ -254,11 +321,315 @@ function ns.ShowAll(on)
 	return true
 end
 
+---------------------------------------------------------------------------
+-- A right-click on one of our boxes: a small panel of ours in place of
+-- Polestar's menu, as Edit Mode's settings for a system: sliders for the
+-- piece's width, height and scale, its other options, and that menu's actions. The box's top left
+-- corner stays put, whatever point its place is kept at.
+---------------------------------------------------------------------------
+
+local PANEL_W, PANEL_PAD, PANEL_HEAD, ROW_H, BUTTON_H, PANEL_GAP = 320, 16, 40, 32, 28, 12
+
+local panel -- built on the first right-click; panel.psPiece: whose it is while shown
+local wrapped = {} -- box -> true once its right-click is ours
+
+local floor, min, max, abs = math.floor, math.min, math.max, math.abs
+
+-- Another window on the same scale (the bags): its box changes too.
+local function sharesScale(p)
+	if not p.scaleKey then return false end
+	for key, o in pairs(pieces) do
+		if key ~= p.key and o.scaleKey == p.scaleKey then return true end
+	end
+end
+
+-- Runs apply() (the piece's new size) and puts the box's top left back where it
+-- was; MoveTo saves that at the piece's own anchor point. The corner is kept
+-- from the first change, not read back each time: a box clamped at the
+-- screen's edge would creep away over a slider's drag. Moved by anything else
+-- since, its corner is read anew. `inside`: only what is in the box changes, so
+-- its place is left alone.
+local function change(p, apply, inside)
+	if InCombatLockdown() then return end
+	local Movers = Polestar.Movers
+	p.changed = true
+	if p.loose and p.loose() then
+		apply()
+		return Movers.Refresh()
+	end
+	if inside then
+		apply()
+		return Movers.Refresh()
+	end
+	local left, bottom, _, high = Movers.Rect(p.key)
+	local at = p.corner
+	if not at or abs(left - at.nowLeft) > 0.5 or abs(bottom + high - at.nowTop) > 0.5 then
+		at = { left = left, top = bottom + high }
+		p.corner = at
+	end
+	apply()
+	_, _, _, high = Movers.Rect(p.key)
+	Movers.MoveTo(p.key, at.left, at.top - high)
+	left, bottom, _, high = Movers.Rect(p.key)
+	at.nowLeft, at.nowTop = left, bottom + high
+	if p.more or sharesScale(p) then Movers.Refresh() end -- its other rows, the other boxes
+end
+
+-- The piece's full pass, once its sliders are done with.
+local function finish(p)
+	if not (p and p.changed) then return end
+	p.changed = nil
+	if p.done then p.done() end
+end
+
+local function percent(v) return ("%d%%"):format(floor(v * 100 + 0.5)) end
+
+-- An ns.Place piece's rows: its width and height, its scale, and its own (o.rows).
+local function placeSliders(p)
+	local t, r = {}, p.resize
+	if r then
+		local k = ratio(p.frame)
+		t[1] = { key = "w", label = "Width", help = r.help, min = r.minW, max = min(r.maxW, floor(UIParent:GetWidth() / k)), step = 1, format = "%d",
+			get = function() return floor((r.get()) + 0.5) end,
+			set = function(v) r.set(v, select(2, r.get())) end,
+			default = function() return r.w end }
+		t[2] = { key = "h", label = "Height", help = r.help, min = r.minH, max = min(r.maxH, floor(UIParent:GetHeight() / k)), step = 1, format = "%d",
+			get = function() return floor(select(2, r.get()) + 0.5) end,
+			set = function(v) r.set((r.get()), v) end,
+			default = function() return r.h end,
+			shown = function() return not (r.fixedH and r.fixedH()) end }
+	end
+	if p.scaleKey then
+		t[#t + 1] = { key = "scale", label = "Scale", min = 0.5, max = 2, step = 0.05, format = percent, -- as the settings' sliders
+			get = function() return ns.PlaceScale(p.scaleKey) end,
+			set = function(v) ns.SetPlaceScale(p.scaleKey, floor(v * 100 + 0.5) / 100) end,
+			default = function() return 1 end }
+	end
+	local at = p.scaleKey and #t or #t + 1 -- the sizes among its own go here, before the scale
+	for _, s in ipairs(p.more and p.more() or {}) do
+		if s.look then
+			t[#t + 1] = s
+		else
+			table.insert(t, at, s)
+			at = at + 1
+		end
+	end
+	return t
+end
+
+-- The control of one row; set(nil), a right-click: its default.
+local function control(s, set)
+	local opts = { get = s.get, set = set }
+	if s.kind == "toggle" then return W.Toggle(panel, s.label, nil, s.help, nil, opts) end
+	if s.kind == "dropdown" then
+		opts.reset = true
+		return W.Dropdown(panel, s.label, nil, s.choices, s.help, nil, opts)
+	end
+	return W.Slider(panel, s.label, nil, s.min, s.max, s.step, s.format, s.help, nil, opts)
+end
+
+-- A piece's rows, made once each: a slider keeps its own limits, and the
+-- settings window's Undo can hold a reset one's setter.
+local function rowsOf(p)
+	if p.rows then return p.rows end
+	p.rows = {}
+	for i, s in ipairs(p.sliders and p.sliders() or placeSliders(p)) do
+		local row = control(s, function(v)
+			change(p, function() if v == nil then v = s.default() end s.set(v) end, s.look or s.inside)
+		end)
+		W.CompactRow(row, { height = ROW_H })
+		row.psKey, row.psSpec = s.key, s
+		if s.hold then
+			row.Slider:HookScript("OnMouseDown", function() s.hold(true) end)
+			row.Slider:HookScript("OnMouseUp", function() s.hold(false) end)
+		end
+		p.rows[i] = row
+	end
+	return p.rows
+end
+
+local function rowOn(row) return not row.psSpec.shown or row.psSpec.shown() end
+
+local layPanel
+local function refreshPanel()
+	if not (panel and panel:IsShown()) then return end
+	local moved
+	for _, row in ipairs(rowsOf(panel.psPiece)) do
+		row:Refresh()
+		if row:IsShown() ~= (rowOn(row) and true or false) then moved = true end
+	end
+	if moved then layPanel() end
+end
+
+local function buildPanel()
+	panel = CreateFrame("Frame", "PolestarUIMoverPanel", PolestarMovers) -- goes with the mode's boxes
+	panel:Hide()
+	panel:SetFrameLevel(PolestarMovers:GetFrameLevel() + 450) -- over the boxes, their guides and the bar
+	panel:SetClampedToScreen(true)
+	panel:EnableMouse(true)
+	panel:EnableMouseWheel(true) -- none of it reaches the boxes under it
+	panel:SetScript("OnMouseWheel", function() end)
+	panel.psMenu = true -- an opaque ground, as Polestar's own menus
+	Theme.Skin(panel, "panel")
+	panel.Title = W.Text(panel, "heading", "text")
+	panel.Title:SetPoint("LEFT", panel, "TOPLEFT", PANEL_PAD, -PANEL_HEAD / 2)
+	panel.Title:SetPoint("RIGHT", panel, "TOPRIGHT", -(PANEL_PAD + 28), -PANEL_HEAD / 2)
+	panel.Close = W.IconButton(panel, "close", 24, "Close", function() panel:Hide() end, 12)
+	panel.Close:SetPoint("RIGHT", panel, "TOPRIGHT", -10, -PANEL_HEAD / 2)
+	local wide = (PANEL_W - 2 * PANEL_PAD - 8) / 2
+	local function button(text, onClick)
+		return W.Button(panel, text, onClick, { width = wide, height = BUTTON_H })
+	end
+	panel.Size = button("Reset size", function()
+		local p = panel.psPiece
+		change(p, function()
+			for _, row in ipairs(rowsOf(p)) do
+				local s = row.psSpec
+				if rowOn(row) and not s.look then s.set(s.default()) end
+			end
+		end)
+		refreshPanel()
+	end)
+	-- A second click, as in Polestar's menu.
+	panel.Place = W.Confirm(button("Reset position"), "Reset position", function() Polestar.Movers.Reset(panel.psPiece.key) end)
+	panel.Place.psSetText = W.SetButtonText
+	panel.Settings = button("Its settings", function() ns.ShowSettings(panel.psPiece.page) end)
+	panel.HideBox = button("Hide this box", function() Polestar.Movers.HideBox(panel.psPiece.key) end)
+	panel.Note = W.Text(panel, "caption", "textMuted")
+	panel.Note:SetJustifyH("LEFT")
+	-- Hidden with the mode's root, it would come back with it. A row's open list goes with it.
+	panel:SetScript("OnHide", function(self)
+		if self:IsShown() then self:Hide() end
+		for _, row in ipairs(self.psRows or {}) do
+			if row.psSpec.kind == "dropdown" and W.MenuShown(row.Button) then W.HideMenu() end
+		end
+		local p = self.psPiece
+		self.psPiece = nil
+		finish(p)
+	end)
+	-- Escape closes the panel alone (a row's open list first): over the mode's root it
+	-- gets the key first, and hands on every other (the arrows nudge the selected box).
+	panel:EnableKeyboard(true)
+	panel:SetScript("OnKeyDown", function(self, key)
+		local mine = key == "ESCAPE"
+		if not InCombatLockdown() then self:SetPropagateKeyboardInput(not mine) end
+		if not mine then return end
+		if W.MenuShown() then W.HideMenu() else self:Hide() end
+	end)
+end
+
+function layPanel()
+	local p = panel.psPiece
+	local y, sized = PANEL_HEAD, false
+	for _, row in ipairs(rowsOf(p)) do
+		local on = rowOn(row)
+		row:SetShown(on)
+		if on then
+			sized = sized or not row.psSpec.look
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
+			y = y + W.LayoutRow(row, PANEL_W)
+			row:Refresh()
+		end
+	end
+	panel.Note:SetShown(p.note ~= nil)
+	if p.note then
+		y = y + 6
+		panel.Note:SetWidth(PANEL_W - 2 * PANEL_PAD)
+		panel.Note:SetText(p.note)
+		panel.Note:ClearAllPoints()
+		panel.Note:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_PAD, -y)
+		y = y + panel.Note:GetStringHeight()
+	end
+	y = y + 12
+	local n = 0
+	for _, b in ipairs({ panel.Size, panel.Place, panel.Settings, panel.HideBox }) do
+		local on = (b ~= panel.Size or sized) and (b ~= panel.Settings or p.page ~= nil)
+		b:SetShown(on)
+		if on then
+			local right, down = n % 2, floor(n / 2)
+			n = n + 1
+			b:ClearAllPoints()
+			b:SetPoint(right == 1 and "TOPRIGHT" or "TOPLEFT", panel, right == 1 and "TOPRIGHT" or "TOPLEFT",
+				right == 1 and -PANEL_PAD or PANEL_PAD, -(y + down * (BUTTON_H + 8)))
+		end
+	end
+	local lines = math.ceil(n / 2)
+	panel:SetSize(PANEL_W, y + lines * BUTTON_H + (lines - 1) * 8 + PANEL_PAD)
+end
+
+-- Right of the box, else left of it, its top at the box's; set once: a box
+-- that grows under a slider never moves the slider.
+local function placePanel(b)
+	local k = ratio(panel)
+	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+	local w, h = panel:GetWidth() * k, panel:GetHeight() * k
+	local x = b.psLeft + b.psW + PANEL_GAP
+	if x + w > sw then x = b.psLeft - PANEL_GAP - w end
+	if x < 0 then x = max(0, sw - w) end -- as wide as the screen: over it
+	local top = max(h, min(sh, b.psBottom + b.psH))
+	panel:ClearAllPoints()
+	panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k, top / k)
+end
+
+local function openPanel(b)
+	local p = panels[b.psKey]
+	if InCombatLockdown() then return end
+	if not panel then buildPanel() end
+	if panel.psPiece ~= p then
+		finish(panel.psPiece)
+		for _, row in ipairs(panel.psRows or {}) do row:Hide() end
+		-- A first click on Reset position was for the other box.
+		panel.Place.psArmed = nil
+		W.SetButtonText(panel.Place, "Reset position")
+	end
+	panel.psPiece, panel.psRows, p.corner = p, rowsOf(p), nil
+	Polestar.Movers.Unlock(p.key) -- up already: selects the box, as Polestar's menu does
+	W.HideTooltip(b)
+	panel.Title:SetText(p.label)
+	panel:SetScale(ns.MenuScale())
+	layPanel()
+	placePanel(b)
+	panel:Show()
+end
+
+-- Our box's right-click, once per box; every other press stays Polestar's.
+local function wrapBox(key)
+	local p, b = panels[key], Polestar.Movers.Box(key)
+	if not (p and b) or wrapped[b] then return end
+	wrapped[b] = true
+	local theirs = b:GetScript("OnMouseUp")
+	b:SetScript("OnMouseUp", function(self, button, ...)
+		if button ~= "RightButton" or IsShiftKeyDown() then return theirs(self, button, ...) end
+		-- The mode's root ticks only while a box is dragged.
+		if not PolestarMovers:GetScript("OnUpdate") then openPanel(self) end
+	end)
+	b:HookScript("OnHide", function(self)
+		local shown = panel and panel.psPiece
+		if shown and shown.key == self.psKey then panel:Hide() end
+	end)
+end
+
+-- Movers.Rect runs each time a box is placed, the first included, whatever
+-- made it (an unlock, a feature switched on, a hidden box back): so that is
+-- where a new box is found. A Polestar without these: its own menu.
+local function hookBoxes()
+	local Movers = Polestar.Movers
+	for _, fn in ipairs({ "Box", "Rect", "MoveTo", "Reset", "HideBox", "Refresh", "Revert" }) do
+		if not Movers[fn] then return end
+	end
+	hooksecurefunc(Movers, "Rect", wrapBox)
+	hooksecurefunc(Movers, "Refresh", refreshPanel)
+	hooksecurefunc(Movers, "Revert", refreshPanel)
+	Theme.OnChanged(function() if panel and panel:IsShown() then layPanel() end end, true)
+end
+
 local function moveShown()
 	local root = _G.PolestarMovers
 	local on = root and root:IsShown() and true or false
 	if on == moving then return end
 	moving = on
+	if panel and not on then panel:Hide() end
 	for _, fn in ipairs(moveFns) do fn(on) end
 	-- The boxes were placed before the samples showed: fit them to the samples.
 	local Movers = Polestar.Movers
@@ -279,6 +650,7 @@ local function hookMode()
 	if hookedMode or not (Movers and Movers.Unlock and C_AddOns.IsAddOnLoaded("Polestar_Options")) then return end
 	hookedMode = true
 	hooksecurefunc(Movers, "Unlock", hookRoot)
+	hookBoxes()
 	-- The root hangs on Polestar's layer; while the player has that hidden (Polestar's guide hidden) the root's
 	-- Show/Hide run no OnShow/OnHide, so the calls that end or begin a session check the shown state too.
 	-- A fight's pause (Polestar hides the root inside its own handler) has no call to hook: with the layer

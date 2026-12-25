@@ -16,7 +16,7 @@ Load order is the .toc's: `Core/`, `Movers.lua`, `Modules/`, `Addons/`, `Layouts
 | `Core/Doors.lua` | - | Secure doors, bindings, interactions, NPC bags | `docs/api.md`, `docs/CLIENT.md` | npc |
 | `Core/Dock.lua` | - | Docking, floating windows, flyout seam | `docs/api.md` | - |
 | `Core/WindowMenu.lua` | - | Switching, "..." menu, `/pui` | `docs/api.md` | - |
-| `Movers.lua` | - | Places of our pieces, Move frames | `docs/movers.md` | movers |
+| `Movers.lua` | - | Places of our pieces, Move frames | `docs/movers.md` | movers, movers_real |
 
 ## Windows
 
@@ -59,9 +59,11 @@ Load order is the .toc's: `Core/`, `Movers.lua`, `Modules/`, `Addons/`, `Layouts
 | `Modules/Fader.lua` | - | HUD fade | `docs/fade.md` | - |
 | `Modules/UnitFrames.lua` | unitframes | Unit, party and boss frames | `docs/windows/unitframes.md` | unitframes, clique |
 | `Modules/Minimap.lua` | minimap | Minimap restyle | `docs/windows/minimap.md` | minimap, minimapaddon, editmode |
+| `Modules/EditModeMovers.lua` | - | The game's own HUD pieces in Move frames, through the saved Edit Mode layout | `docs/movers.md` | editmodepieces |
 | `Modules/ActionStates.lua` | - | Action button states (cast, proc, attack, ...) | `docs/windows/actionbars.md` | actionbars |
 | `Modules/ActionBars.lua` | actionbars | Action bar restyle | `docs/windows/actionbars.md` | actionbars, editmode |
 | `Modules/MicroMenu.lua` | micromenu | Micro menu restyle | `docs/windows/micromenu.md` | micromenu |
+| `Modules/GameMenu.lua` | - | "Move frames" button in the game menu | `docs/windows/gamemenu.md` | gamemenu |
 | `Modules/Auras.lua` | auras | Buffs and debuffs | `docs/windows/auras.md` | auras |
 | `Modules/CastBars.lua` | castbars | Cast bars | `docs/windows/castbars.md` | castbars |
 | `Modules/StatusBars.lua` | statusbars | Experience and reputation bars | `docs/windows/statusbars.md` | statusbars, questxp, xpmark |
@@ -150,7 +152,7 @@ Shared stubs: `stub_client`, `wow_stub_local`, `stub_ui_local` (ours, over Poles
 | --- | --- |
 | `docs/CLIENT.md` | Client rules learnt from bugs: before any surface work |
 | `docs/DESIGN.md` | Shared design sections, window index |
-| `docs/windows/` | One file per window or HUD element (`gamemenu.md`: dropped) |
+| `docs/windows/` | One file per window or HUD element (`gamemenu.md`: the menu's restyle is dropped, our button in it is built) |
 | `docs/api.md` | `ns.*` and `H.*` helpers |
 | `docs/testing.md` | Running tests, scene and stub API |
 | `docs/ingame.md`, `docs/live.md`, `docs/see.md` | Seeing the running game |

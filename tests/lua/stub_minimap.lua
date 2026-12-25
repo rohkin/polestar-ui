@@ -324,13 +324,14 @@ function cluster.UpdateSystemSetting(self, setting) end
 -- and the like answer these, each in the frame's own units): the cluster at
 -- the screen's top-right, ResizeLayoutFrame's size round the container (256
 -- at 100%), the map in the container 10 right of the cluster's centre and 30
--- from its header edge.
+-- from its header edge. stub.placeMinimap(left, top) keeps it at a place of its own from then on.
+local at = {}
 local function place()
 	local s = container:GetScale()
 	local w, h = 215 * s + 41, 226 * s + 30
 	cluster:SetSize(w, h)
 	sel:SetSize(w, h)
-	rawset(cluster, "x", UIParent.width - w) rawset(cluster, "y", UIParent.height - h)
+	rawset(cluster, "x", at[1] or UIParent.width - w) rawset(cluster, "y", (at[2] or UIParent.height) - h)
 	sel.x, sel.y = cluster.x, cluster.y
 	local cx = cluster.x + w / 2 + 10
 	local cy = stub.minimapSettings[0] and cluster.y + 30 + 226 * s / 2 or cluster.y + h - 30 - 226 * s / 2
@@ -338,6 +339,15 @@ local function place()
 end
 place()
 cluster:UpdateClampOffsets()
+function stub.placeMinimap(left, top)
+	at = { left, top }
+	place()
+	local s = container:GetScale()
+	cluster:ClearAllPoints()
+	cluster:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+	container:ClearAllPoints()
+	container:SetPoint("TOP", cluster, "TOP", 10 / s, -30 / s)
+end
 
 -- Edit Mode's minimap settings, as MinimapClusterMixin applies them, then
 -- UpdateSystemSetting for each (the game's, which our hook follows).

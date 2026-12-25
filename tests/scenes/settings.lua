@@ -200,20 +200,30 @@ assert(not PolestarUIDB.hudLook.plates or not PolestarUIDB.hudLook.plates.overri
 frames["Override Polestar's look"].set(nil)
 assert(not rowOf["Accent border"]:IsEnabled(), "the rows are not greyed again when following")
 host:Hide()
--- Unit frames' options, in PolestarUIDB.unitframes.
-local portrait = controls["3D portraits"]
+-- Unit frames' options: each group's own look (PolestarUIDB.unitLooks) and size (unitSizes).
+local uf = ns.modules.unitframes
+assert(not controls["3D portraits"] and not controls["Power text"], "a switch for every frame at once is back")
+local portrait = controls["Player frame portrait"]
 assert(portrait.get() == false, "portraits on by default")
 portrait.set(true)
-assert(PolestarUIDB.unitframes.portrait == true and portrait.get() == true, "portrait not saved")
+assert(PolestarUIDB.unitLooks.player.portrait == true and portrait.get() == true and uf.Look("player", "portrait") == true, "portrait not saved")
+assert(controls["Target frame portrait"].get() == false, "one group's portrait reached another")
 portrait.set(nil)
-assert(portrait.get() == false, "portrait reset")
--- Applied live through the module, and round-trips with it.
-local uf = ns.modules.unitframes
-portrait.set(true)
-assert(uf.Option("portrait") == true, "module did not see the page's change")
-uf.SetOption("portrait", false)
-assert(portrait.get() == false, "page did not see the module's change")
-uf.SetOption("portrait", nil)
+assert(portrait.get() == false and PolestarUIDB.unitLooks.player == nil, "portrait reset")
+-- Round trips with the module.
+uf.SetLook("player", "portrait", true)
+assert(portrait.get() == true, "page did not see the module's change")
+uf.SetLook("player", "portrait", nil)
+-- The power bar in percent of the height; a new height keeps the share.
+local power, height = controls["Player frame power bar"], controls["Player frame height"]
+assert(power.get() == 9 and not select(3, uf.Power("player")), "automatic not shown in percent: " .. tostring(power.get()))
+power.set(25)
+assert(power.get() == 25 and uf.Power("player") == 0.25, "the power bar not saved")
+height.set(100)
+assert(height.get() == 100 and power.get() == 25 and select(2, uf.Power("player")) == 25, "the height did not leave the share")
+height.set(nil)
+power.set(nil)
+assert(height.get() == 32 and power.get() == 9 and not select(3, uf.Power("player")), "size reset")
 
 -- Chat history, per character.
 local keep = controls["Keep chat across sessions"]

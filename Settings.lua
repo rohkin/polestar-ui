@@ -149,9 +149,9 @@ end
 local W = Polestar.Widgets
 local optionRows, lookControl = setmetatable({}, { __mode = "k" }), {}
 hooksecurefunc(W, "SetDisabledWhen", function(w) optionRows[w] = true end)
-local function refreshLookRows()
+local function refreshRows(of)
 	local set = {}
-	for w in pairs(optionRows) do if lookControl[w.psControl] then set[w] = true end end
+	for w in pairs(optionRows) do if of[w.psControl] then set[w] = true end end
 	W.RefreshShownAll(set)
 end
 
@@ -163,7 +163,7 @@ local function lookControls(group, what, el)
 	local function db() PolestarUIDB.hudLook = PolestarUIDB.hudLook or {}; return PolestarUIDB.hudLook end
 	local function own() local o = db()[group]; return o and o.override and o or nil end
 	local function following() return own() == nil end
-	local function repaint() Polestar.Theme.Refresh(); refreshLookRows() end
+	local function repaint() Polestar.Theme.Refresh(); refreshRows(lookControl) end
 	-- A value control: the override's own, else what Polestar's gives now; reset: Polestar's now.
 	local function field(k, get, scale)
 		return function() local o = own(); if o then return get(o[k], o) end return get(H.Seed(group)[k], H.Seed(group)) end,
@@ -400,6 +400,9 @@ Polestar.OnLogin(function()
 	register({ tab = LAYOUT, section = "Move frames", controls = {
 		{ kind = "button", wide = true, label = "Move the unit frames, the bags, the loot window and the loot feed", button = "Move frames",
 			search = "move, unlock, position, place, /pui move", onClick = function() ns.MoveMode() end },
+		{ kind = "toggle", label = "Move frames button in the game menu", search = "game menu, escape, esc, move, button",
+			help = "On (the default): a Move frames button in the game menu (Escape), under Polestar's. A change shows the next time the menu opens.",
+			get = function() return PolestarUIDB.menuMoveFrames ~= false end, set = function(v) PolestarUIDB.menuMoveFrames = v end },
 scale("PolestarUILoot", "Loot window scale", "loot window"),
 		scale("PolestarUILootFeed", "Loot feed scale", "loot feed"),
 		scale("PolestarUIBags", "Bags scale", "bags' window"),
@@ -467,8 +470,6 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		end
 	end
 	register({ tab = OWN_TAB.unitframes, section = "Unit frames", controls = {
-		ufToggle("portrait", "3D portraits", "The unit's model in a square beside the bars (off at first)."),
-		ufToggle("powerText", "Power text", "The unit's power as a number over its power line (off at first), shown as the game's Status Text options show the health."),
 		ufToggle("smooth", "Smooth bars", "Health and power glide to a new value instead of jumping."),
 		ufToggle("trail", "Damage trail", "Health just lost stays red for a moment, then drains away."),
 		ufToggle("range", "Fade out of range", "Party members and their pets out of range at 45% opacity, as the game's raid-style frames show them."),
@@ -480,6 +481,7 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 	-- Polestar (Move frames, a place and scale per Edit Mode layout) or by Edit Mode (ours fill the stock box).
 	local places = { { kind = "button", wide = true, label = "Move the unit frames", button = "Move frames",
 		search = "move, unlock, position, unit frames, /pui move", onClick = function() ns.MoveMode() end } }
+	local own = {} -- a section per group: its sizes and look, as its box's panel in Move frames has them
 	for _, piece in ipairs(uf().PIECES) do
 		local g, what = piece.group, piece.label:lower()
 		places[#places + 1] = { kind = "dropdown", label = piece.label .. ": placed by", search = "placed by, edit mode, move, " .. what,
@@ -489,16 +491,30 @@ scale("PolestarUILoot", "Loot window scale", "loot window"),
 		local s = scale(piece.key, piece.label .. " scale", what)
 		s.disabled = function() return uf().Placement(g) == "editmode" end
 		places[#places + 1] = s
-		-- Its size (per Edit Mode layout, as the scale): the compact default, bigger if wanted.
-		for i, d in ipairs({ { "width", 60, 400 }, { "height", 16, 120 } }) do
-			places[#places + 1] = { kind = "slider", label = piece.label .. " " .. d[1], min = d[2], max = d[3], step = 1, format = "%d",
-				search = "size, " .. d[1] .. ", bigger, " .. what,
-				help = "The " .. what .. "'s " .. d[1] .. " in its own units (before its scale), in the Edit Mode layout you are on. Placed by Edit Mode, centred on the game's box.",
+		-- Its size (per Edit Mode layout, as the scale: the compact default, bigger
+		-- if wanted) and its look (for every layout).
+		local controls, power = {}, {} -- power: its power bar's row, whose automatic share follows the height
+		local function size(i, d)
+			local limit = uf().LIMITS[d]
+			controls[#controls + 1] = { kind = "slider", label = piece.label .. " " .. d, min = limit[1], max = limit[2], step = 1, format = "%d",
+				search = "size, " .. d .. ", bigger, " .. what,
+				help = "The " .. what .. "'s " .. d .. " in its own units (before its scale), in the Edit Mode layout you are on. Placed by Edit Mode, centred on the game's box.",
 				get = function() return math.floor(select(i, uf().Size(g)) + 0.5) end,
-				set = function(v) if v == nil then v = false end if i == 1 then uf().SetSize(g, v, nil) else uf().SetSize(g, nil, v) end end }
+				set = function(v) if v == nil then v = false end if i == 1 then uf().SetSize(g, v, nil) else uf().SetSize(g, nil, v) refreshRows(power) end end }
 		end
+		size(1, "width")
+		size(2, "height")
+		for _, row in ipairs(uf().Rows(g, true)) do
+			local c = { kind = row.kind or "slider", label = piece.label .. " " .. row.label:lower(), help = row.help,
+				search = (row.look and "3d portraits, status text, number, percent, mana, " or "size, height, mana, rage, energy, ") .. row.label:lower() .. ", " .. what,
+				min = row.min, max = row.max, step = row.step, format = row.format, choices = row.choices and function() return row.choices end, get = row.get, set = row.set }
+			if not row.look then c.disabled, power[c] = function() return false end, true end -- `disabled`: so refreshRows finds its row
+			controls[#controls + 1] = c
+		end
+		own[#own + 1] = { tab = OWN_TAB.unitframes, section = piece.label, controls = controls }
 	end
 	register({ tab = OWN_TAB.unitframes, section = "Unit frame places", controls = places })
+	for _, spec in ipairs(own) do register(spec) end
 	register({ tab = OWN_TAB.chat, section = "Chat", controls = {
 		{ kind = "toggle", label = "Fade chat when idle", search = "chat fade, chat background, tabs",
 			help = "On (the default): at rest the chat is its messages on the world, the selected tab faint; the background, outline, tabs and side buttons come back with the mouse over it or typing. Off: they stay fully shown. Old messages still fade out as the game does them.",

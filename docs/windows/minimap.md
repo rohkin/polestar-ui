@@ -3,7 +3,9 @@
 The game's own minimap, restyled in place and never rebuilt
 (`Modules/Minimap.lua`): `MinimapCluster` is an Edit Mode system, so its
 place, size, header side and rotation stay the game's and the player's
-(CLIENT.md, rule 17). Forever loads Camelot's `Minimap.lua` over the mainline
+(CLIENT.md, rule 17). Move frames has a box for it, with Edit Mode's Size, which
+changes the saved layout only ([movers.md](../movers.md), "The game's own pieces");
+it works with our minimap off too. Forever loads Camelot's `Minimap.lua` over the mainline
 XML: the map's mask is the atlas `ui-hud-minimap-frame-generic-mask` in both
 modes, set again by `MinimapClusterMixin:UpdateMinimapConfig` whenever the
 `rotateMinimap` CVar changes, and `Diel.lua` adds a day/night ring

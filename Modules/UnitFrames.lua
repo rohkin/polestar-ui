@@ -40,7 +40,9 @@ local H = ns.HUD
 
 local M = { noun = "unit frames" }
 local KEY = "unitframes"
--- The look ("B1 Pure", 2026-12-19): no portraits, no power text, unless chosen.
+-- The look ("B1 Pure", 2026-12-19): no portraits, no power text, unless
+-- chosen. `portrait` and `powerText` were options for every frame at once; a
+-- save with one on still gives it to each group with no choice of its own (look).
 local DEFAULTS = { ground = 0.6, portrait = false, powerText = false, smooth = true, trail = true, range = true }
 
 -- The body of a frame on TargetFrameTemplate (the target's, focus's and
@@ -158,6 +160,48 @@ local function opt(k)
 	return v
 end
 
+-- Each group's own look: PolestarUIDB.unitLooks[group] = { portrait = bool,
+-- healthText, powerText = a TEXTS value }, for every layout, as the options
+-- above. Unset: the old option for every frame; the health text as the
+-- game's Status Text options say (a party member: what is missing); no
+-- power text.
+local TEXTS = {
+	{ value = "game", text = "Game setting" },
+	{ value = "value", text = "Value" },
+	{ value = "max", text = "Value / max" },
+	{ value = "percent", text = "Percent" },
+	{ value = "both", text = "Value and percent" },
+	{ value = "off", text = "Off" },
+}
+local PARTY_TEXTS = { { value = "missing", text = "Missing health" } }
+for i = 2, #TEXTS do PARTY_TEXTS[i] = TEXTS[i] end
+
+-- What a group can choose, from its spec.
+local function hasLook(sp, key)
+	if key == "portrait" then return sp.portrait == true end
+	if key == "healthText" then return sp.text == true end
+	return key == "powerText" and sp.text == true and sp.power ~= nil
+end
+local function textsOf(sp, key) return key == "healthText" and sp.party and PARTY_TEXTS or TEXTS end
+
+local function defaultLook(sp, key)
+	if key == "portrait" then return opt("portrait") and true or false end
+	if key == "healthText" then return sp.party and "missing" or "game" end
+	return opt("powerText") and not sp.party and "game" or "off" -- the party had none under the old option
+end
+
+local function ownLook(sp, key)
+	local all = PolestarUIDB.unitLooks
+	local own = all and all[sp.group]
+	return own and own[key]
+end
+local function look(sp, key)
+	if not hasLook(sp, key) then return nil end
+	local v = ownLook(sp, key)
+	if v == nil then return defaultLook(sp, key) end
+	return v
+end
+
 -- The unit a frame shows now: Edit Mode's stand-in (the player), the
 -- vehicle swap, or its own.
 local function shown(f)
@@ -184,6 +228,9 @@ end
 -- client's own curve (UnitHealthPercent through a step curve: 1 below 100%,
 -- 0 at it; SetAlpha takes the secret). A client without either shows the
 -- percent, as before.
+--
+-- A format the player picks for a group (look) shows always, whatever those
+-- options say, on the small frames too.
 local HURT -- the step curve (built on first use; nil without C_CurveUtil)
 local function hurtCurve()
 	if HURT == nil then
@@ -221,44 +268,79 @@ local function partyText(f, unit, fs)
 	hold:SetAlpha(UnitHealthPercent(unit, true, curve))
 end
 
+-- A value in one of TEXTS' formats: `now` and `most` read it (secret, so
+-- straight into the string), `pct` the client's own percent of it (nil: a
+-- client without one shows the value).
+local function writeText(fs, how, unit, now, most, pct)
+	if how == "percent" and pct then
+		fs:SetFormattedText("%.0f%%", pct)
+	elseif how == "both" and pct then
+		fs:SetFormattedText("%s |c%s\194\183 %.0f%%|r", AbbreviateNumbers(now(unit)), Theme.Hex("textMuted"), pct)
+	elseif how == "max" then
+		fs:SetFormattedText("%s / %s", AbbreviateNumbers(now(unit)), AbbreviateNumbers(most(unit)))
+	else
+		fs:SetFormattedText("%s", AbbreviateNumbers(now(unit)))
+	end
+end
+
 local function healthText(f, unit)
-	local fs = f.healthText
+	local fs, spec = f.healthText, f.spec
 	if not fs then return end
 	if f.healthHold then f.healthHold:SetAlpha(1) end
 	if ns.Clean(UnitIsConnected(unit)) == false then return fs:SetFormattedText("%s", PLAYER_OFFLINE or "Offline") end
 	if ns.Clean(UnitIsGhost(unit)) then return fs:SetFormattedText("%s", GHOST or "Ghost") end
 	if ns.Clean(UnitIsDead(unit)) then return fs:SetFormattedText("%s", DEAD or "Dead") end
-	if f.spec.party then return partyText(f, unit, fs) end
+	local how = look(spec, "healthText")
+	if how == "off" then return fs:SetText("") end
+	if how == "missing" then return partyText(f, unit, fs) end
 	local pct = UnitHealthPercent and CurveConstants and UnitHealthPercent(unit, true, CurveConstants.ScaleTo100)
-	local mode = GetCVar("statusTextDisplay")
-	if not (GetCVar("statusText") == "1" or f.psHover) then return fs:SetText("") end
-	-- The pet's and focus's narrow bars, and a boss's one row, keep their name:
-	-- the percent, whatever the mode.
-	if (mode == "PERCENT" or f.spec.compact or f.spec.boss) and pct then
-		fs:SetFormattedText("%.0f%%", pct)
-	elseif mode == "BOTH" and pct then
-		fs:SetFormattedText("%s |c%s\194\183 %.0f%%|r", AbbreviateNumbers(UnitHealth(unit)), Theme.Hex("textMuted"), pct)
-	else
-		fs:SetFormattedText("%s / %s", AbbreviateNumbers(UnitHealth(unit)), AbbreviateNumbers(UnitHealthMax(unit)))
+	if how == "game" then
+		local mode = GetCVar("statusTextDisplay")
+		if not (GetCVar("statusText") == "1" or f.psHover) then return fs:SetText("") end
+		-- The pet's and focus's narrow bars, and a boss's one row, keep their name:
+		-- the percent, whatever the mode.
+		if (mode == "PERCENT" or spec.compact or spec.boss) and pct then
+			how = "percent"
+		else
+			how = mode == "BOTH" and pct and "both" or "max"
+		end
 	end
+	writeText(fs, how, unit, UnitHealth, UnitHealthMax, pct)
 end
 
--- The power as the same statusTextDisplay asks: PERCENT and BOTH add the
--- client's own percent (UnitPowerPercent on the 0-100 curve, secret-safe);
--- otherwise the value.
+-- The power's string, in the middle of the power line, over a thin one's
+-- edges: in an unclipped frame of its own above both bars, so neither the bar's
+-- clipping nor the health bar hides it. A party member's is made once it is
+-- asked for.
+local function makePowerText(f)
+	local over = CreateFrame("Frame", nil, f)
+	over:SetAllPoints(f.Power)
+	over:SetFrameLevel(math.max(f.Health:GetFrameLevel(), f.Power:GetFrameLevel()) + 5)
+	f.powerText = H.Text(over, "small", "text") -- outlined and shadowed: legible over either bar and the world
+	f.powerText:SetJustifyH("CENTER")
+	f.powerText:SetPoint("CENTER", f.Power, "CENTER", 0, 0)
+	f.powerText:SetShown(f.Power:IsShown())
+	return f.powerText
+end
+
+-- The power: as the same statusTextDisplay asks (PERCENT and BOTH add the
+-- client's own percent, UnitPowerPercent on the 0-100 curve, secret-safe;
+-- otherwise the value), or in the group's own format, which says nothing on a
+-- unit known to have no power.
 local function powerText(f, unit)
-	if not f.powerText then return end
-	if not opt("powerText") or not (GetCVar("statusText") == "1" or f.psHover) then return f.powerText:SetText("") end
-	local mode = GetCVar("statusTextDisplay")
-	local pct = (mode == "PERCENT" or mode == "BOTH") and UnitPowerPercent and CurveConstants
-		and UnitPowerPercent(unit, nil, true, CurveConstants.ScaleTo100)
-	if pct and mode == "PERCENT" then
-		f.powerText:SetFormattedText("%.0f%%", pct)
-	elseif pct then
-		f.powerText:SetFormattedText("%s |c%s\194\183 %.0f%%|r", AbbreviateNumbers(UnitPower(unit)), Theme.Hex("textMuted"), pct)
-	else
-		f.powerText:SetFormattedText("%s", AbbreviateNumbers(UnitPower(unit)))
+	local fs, how = f.powerText, look(f.spec, "powerText")
+	if how == nil or how == "off" then return fs and fs:SetText("") end
+	fs = fs or makePowerText(f)
+	if how == "game" then
+		if not (GetCVar("statusText") == "1" or f.psHover) then return fs:SetText("") end
+		local mode = GetCVar("statusTextDisplay")
+		how = mode == "PERCENT" and "percent" or mode == "BOTH" and "both" or "value"
+	elseif ns.Clean(UnitPowerMax(unit)) == 0 then
+		return fs:SetText("")
 	end
+	local pct = (how == "percent" or how == "both") and UnitPowerPercent and CurveConstants
+		and UnitPowerPercent(unit, nil, true, CurveConstants.ScaleTo100)
+	writeText(fs, how, unit, UnitPower, UnitPowerMax, pct)
 end
 
 -- The rank is a chip on the level ("25+", "25R", "25R+"), so the
@@ -663,11 +745,12 @@ local function paint(f, snap)
 	nameLine(f, unit, r, g, b, kind)
 	cues(f, unit)
 	if f.portrait then
-		f.portrait:SetShown(opt("portrait"))
+		local on = look(f.spec, "portrait")
+		f.portrait:SetShown(on)
 		-- The model loads again only for another unit (its GUID; while that is
 		-- secret, false: then the events that change the unit clear it).
 		local guid = ns.Clean(UnitGUID(unit))
-		if opt("portrait") and (f.psPortraitOf == nil or (guid and guid ~= f.psPortraitOf)) then
+		if on and (f.psPortraitOf == nil or (guid and guid ~= f.psPortraitOf)) then
 			f.psPortraitOf = guid or false
 			H.SetPortrait(f.portrait, unit)
 		end
@@ -745,20 +828,31 @@ local function placeIcons(f, h)
 	at(i.pvp, s, "CENTER", "BOTTOM" .. side, -dir * out, -out)
 	at(i.quest, s, "CENTER", "BOTTOM" .. side, dir * s * 1.25, -out)
 	local sq = math.min(h - 4, s * 1.6)
-	at(i.ready, sq, "CENTER", side, dir * h / 2, 0)
+	at(i.ready, sq, "CENTER", side, dir * math.min(h, f:GetWidth() / 2) / 2, 0) -- the portrait's middle
 	at(i.away, s + 4, side, far, dir * 2, 0)
-	at(i.happiness, math.max(s, h - 4), side, far, dir * 2, 0)
+	at(i.happiness, math.min(40, math.max(s, h - 4)), side, far, dir * 2, 0)
 end
 
+-- The power line's height on a frame `h` tall: the player's share of it (0: no
+-- line), else automatic; and what a line `p` tall takes of the frame: itself
+-- and the divider over it.
+local function lineOf(sp, h, share)
+	if not sp.power or share == 0 then return 0 end
+	if share then return math.max(1, math.floor(h * share + 0.5)) end
+	return math.max(sp.power, math.floor(h * 0.06 + 0.5))
+end
+local function powerPart(p) return p > 0 and p + 1 or 0 end
+
 -- Our frame's own layout, on the size it is given (any size the sliders
--- give): 1 px in (inside the hairline) the portrait square on its side (with
--- "3D portraits" on), 1 apart from the health bar, which fills the rest over
--- the power line (spec.power: 3 on the main frames, 2 on the small ones, more
--- on a taller frame; none on a target of target or party pet), flush at the
+-- give): 1 px in (inside the hairline) the portrait square on its side (when
+-- chosen; half the width at most), 1 apart from the health bar, which fills the rest over
+-- the power line (the player's share of the height, f.psShare, 0 for none; else
+-- spec.power: 3 on the main frames, 2 on the small ones, more on a taller
+-- frame; none on a target of target or party pet), flush at the
 -- bottom under a 1-unit divider (Sep). On the health bar one row: the level
 -- (small, muted) and the name on the left, the value at the right end (a
--- party member's deficit before its role icon); on a frame 44 units tall over
--- the line (26 compact), two: level and name on top, the value bottom right.
+-- party member's deficit before its role icon); on a frame 43 units tall over
+-- the line and divider (25 compact), two: level and name on top, the value bottom right.
 local function layout(f)
 	local w, h = f:GetWidth(), f:GetHeight()
 	if w <= 0 or h <= 0 then return end
@@ -769,7 +863,7 @@ local function layout(f)
 	-- on 1080p) an edge landed a pixel off.
 	local px = Theme.Pixel(f)
 	local sl, sr = px, px
-	local port = (f.portrait and opt("portrait")) and h - 2 * px or 0
+	local port = (f.portrait and look(spec, "portrait")) and math.min(h - 2 * px, w / 2) or 0
 	if f.portrait then
 		f.portrait:ClearAllPoints()
 		f.portrait:SetSize(port, port)
@@ -777,7 +871,7 @@ local function layout(f)
 	end
 	local gap = port > 0 and port + 1 or 0
 	local x0, x1 = sl + (left and gap or 0), sr + (left and 0 or gap)
-	local powerH = spec.power and math.max(spec.power, math.floor(h * 0.06 + 0.5)) or 0
+	local powerH = lineOf(spec, h, f.psShare)
 	f.Health:ClearAllPoints()
 	f.Health:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -px)
 	f.Health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x1, powerH > 0 and powerH + px + 1 or px)
@@ -787,8 +881,9 @@ local function layout(f)
 	f.Power:SetHeight(math.max(powerH, 1))
 	f.Power:SetShown(powerH > 0)
 	f.Sep:SetShown(powerH > 0)
+	if f.powerText then f.powerText:SetShown(powerH > 0) end
 	local inset = (spec.compact or spec.tot or spec.bar) and 3 or 5 -- the small frames' small text
-	local tall = spec.slim and f.healthText and h - powerH >= (spec.compact and 26 or 44)
+	local tall = spec.slim and f.healthText and h - powerPart(powerH) >= (spec.compact and 25 or 43)
 	if f.levelText then f.levelText:ClearAllPoints() end
 	f.Name:ClearAllPoints()
 	if f.healthText then f.healthText:ClearAllPoints() end
@@ -858,7 +953,7 @@ end
 -- SetFormattedText.
 local function feedback(h, _, unit, event, flags, amount, school)
 	local f = h.owner
-	if unit ~= shown(f) or not ns.Enabled(KEY) or not opt("portrait") then return end
+	if unit ~= shown(f) or not ns.Enabled(KEY) or not look(f.spec, "portrait") then return end
 	local size, r, g, b, text, number = 1, 1, 1, 1, nil, false
 	local crit = flags == "CRITICAL"
 	if event == "WOUND" then
@@ -883,7 +978,7 @@ local function feedback(h, _, unit, event, flags, amount, school)
 	end
 	if not number and not text then return end
 	local fs = h.text
-	H.SetFace(fs, (Theme.FontSpec("number")), math.floor(f:GetHeight() / 2 * size + 0.5), "OUTLINE") -- a secret amount: never Polestar's retry (HUD.lua)
+	H.SetFace(fs, (Theme.FontSpec("number")), math.floor(math.min(f:GetHeight(), f:GetWidth() / 2, 120) / 2 * size + 0.5), "OUTLINE") -- a secret amount: never Polestar's retry (HUD.lua)
 	if number then
 		fs:SetFormattedText(flags == "BLOCK_REDUCED" and rawget(_G, "COMBAT_TEXT_BLOCK_REDUCED") or "%s", BreakUpLargeNumbers(amount))
 	else
@@ -993,17 +1088,7 @@ local function build(spec, parent)
 		end
 		f.healthText = H.Text(host, small and "small" or "number", "text")
 		f.healthText:SetJustifyH("RIGHT")
-		if not spec.party then
-			-- Same right edge as the health value, centred on the power line (it
-			-- overhangs the thin line: off by default). Its own unclipped frame above
-			-- both bars, so neither the bar's clipping nor the health bar hides it.
-			local over = CreateFrame("Frame", nil, f)
-			over:SetAllPoints(f.Power)
-			over:SetFrameLevel(math.max(f.Health:GetFrameLevel(), f.Power:GetFrameLevel()) + 5)
-			f.powerText = H.Text(over, "small", "textDim")
-			f.powerText:SetJustifyH("RIGHT")
-			f.powerText:SetPoint("RIGHT", f.Power, "RIGHT", spec.compact and -3 or -5, 0)
-		end
+		if not spec.party then makePowerText(f) end
 	end
 	if spec.party then
 		-- The role icon where the game's own is (12 units, 5 in from the top
@@ -1269,24 +1354,63 @@ end
 local function placement() PolestarUIDB.unitPlacement = PolestarUIDB.unitPlacement or {}; return PolestarUIDB.unitPlacement end
 local function byEditMode(group) return placement()[group] == "editmode" end
 
--- Each group's size (the Unit frames tab's sliders), per Edit Mode layout as
--- the scale is: PolestarUIDB.unitSizes[layout][group] = { w, h }; a layout
--- with none starts as a copy of the last one's; unset: the spec's.
+-- Each group's size (the Unit frames tab's and Move frames' sliders), per Edit
+-- Mode layout as the scale is: PolestarUIDB.unitSizes[layout][group] = { w, h,
+-- share = s }, h the whole frame's height, s the power line's part of it (0 to
+-- 0.5; 0: no line; nil: automatic, lineOf); a layout with none starts as a copy
+-- of the last one's; unset: the spec's.
+M.LIMITS = { width = { 60, 400 }, height = { 16, 300 }, power = { 0, 0.5 } }
+
+local function specOf(group) for _, sp in ipairs(SPECS) do if sp.group == group then return sp end end end
+
+-- Kept, unless it is the default again.
+local function keepSize(t, group, w, h, share)
+	local sp = specOf(group)
+	t[group] = not (w == sp.w and h == sp.h and share == nil) and { w, h, share = share } or nil
+end
+
+-- shortcut: a save of 2026-12-25's builds (never released) holds the line's own
+-- height (`power`), grown for its text with `was` before that (`auto`: none was
+-- set). Delete this and its call once 0.5 is out.
+local function convert(t)
+	for group, v in pairs(t) do
+		if v.power then
+			if v.auto then
+				keepSize(t, group, v[1], v[2] - powerPart(v.power) + powerPart(v.was or 0))
+			else
+				keepSize(t, group, v[1], v[2], math.min(v.power / v[2], M.LIMITS.power[2]))
+			end
+		end
+	end
+end
+
+local function copyTable(t)
+	local c = {}
+	for k, v in pairs(t) do c[k] = v end
+	return c
+end
+
 local sizesOf -- the layout key last read
 local function sizes()
 	PolestarUIDB.unitSizes = PolestarUIDB.unitSizes or {}
 	local all, key = PolestarUIDB.unitSizes, PolestarUIDB.placesLayout or "Default"
 	if not all[key] then
+		local from = sizesOf and all[sizesOf]
 		all[key] = {}
-		for g, v in pairs(sizesOf and all[sizesOf] or {}) do all[key][g] = { v[1], v[2] } end
+		for g, v in pairs(from or {}) do all[key][g] = copyTable(v) end
 	end
 	sizesOf = key
+	convert(all[key])
 	return all[key]
 end
-local function specOf(group) for _, sp in ipairs(SPECS) do if sp.group == group then return sp end end end
 function M.Size(group)
 	local v, sp = sizes()[group], specOf(group)
 	return v and v[1] or sp.w, v and v[2] or sp.h
+end
+-- The power line's share the player set; nil: none (automatic).
+local function shareOf(group)
+	local v = sizes()[group]
+	return v and v.share
 end
 
 -- Placed by Edit Mode: each centred on its stock box, at its size.
@@ -1307,6 +1431,7 @@ local function place()
 			f:SetScale(s / f:GetParent():GetEffectiveScale())
 			f:ClearAllPoints()
 			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+			f.psShare = shareOf(f.spec.group)
 			f:SetSize(w, h)
 			layout(f)
 		end
@@ -1359,6 +1484,7 @@ local function settle(f)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", f:GetParent(), "BOTTOMLEFT", 8, -4)
 	end
+	f.psShare = shareOf(spec.group)
 	f:SetSize(w, h)
 	layout(f)
 end
@@ -1366,12 +1492,146 @@ local function settleAll()
 	for _, f in ipairs(frames) do if not byEditMode(f.spec.group) then settle(f) end end
 end
 
+-- Move frames' boxes (and its open panel) follow what changed.
+local function refreshBoxes()
+	local Movers = Polestar.Movers
+	if Movers and Movers.Refresh then Movers.Refresh() end
+end
+
+-- A group's own frames settled on its size, nothing else: a slider's drag
+-- runs this at each step. In combat after the fight.
+local function settleGroup(group)
+	if not ns.Enabled(KEY) then return end
+	if InCombatLockdown() then
+		pending = true
+		return
+	end
+	if byEditMode(group) then return place() end
+	for _, f in ipairs(frames) do
+		-- The party's gap makes room for its pets.
+		if f.spec.group == group or group == "partypet" and f.spec.party then settle(f) end
+	end
+end
+
+-- A group's width, height and power share (nil: automatic).
+local function resize(group, w, h, share)
+	keepSize(sizes(), group, w, h, share)
+	settleGroup(group)
+end
+
+-- The power line's share alone: the frame keeps its size, the health gets the rest.
+local function setShare(group, share)
+	if not specOf(group).power then return end
+	local w, h = M.Size(group)
+	resize(group, w, h, share and math.max(M.LIMITS.power[1], math.min(M.LIMITS.power[2], share)) or nil)
+end
+
+-- A group's look (unitLooks) changed: its frames laid out and painted, all
+-- children of ours, so in a fight too.
+-- `portrait`: it came or went (its model loads again, its unit may have changed since).
+local function relook(group, portrait)
+	if not ns.Enabled(KEY) then return end
+	for _, f in ipairs(frames) do
+		if f.spec.group == group then
+			if portrait then f.psPortraitOf = nil end
+			layout(f)
+			paint(f)
+		end
+	end
+end
+
+-- Runs change() on a group's look, and shows it.
+local function changeLook(group, change)
+	local sp = specOf(group)
+	local portrait = look(sp, "portrait")
+	PolestarUIDB.unitLooks = PolestarUIDB.unitLooks or {}
+	change(PolestarUIDB.unitLooks)
+	relook(group, look(sp, "portrait") ~= portrait)
+end
+
+-- One choice of a group's look; nil, or what it would be anyway: none of its own. -> false for one it cannot have.
+local function setLook(group, key, v)
+	local sp = specOf(group)
+	if not (sp and hasLook(sp, key)) then return false end
+	if v ~= nil and key == "portrait" then
+		v = v and true or false
+	elseif v ~= nil then
+		local known = false
+		for _, c in ipairs(textsOf(sp, key)) do known = known or c.value == v end
+		if not known then return false end
+	end
+	if v == defaultLook(sp, key) then v = nil end
+	changeLook(group, function(all)
+		local own = all[group] or {}
+		own[key] = v
+		all[group] = next(own) ~= nil and own or nil
+	end)
+	return true
+end
+
+-- For Move frames' Revert: the group's size in this layout and its look.
+local function saveGroup(group)
+	local size, own = sizes()[group], (PolestarUIDB.unitLooks or {})[group]
+	return { size = size and copyTable(size), look = own and copyTable(own) }
+end
+local function restoreGroup(group, v)
+	v = v or {}
+	changeLook(group, function(all) all[group] = v.look end)
+	sizes()[group] = v.size
+	settleGroup(group)
+end
+
+-- What a group can set besides its width, height and scale, for Move frames'
+-- panel and the settings' tab alike (ns.Place's `rows`): what its spec has.
+-- set(nil): the default.
+-- `boxes`: Move frames' boxes and panel follow a change (the settings).
+function M.Rows(group, boxes)
+	local sp, rows = specOf(group), {}
+	local each = holders[group] and " Each frame's, not the whole group's." or ""
+	local function add(r)
+		local set = r.set
+		if boxes then r.set = function(v) set(v) refreshBoxes() end end
+		rows[#rows + 1] = r
+	end
+	if sp.power then
+		add({ key = "power", label = "Power bar", inside = true, min = M.LIMITS.power[1] * 100, max = M.LIMITS.power[2] * 100, step = 1, format = "%d%%",
+			help = "The bar for mana, rage, energy and the like: its part of the frame's height. Health gets the rest. 0 hides it, and its text." .. each,
+			get = function() return math.floor(M.Power(group) * 100 + 0.5) end,
+			set = function(v) setShare(group, v and v / 100) end,
+			default = function() end }) -- automatic
+	end
+	local function choice(kind, key, label, help)
+		if not hasLook(sp, key) then return end
+		add({ kind = kind, key = key, label = label, help = help, look = true,
+			choices = kind == "dropdown" and textsOf(sp, key) or nil,
+			get = function() return look(sp, key) end,
+			set = function(v) setLook(group, key, v) end,
+			default = function() return defaultLook(sp, key) end })
+	end
+	choice("toggle", "portrait", "Portrait", "The unit's 3D model in a square beside the bars.")
+	choice("dropdown", "healthText", "Health text", sp.party
+		and "Missing health: what a hurt member lacks, nothing at full health. Dead, Ghost and Offline show whatever you pick."
+		or "Game setting: as its Status Text options say (always, or on mouse-over)" .. ((sp.compact or sp.boss) and ", here the percent" or "")
+			.. ". Any other choice always shows. Dead, Ghost and Offline show whatever you pick.")
+	choice("dropdown", "powerText", "Power text",
+		"Mana, rage, energy and the like as a number, in the middle of the power bar (none while that is hidden). Game setting: as its Status Text options say; any other choice always shows.")
+	return rows
+end
+
 local function register(piece)
 	local group, f = piece.group, firstOf[piece.group]
 	local frame = holders[group] or f
 	local function ours() return ns.Enabled(KEY) and not byEditMode(group) end
+	local sp, wide, high = specOf(group), M.LIMITS.width, M.LIMITS.height
 	placers[group] = ns.Place(piece.key, frame, { label = piece.label, scaled = ours, enabled = ours,
 		default = function() return unpack(piece.default) end,
+		page = KEY,
+		resize = { w = sp.w, h = sp.h, minW = wide[1], maxW = wide[2], minH = high[1], maxH = high[2],
+			help = piece.holder and "Each frame's, not the whole group's." or nil,
+			get = function() return M.Size(group) end,
+			set = function(w, h) resize(group, w, h, shareOf(group)) end },
+		rows = function() return M.Rows(group) end,
+		keep = { save = function() return saveGroup(group) end, restore = function(v) restoreGroup(group, v) end },
 		-- Its first place in a layout: where the stock frame stands (its box,
 		-- party member 1, boss 1), so an upgrade keeps Edit Mode's.
 		-- Centred on it, as placed by Edit Mode.
@@ -1476,21 +1736,39 @@ function M.Placement(group) return byEditMode(group) and "editmode" or "polestar
 function M.SetPlacement(group, v)
 	placement()[group] = v == "editmode" and "editmode" or nil
 	if ns.Enabled(KEY) then M.Apply() end
-	local Movers = Polestar.Movers
-	if Movers and Movers.Refresh then Movers.Refresh() end -- its box comes or goes while the mode is up
+	refreshBoxes() -- its box comes or goes while the mode is up
 end
 
--- A group's size: nil keeps a side, false gives it its default; live, in
--- combat after the fight.
+-- A group's size: nil keeps a side, false gives it its default; the power line
+-- keeps its share. Live, in combat after the fight.
 function M.SetSize(group, w, h)
 	local sp, cw, ch = specOf(group), M.Size(group)
 	if w == false then w = sp.w end
 	if h == false then h = sp.h end
-	w, h = w or cw, h or ch
-	sizes()[group] = (w ~= sp.w or h ~= sp.h) and { w, h } or nil
-	if ns.Enabled(KEY) then M.Apply() end
-	local Movers = Polestar.Movers
-	if Movers and Movers.Refresh then Movers.Refresh() end -- the box takes the new size
+	resize(group, w or cw, h or ch, shareOf(group))
+	refreshBoxes()
+end
+
+-- A group's power line: its share of the frame's height (0 to 0.5; 0: none),
+-- its height, whether the player set it. SetPower(nil or false): automatic.
+function M.Power(group)
+	local _, h = M.Size(group)
+	local share = shareOf(group)
+	local p = lineOf(specOf(group), h, share)
+	return share or p / h, p, share ~= nil
+end
+function M.SetPower(group, share)
+	setShare(group, share)
+	refreshBoxes()
+end
+
+-- A group's look: key "portrait" (true/false), "healthText", "powerText" (a
+-- TEXTS value; a party's health "missing"); nil: it has no such thing.
+function M.Look(group, key) return look(specOf(group), key) end
+function M.SetLook(group, key, v)
+	local ok = setLook(group, key, v)
+	refreshBoxes()
+	return ok
 end
 
 -- Stand-ins while Move frames is up; their unit (an attribute) waits out a fight.
@@ -1804,25 +2082,23 @@ local function buildOptions()
 		y = y + (r:GetHeight() > 0 and r:GetHeight() or W.RowH())
 		return r
 	end
-	f.portrait = row(W.Toggle(body, "3D portraits", nil, "The unit's model in a square beside the bars (off at first).", nil,
-		{ get = function() return opt("portrait") end, set = function(v) setOpt("portrait", v) end }))
-	f.powerText = row(W.Toggle(body, "Power text", nil, "The unit's power as a number over its power line (off at first), shown as the game's Status Text options show the health.", nil,
-		{ get = function() return opt("powerText") end, set = function(v) setOpt("powerText", v) end }))
 	f.smooth = row(W.Toggle(body, "Smooth bars", nil, "Health and power glide to a new value instead of jumping.", nil,
 		{ get = function() return opt("smooth") end, set = function(v) setOpt("smooth", v) end }))
 	f.range = row(W.Toggle(body, "Fade out of range", nil, "Party members and their pets out of range at 45% opacity, as the game's raid-style frames show them.", nil,
 		{ get = function() return opt("range") end, set = function(v) setOpt("range", v) end }))
 	f.trail = row(W.Toggle(body, "Damage trail", nil, "Health just lost stays red for a moment, then drains away.", nil,
 		{ get = function() return opt("trail") end, set = function(v) setOpt("trail", v) end }))
-	W.ShellBody(f, y)
+	-- Portraits, sizes and texts are each group's own: on the settings' tab, and a right-click in Move frames.
+	f.each = W.Button(body, "Portrait, sizes and text of each frame", function() ns.ShowSettings(KEY) end, { width = 300, height = 28 })
+	f.each:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -(y + 12))
+	W.ShellBody(f, y + 52)
 	return f
 end
 
 function M.Show()
 	page = page or buildOptions()
 	page:Show()
-	if page.portrait.Refresh then page.portrait:Refresh() end
-	for _, k in ipairs({ "powerText", "smooth", "trail", "range" }) do
+	for _, k in ipairs({ "smooth", "trail", "range" }) do
 		if page[k].Refresh then page[k]:Refresh() end
 	end
 end

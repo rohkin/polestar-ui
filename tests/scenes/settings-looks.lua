@@ -18,7 +18,7 @@ Polestar.Widgets.OnOptionsRegistered(function(spec)
 end)
 local chat, meter, units = in_["Chat/Chat look"], in_["Damage meter/Damage meter look"], in_["Unit frames/Unit frames look"]
 assert(chat and meter and units, "no look section on each element's tab")
-assert(in_["Chat/Chat"]["Fade chat when idle"] and in_["Unit frames/Unit frames"]["3D portraits"], "the elements' options are not on their tabs")
+assert(in_["Chat/Chat"]["Fade chat when idle"] and in_["Unit frames/Unit frames"]["Smooth bars"] and in_["Unit frames/Player frame"]["Player frame portrait"], "the elements' options are not on their tabs")
 assert(in_["HUD/HUD"]["Chat"] and in_["HUD/HUD"]["Damage meter"] and in_["HUD/Frames look"], "the HUD tab lost its toggles or the Frames look")
 local ROWS = { "Starlit band", "Accent rim", "Window border", "Border", "Border colour", "Accent border", "Hairlines", "Window shadow", "Shadow strength", "Background" }
 for _, s in ipairs({ chat, meter, units }) do

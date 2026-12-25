@@ -4,6 +4,8 @@
 --   stub.movers.specs[key]   each registered spec; stub.movers.open: a session up;
 --   stub.movers.unlocks      how many sessions began; stub.movers.refreshes: Movers.Refresh calls
 --   PolestarMovers           the mode's root frame, shown while a session is up (made on the first unlock)
+--   stub.polestarFiles       fns run as Polestar loads, after the stand-in is set; in one of them
+--   stub.loadPolestar(addon, file)  runs a file of Polestar's checkout as that addon (stub_movers_real.lua, stub_gamemenu.lua)
 -- Edit Mode's layouts (EditModeManagerFrame:GetActiveLayoutInfo, read only):
 --   stub.layouts             { layoutName, layoutType } (0 preset, 1 account, 2 character)
 --   stub.activeLayout        its index; nil until Edit Mode has loaded them (as at login)
@@ -57,9 +59,20 @@ Movers = {
 	IsUnlocked = function() return stub.movers.open end,
 }
 
+stub.polestarFiles = {}
+local checkout = package.path:match(";([^;]+)[/\\]tests[/\\]lua/%?%.lua")
+function stub.loadPolestar(addon, file)
+	local path = checkout .. "/addon/" .. addon .. "/" .. file
+	stub.addonSources["@" .. path] = addon
+	assert(loadfile(path))(addon, Polestar)
+end
+
 local loaded = stub.addonLoaded
 function stub.addonLoaded(name)
-	if name == "Polestar" then Polestar.Movers = Movers end
+	if name == "Polestar" then
+		Polestar.Movers = Movers
+		for _, fn in ipairs(stub.polestarFiles) do fn() end
+	end
 	return loaded(name)
 end
 

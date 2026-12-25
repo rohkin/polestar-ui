@@ -274,11 +274,12 @@ hooksecurefunc(Polestar.Widgets, "Modal", function() if PolestarModal:GetParent(
 -- right, clear of the right action bars), then draggable and kept where the
 -- player leaves it: its place per Edit Mode layout, by its name (ns.Place,
 -- Movers.lua), which Polestar's Move frames moves too; `label` names its box
--- there; `enabled()` false: not placed, no box (docked bags: Bags stacks them).
-function ns.Float(f, label, enabled)
+-- there; `enabled()` false: not placed, no box (docked bags: Bags stacks them);
+-- `scaleKey`: the place scale its box's panel sets (ns.Place).
+function ns.Float(f, label, enabled, scaleKey)
 	offLayer(f)
 	if not rawget(f, "psTitle") then ns.WindowTitle(f, label) end
-	return ns.Place(f:GetName(), f, { label = label, enabled = enabled, dragged = true, anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
+	return ns.Place(f:GetName(), f, { label = label, enabled = enabled, scaleKey = scaleKey, page = "bags", dragged = true, anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
 		default = function()
 			local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
 			return "BOTTOMRIGHT", "BOTTOMRIGHT", -(EditModeUtil:GetRightActionBarWidth() + 10) * k, 85 * k

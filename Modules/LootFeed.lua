@@ -499,7 +499,7 @@ function M.Enable()
 	holder:SetFrameStrata("MEDIUM")
 	holder:Hide()
 	holder:SetScript("OnEvent", onEvent)
-	ns.Place(NAME, holder, { label = "Loot feed", scaled = true, fixedSize = true,
+	ns.Place(NAME, holder, { label = "Loot feed", scaled = true, page = KEY, fixedSize = true,
 		size = function() return WIDTH * ns.PlaceScale(NAME), (opt("max") * (ROW_H + GAP) - GAP) * ns.PlaceScale(NAME) end,
 		enabled = function() return ns.Enabled(KEY) end,
 		anchor = function() return "BOTTOMRIGHT", "BOTTOMRIGHT" end,

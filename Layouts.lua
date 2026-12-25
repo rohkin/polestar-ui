@@ -369,11 +369,16 @@ end
 local INDICES = { ActionBar = "EditModeActionBarSystemIndices", UnitFrame = "EditModeUnitFrameSystemIndices",
 	AuraFrame = "EditModeAuraFrameSystemIndices", CooldownViewer = "EditModeCooldownViewerSystemIndices",
 	StatusTrackingBar = "EditModeStatusTrackingBarSystemIndices", SwingTimer = "EditModeSwingTimerSystemIndices",
-	MainActionBarEndCap = "EditModeMainActionBarEndCapSystemIndices" }
+	MainActionBarEndCap = "EditModeMainActionBarEndCapSystemIndices", EncounterEvents = "EditModeEncounterEventsSystemIndices" }
 local SETTINGS = { ActionBar = "EditModeActionBarSetting", UnitFrame = "EditModeUnitFrameSetting", CastBar = "EditModeCastBarSetting",
 	SwingTimer = "EditModeSwingTimerSetting", MainActionBarEndCap = "EditModeMainActionBarEndCapSetting",
 	PersonalResourceDisplay = "EditModePersonalResourceDisplaySetting", MicroMenu = "EditModeMicroMenuSetting", Bags = "EditModeBagsSetting",
-	AuraFrame = "EditModeAuraFrameSetting", ChatFrame = "EditModeChatFrameSetting" }
+	AuraFrame = "EditModeAuraFrameSetting", ChatFrame = "EditModeChatFrameSetting", Minimap = "EditModeMinimapSetting",
+	ObjectiveTracker = "EditModeObjectiveTrackerSetting", StatusTrackingBar = "EditModeStatusTrackingBarSetting",
+	DurabilityFrame = "EditModeDurabilityFrameSetting", TimerBars = "EditModeTimerBarsSetting",
+	VehicleSeatIndicator = "EditModeVehicleSeatIndicatorSetting", ArchaeologyBar = "EditModeArchaeologyBarSetting",
+	CooldownViewer = "EditModeCooldownViewerSetting", EncounterEvents = "EditModeEncounterEventsSetting",
+	GroupFinder = "EditModeGroupFinderSetting", LossOfControl = "EditModeLossOfControlSetting", DamageMeter = "EditModeDamageMeterSetting" }
 local VALUES = { VisibleSetting = "ActionBarVisibleSetting", Visibility = "EditModeSwingTimerVisibility" }
 
 -- The game's own switches for bars 2 to 8 (Options, Action Bars, "Action Bar N"; GetActionBarToggles'
@@ -431,6 +436,30 @@ local function setSetting(s, setting, value)
 	end
 	s.settings[#s.settings + 1] = { setting = setting, value = value }
 end
+
+-- Edit Mode's saved layouts, for the ones who change them: ns.ApplyLayout here
+-- and Modules/EditModeMovers.lua, nothing else. Out of combat, and not while Edit
+-- Mode is open (its unsaved changes would go).
+-- Active() -> info (C_EditMode.GetLayouts), the active layout in it (nil: a
+-- preset, which cannot change), the presets (info.activeLayout counts them
+-- first); nil while Edit Mode has none. Find(layout, system, index?) -> its
+-- entry. Set(entry, setting, value): the value as saved. Save(info): saved and
+-- made active; the game applies every system before it returns. INDICES,
+-- SETTINGS: a system's name -> its enum of indices, of settings; TOGGLES: a bar's
+-- index name -> its place in GetActionBarToggles.
+local function activeLayout()
+	local info = C_EditMode and C_EditMode.GetLayouts and C_EditMode.GetLayouts()
+	local P = EditModePresetLayoutManager
+	local presets = P and P.GetCopyOfPresetLayouts and P:GetCopyOfPresetLayouts()
+	if not (info and info.activeLayout and presets) then return nil end
+	return info, info.layouts[info.activeLayout - #presets], presets
+end
+local function saveLayouts(info)
+	C_EditMode.SaveLayouts(info)
+	C_EditMode.SetActiveLayout(info.activeLayout)
+end
+ns.EditLayout = { Active = activeLayout, Find = findSystem, Set = setSetting, Save = saveLayouts,
+	INDICES = INDICES, SETTINGS = SETTINGS, TOGGLES = TOGGLES }
 
 -- One entry onto the layout; false when the client lacks one of its names.
 local function override(layout, e)
@@ -507,8 +536,7 @@ function ns.ApplyLayout(key)
 	if new then table.insert(info.layouts, i, layout) else info.layouts[i] = layout end
 	local presets = EditModePresetLayoutManager:GetCopyOfPresetLayouts()
 	info.activeLayout = #presets + i
-	C_EditMode.SaveLayouts(info)
-	C_EditMode.SetActiveLayout(info.activeLayout)
+	saveLayouts(info)
 	setBars(p)
 	-- Our side, under the key Movers.lua reads this layout by.
 	local k = ns.LayoutKey(NAME, layoutType)

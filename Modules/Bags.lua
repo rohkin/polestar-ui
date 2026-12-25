@@ -1246,7 +1246,7 @@ local function buildMain()
 	v.money = ns.Money(foot)
 	v.money:SetPoint("RIGHT", foot, "RIGHT", -MAIN_PAD, 0)
 	f.psMoney = v.money
-	v.place = ns.Float(f, "Bags", unlocked)
+	v.place = ns.Float(f, "Bags", unlocked, NAME)
 	return v
 end
 
@@ -1300,7 +1300,7 @@ local function buildBag(k)
 	v.grid:SetSize(BAG_COLS * (SIZE + GAP) - GAP, 1)
 	v.grid:SetPoint("TOPLEFT", f, "TOPLEFT", BAG_PAD, -top)
 	f.psGrid = v.grid
-	v.place = ns.Float(f, LABELS[k] or "Keyring", unlocked)
+	v.place = ns.Float(f, LABELS[k] or "Keyring", unlocked, NAME)
 	return v
 end
 

@@ -14,16 +14,18 @@ frames, and one box each for the party and the bosses, their holders
 They are moved in Polestar's Move
 frames (`Polestar.Movers`, nothing of Polestar edited): each registers a
 spec through `ns.Place` (get/set/reset over our saved place, `settings =
-"polestarui"`). Edit Mode systems (action bars, the stock unit frames, the
-minimap...) are not touched: they stay Edit Mode's (CLIENT.md rules 16, 17).
+"polestarui"`). The game's own pieces (action bars, buffs, the minimap, ...)
+have boxes there too, but stay Edit Mode's: "The game's own pieces" below.
 
 ## Doors
 
 - `/pui move` (`ns.MoveMode`), `/pui lock` (`ns.LockMoveMode`), both in
-  `/pui help`; the settings' Layout tab has the button. In combat: "Not in
+  `/pui help`; the settings' Layout tab has the button, and so has the game
+  menu (Escape; `Modules/GameMenu.lua`, [gamemenu.md](windows/gamemenu.md)). In combat: "Not in
   combat." (Polestar's mode refuses too, and pauses a session a fight starts.)
 - The game's Edit Mode and Move frames are not linked: opening or closing one
-  never opens or closes the other. Nothing is registered with `EditModeManagerFrame`.
+  never opens or closes the other. Nothing is registered with `EditModeManagerFrame`
+(its list of systems is only read).
 
 ## Saved places
 
@@ -54,7 +56,7 @@ secure unit button, or a holder of them) waits for the fight's end
 `o.seed` (the unit frames): a piece with no place in the active layout takes
 the seed's (`point, relPoint, x, y, scale?`: where the stock frame's box
 stands, at its Frame Size), saved; after that it is never read again for
-that layout (Reset in the box's menu reads it again). Before Edit Mode has
+that layout (Reset position in the box's panel reads it again). Before Edit Mode has
 said its layout (login) the stock frames may not stand where it puts them
 yet: such a seed is saved `early = true` and dropped, then read again, at
 the first `EDIT_MODE_LAYOUTS_UPDATED` that names a layout. A drag drops the
@@ -79,6 +81,112 @@ Other `pos` keys (Professions) are left alone.
 the loot feed and the Bags (`PolestarUIBags`; Layout tab, 50-200%); each unit
 frame group (the Unit frames tab's "Unit frame places", greyed while placed
 by Edit Mode).
+
+## The box's panel (size and scale)
+
+A right-click on one of our boxes opens a panel of ours
+(`PolestarUIMoverPanel`) in place of Polestar's box menu, as the game's Edit
+Mode opens a system's settings: the piece's name, a row per thing it can
+set, then "Reset size" (sizes and scale, not the look), "Reset position" (a second click
+confirms), "Its settings" (`o.page`'s tab) and "Hide this box". Every other
+press (a drag, Shift-right-click, the wheel) and the boxes of Polestar's own
+pieces stay Polestar's. A piece kept somewhere else than our places describes
+its panel with `ns.MoverPanel` (the game's own pieces, below).
+
+| Piece | Rows |
+| --- | --- |
+| Unit frame groups | Width 60-400, Height 16-300 (the screen at most), Power bar 0-50% of the height (0: none), Scale, Portrait (player, target, focus, pet), Health text, Power text (each member's for party and bosses; `M.Rows`, `M.LIMITS`, the settings' too); the targets of target Width, Height, Scale |
+| Damage meter windows | Width 180-800, Height 80-800 (the screen at most; only Width while minimized) |
+| Loot window, loot feed | Scale |
+| Bags, each bag's window | Scale, one for all of them (`scaleKey` `PolestarUIBags`) |
+
+Scale is 50-200% in steps of 5.
+
+A piece's own rows come from `o.rows` (sliders, `kind = "toggle"` or
+`"dropdown"`): before the scale, the ones marked `look` after it. One that is
+`look` or `inside` (the power bar) changes no size of the box, so its place is
+left alone; a `default` that gives nil sets nil (the power bar: automatic). The other rows follow each step. A
+dropdown's list opens over the panel; Escape closes the list first, then the
+panel.
+
+- **Top left kept.** Each step sets the size, then `Movers.MoveTo(key, left,
+  top - height)`, which saves the place at the piece's own anchor point. The
+  corner is remembered from the first step (`p.corner`), so a box the screen's
+  edge pushed back returns as it shrinks; moved by anything else, it is read anew.
+- **Light steps.** A slider's drag calls `resize.set` often: a unit frame group
+  settles its own frames only, not `M.Apply`. The meter sits at its own place
+  while sized, and `resize.done` (the panel closed) puts it back over the loot
+  window if it covered that.
+- **Revert and Discard.** The spec's `save`/`restore` hold place, size and
+  scale (nil: the defaults), or what the piece's `o.keep` holds in place of the
+  size (a unit frame group: size, power bar, portrait and texts); a shared scale is held by the first piece that
+  registered it.
+- **Boxes found without polling.** A post-hook on `Movers.Rect`, which runs each
+  time a box is placed, wraps a new box's `OnMouseUp` once. A Polestar without
+  `Box`, `Rect`, `MoveTo`... keeps its own menu.
+- **It closes** with the mode, a fight's pause, its box, its close button or
+  Escape (the panel takes that key before the mode's root; every other key goes
+  on). It is placed once, beside the box, and stays there while the box changes.
+  Its values follow `Movers.Revert`, `Movers.Refresh` and a layout switch.
+
+## The game's own pieces (`Modules/EditModeMovers.lua`)
+
+Every Edit Mode system that can appear has a box in Move frames. Nothing is
+called on a system frame, and no key is written on one (CLIENT.md rule 17).
+What changes is the system's entry in the player's active Edit Mode layout:
+
+1. `C_EditMode.GetLayouts()`, the entry in the active layout changed
+   (`ns.EditLayout.Active`, `Set`);
+2. `C_EditMode.SaveLayouts` and `SetActiveLayout` on the same index
+   (`ns.EditLayout.Save`): saving alone applies nothing;
+3. the game fires `EDIT_MODE_LAYOUTS_UPDATED` and applies the layout itself,
+   in its own secure code.
+
+So a place set here and one set in Edit Mode are the same place. None of it is
+kept in `PolestarUIDB`. No setting of ours: the boxes come with the mode.
+
+**Which pieces.** Mover key `EditMode.<System>` or `EditMode.<System>.<Index>`
+by the enums' names (`EditMode.Minimap`, `EditMode.ActionBar.MainBar`,
+`EditMode.AuraFrame.BuffFrame`); the label is the game's name for it. `SYSTEMS`
+has one row per system: our module's settings tab, a size to stand in, and
+when it can appear. No box: a piece the layout hides, one this client leaves out of Edit
+Mode (`settingsCheckButtons[...].shouldHide`), one another addon has parked
+under a hidden frame, a bar switched off in the game's options, the stock unit
+frame, loot window or damage meter while ours stands in for it, and
+`GamepadMainActionBar`.
+
+**The box** is what the player sees: Edit Mode's `Selection`, or the map itself
+for the minimap. An empty or hidden piece that can appear gets its last or its
+stand-in size where the game would put it; it is never shown for it. The
+spec's `frame()` is nil, or Polestar would move the frame itself: the box
+alone follows a drag, and the piece lands with the write.
+
+**Writes.** One write applies the whole HUD again, so changes wait in `want`
+(boxes and sliders show them at once) and go out together: at a slider's
+release, else 0.3 s after the last change, and as the panel or the mode closes.
+At most one more follows, when the game's measured result is off. In a fight
+they wait for its end; a layout switch drops them. Refused with one chat line,
+the box going back: on a preset layout (Modern, Classic: the game keeps no
+changes to those, and we make no layout unasked) and while the game's Edit Mode
+is open (our write would drop what is unsaved there).
+
+**Anchors.** Moving a piece hangs it on UIParent at the exact spot: its own
+point if it already hung there, else the nearest edge, corner or the centre. A
+piece hung on another, in the bottom bar stack or in a managed column follows
+those until it is moved itself; a moved cast bar has its "Lock to Player Frame"
+switched off. Moving a bar out of the stack closes the stack up, as in Edit Mode.
+
+**Sliders** are the system's own size settings (`SIZES`), with the names, ranges
+and steps of the game's dialog (`EditModeSettingDisplayInfoManager`): a piece
+with none has none. A size keeps the top left corner, or the anchor of a piece
+that still hangs on something else. The tracker's height shows once it has been
+moved (the game sizes it before that). The rest (rows, direction, visibility)
+stays in the game's Edit Mode, as the panel says.
+
+**Reset and Revert.** Resets go back to our preset's entry on the "Polestar: UI"
+layout, else to the game's Modern; Reset position leaves the size. Reset all,
+Revert and Discard are one write, and Revert puts the saved entry back exactly
+(anchors, default flag, sizes).
 
 ## Samples while moving
 
@@ -106,7 +214,12 @@ back from `PolestarUIDB` alone, the character's last layout first),
 it, a session of the player's own outlives it, the setting, combat, help),
 `movers-samples` (the loot window's and the feed's samples: lock, real loot,
 a fight's pause, `lootUnderMouse`), `settings-mover`, `bags-docked`,
-`lootfeed-off`, `loot-moved`; the unit frames' `unitframes-move` (every
+`lootfeed-off`, `loot-moved`; with Polestar's real mode (`stub_movers_real.lua`)
+`movers-panel` (the box's panel on the player frame, the meter and the bags:
+each row, the kept corner, Reset size, Revert, Escape, Shift-right-click, a
+fight) and `movers-editmode-pieces` (`stub_editmodepieces.lua`; the game's own
+pieces: one save per moment, the right entries, Revert, resets, a preset layout,
+Edit Mode open, a fight, the hidden raid's box); the unit frames' `unitframes-move` (every
 group's box, stacking, per-layout places and scales, stock moves not
 followed, a combat scale deferred), `unitframes-reload`,
 `unitframes-migrate` (seeds, early seeds, a phase-1 layout),
@@ -120,13 +233,18 @@ followed, a combat scale deferred), `unitframes-reload`,
 - Places across a layout switch and a `/reload`.
 - Unit frames after an upgrade: where Edit Mode had them, the Frame Size
   kept; the early seed retaken once the layout loads (no jump a second later).
+- The box's panel: Escape closes it and not the mode, the arrows still nudge; a
+  slider's drag on each kind of piece; over the bar and in each look.
 - A unit frame drag refused in combat; a scale set in combat lands after it.
+- The game's own pieces: each box on its piece, a drag and a size landing where
+  the box says, no taint error after many writes, a drag as a fight starts.
 
 ## Screen layouts (`Layouts.lua`)
 
-The one place we write to Edit Mode, and only on the player's click (setup
-page, Layout tab; `ns.AskLayout` asks first, `ns.ApplyLayout` writes, the
-modal reloads). A preset (`ns.LAYOUTS`: Tank, Physical DPS, Caster DPS,
+Writes a whole layout to Edit Mode, only on the player's click (setup page,
+Layout tab; `ns.AskLayout` asks first, `ns.ApplyLayout` writes, the modal
+reloads). The only other writer is "The game's own pieces" above, entry by
+entry, through the same `ns.EditLayout`. A preset (`ns.LAYOUTS`: Tank, Physical DPS, Caster DPS,
 Healer, Minimal) is:
 
 - Edit Mode entries over a copy of the Modern preset

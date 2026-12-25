@@ -30,6 +30,8 @@ local CVAR = "damageMeterEnabled"
 local WINDOWS = 3 -- MAX_DAMAGE_METER_SESSION_WINDOWS
 local HEAD, HEAD_PAD, LIST_X, LIST_TOP, LIST_FOOT = 32, 9, 5, 4, 6
 local MIN_W, MIN_H = 180, 80
+local DEF_W, DEF_H = 300, 200
+local MAX_W, MAX_H = 800, 800 -- Move frames' sliders (its own grip has no limit)
 local FLYOUT_W, FLYOUT_GROUND = 300, 0.94
 
 -- The rows' look ("Rows", the player's pick of mock-ups, 2026-12-16): "lines"
@@ -708,7 +710,7 @@ local function placeFlyout(w, f)
 	f.right = (cx or 0) < (ux or 0)
 	f:ClearAllPoints()
 	local d = db()
-	local fw, fh = d.flyW or FLYOUT_W, d.flyH or (w.data.h or 200)
+	local fw, fh = d.flyW or FLYOUT_W, d.flyH or (w.data.h or DEF_H)
 	f:SetSize(fw, fh)
 	f.grip:ClearAllPoints()
 	if f.right then
@@ -808,7 +810,7 @@ local function window(i)
 	w:SetMovable(true)
 	w:SetResizable(true)
 	w:SetResizeBounds(MIN_W, MIN_H)
-	w:SetSize(w.data.w or 300, w.data.h or 200)
+	w:SetSize(w.data.w or DEF_W, w.data.h or DEF_H)
 	w:Hide()
 	w.ground = H.Ground(w)
 	w.ground.look = H.METER
@@ -903,7 +905,24 @@ local function window(i)
 	-- Its place: our Move frames, dragged by its head while unlocked. The
 	-- first window starts where the game's meter was (Edit Mode's place).
 	local label = i == 1 and "Damage meter" or ("Damage meter " .. i)
+	-- Its box is its own size, not the loot window's while it covers that.
+	local function height() return w.data.minimized and HEAD or w.data.h or DEF_H end
 	w.place = ns.Place(NAME .. i, w, { label = label, dragged = true, fixedSize = true,
+		size = function()
+			local k = w:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			return (w.data.w or DEF_W) * k, height() * k
+		end,
+		page = "damagemeter",
+		resize = { w = DEF_W, h = DEF_H, minW = MIN_W, maxW = MAX_W, minH = MIN_H, maxH = MAX_H,
+			get = function() return w.data.w or DEF_W, w.data.h or DEF_H end,
+			fixedH = function() return w.data.minimized end, -- only its head shows
+			set = function(nw, nh)
+				w.data.w, w.data.h = nw, nh
+				w.covering = nil -- at its own place while sized; done (apply) puts it back over the loot window
+				w:SetSize(nw, height())
+				refresh(w)
+			end,
+			done = function() apply(w) end },
 		enabled = function() return on and (i == 1 or w.data.shown) and true or false end,
 		anchor = function() return "TOPLEFT", "BOTTOMLEFT" end,
 		seed = i == 1 and function()
@@ -982,7 +1001,7 @@ function refresh(w)
 	local sources = session and session.combatSources or {}
 	local count = #sources
 	local l = w.list
-	local h = w.covering and w.coverH or d.h or 200
+	local h = w.covering and w.coverH or d.h or DEF_H
 	sizeList(l, h - HEAD - anchorList(l, w.body, 0, LIST_FOOT, o.rows) - LIST_FOOT)
 	local shown = fits(l, o)
 	l.offset = math.max(0, math.min(l.offset, count - shown))
@@ -1059,7 +1078,7 @@ function apply(w)
 	w:SetAlpha(opt("alpha"))
 	w.body:SetShown(not d.minimized)
 	if d.minimized then hideFlyout(w) end
-	w:SetSize(d.w or 300, d.minimized and HEAD or (d.h or 200))
+	w:SetSize(d.w or DEF_W, d.minimized and HEAD or (d.h or DEF_H))
 	-- Swapped in: the first window on the loot window's box (header to
 	-- ground), above its floating tab; back at its own place after.
 	local chat, top, foot = nil, nil, nil
