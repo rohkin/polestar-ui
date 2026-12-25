@@ -142,7 +142,7 @@ function ns.Show(key, ...)
 end
 
 Polestar.OnLogin(function()
-	-- A first install (no saved data yet): the setup page opens once (Setup.lua).
+	-- A first install: no saved data yet.
 	ns.fresh = PolestarUIDB == nil
 	-- setupSeen 0: still due at the next login when this one stops below (too old, the old folder).
 	PolestarUIDB = PolestarUIDB or { setupSeen = 0 }

@@ -1,6 +1,6 @@
 --@ title: Setup: carried on after a reload (the game settings step)
 --@ roots: PolestarUISetup
---@ saved: PolestarUIDB = { modules = {}, setupSeen = 1, setupStep = 2, layoutPreset = "caster" }
+--@ saved: PolestarUIDB = { modules = {}, setupSeen = 2, setupStep = 2, layoutPreset = "caster" }
 -- A layout picked in the setup reloads with PolestarUIDB.setupStep = 2: the next login opens it there (4 s on,
 -- as a first run), the layout step checked, the step taken (closed now, it does not come back unasked).
 -- The game settings step: one line per option this client has, and Apply.
@@ -20,7 +20,7 @@ stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUISetup
 --@ stubs: stub_chat.lua
---@ saved: PolestarUIDB = { modules = {}, setupSeen = 1 }
+--@ saved: PolestarUIDB = { modules = {}, setupSeen = 2 }
 -- The chat step: Polestar's chat and loot feed, and the loot window offer. Making it asks first, then stores
 -- the step after Chat (4, Windows) before the reload.
 local ns = PolestarUI
@@ -40,7 +40,7 @@ assert(stub.reloaded and PolestarUIDB.setupStep == 4, "not stored before the rel
 stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUISetup
---@ saved: PolestarUIDB = { modules = {}, setupSeen = 1, setupStep = 4 }
+--@ saved: PolestarUIDB = { modules = {}, setupSeen = 2, setupStep = 4 }
 -- After the loot window's reload: the Windows step, the three before it checked.
 stub.advance(5)
 local f = PolestarUISetup

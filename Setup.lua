@@ -2,11 +2,13 @@
 -- (ns.TopNav, a check on each one done): 1 Layout, 2 Game settings, 3 Chat,
 -- 4 Windows, 5 HUD, 6 Finish (docking and a summary). Back and Next in the
 -- footer, Finish on the last step (Finish and reload while a switch waits for
--- one); any tab can be clicked. On a first install (no saved data, ns.fresh)
--- it opens once, 4 s after login, when nothing else is in the way (combat,
--- Polestar's Welcome or What's new, the clash prompt); /pui setup and the
--- settings' "Set Polestar: UI up again" open it any time.
--- PolestarUIDB.setupSeen: below SEEN, it is still due.
+-- one); any tab can be clicked. An account that has not finished or closed
+-- this version of the setup (SETUP_VERSION: a fresh install, or an update that
+-- changed it) gets it at login, 4 s on, when nothing else is in the way
+-- (combat, Polestar's Welcome or What's new, the clash prompt); /pui setup and
+-- the settings' "Set Polestar: UI up again" open it any time.
+-- PolestarUIDB.setupSeen: the version last finished or closed (0 or nil:
+-- never); below SETUP_VERSION it is still due. Opening does not mark it.
 -- PolestarUIDB.setupStep: the step to carry on at, stored just before a reload
 -- the setup asks for (a layout: the step after it; the loot window: the one
 -- after Chat). The next login opens it there, waiting as a first run does, the
@@ -17,7 +19,10 @@ local ADDON, ns = ...
 if ns.tooOld then return end
 
 local W = Polestar.Widgets
-local NAME, SEEN = "PolestarUISetup", 1
+local NAME = "PolestarUISetup"
+-- Bump it in a release whose setup changed: every account then gets the setup again, once, at its next login.
+local SETUP_VERSION = 2
+ns.SETUP_VERSION = SETUP_VERSION
 local f, switches, due
 -- The step shown (or to show again: /pui setup carries on a setup closed half way), the steps done.
 local step, done = 1, {}
@@ -60,9 +65,13 @@ end
 
 local show
 
+local function markSeen()
+	PolestarUIDB.setupSeen = SETUP_VERSION
+end
+
 local function finish()
 	PolestarUIDB.setupStep = nil
-	PolestarUIDB.setupSeen = SEEN
+	markSeen()
 	local reload = needsReload()
 	step, done = 1, {}
 	if reload then ReloadUI() else f:Hide() end
@@ -319,7 +328,6 @@ end
 -- Opens it at step `at`, else where a reload left it (PolestarUIDB.setupStep, the steps before it done),
 -- else where it was closed, else the first.
 function ns.ShowSetup(at)
-	PolestarUIDB.setupSeen = SEEN
 	f = f or build()
 	local saved = PolestarUIDB.setupStep
 	PolestarUIDB.setupStep = nil
@@ -328,15 +336,20 @@ function ns.ShowSetup(at)
 	f:Show()
 end
 
--- Due: a first run, or a setup a reload interrupted.
+-- Due: this version not finished or closed yet, or a setup a reload interrupted.
 local function wanted()
-	return PolestarUIDB.setupSeen < SEEN or PolestarUIDB.setupStep ~= nil
+	return (PolestarUIDB.setupSeen or 0) < SETUP_VERSION or PolestarUIDB.setupStep ~= nil
 end
 
 -- Opens it if due and nothing is in the way; else the next try is the end of
 -- what blocks it (the fight, the Welcome, What's new, the clash prompt).
+	-- Closed by the player (the close button, Escape, "All settings…"): not asked again. A hidden parent
+	-- (Alt+Z, a cinematic) also runs OnHide, the window itself still shown. A reload asked for from a step
+	-- resumes by setupStep either way.
+	f:HookScript("OnHide", function(self) if not self:IsShown() then markSeen() end end)
 local function try()
-	if not due or not wanted() or InCombatLockdown() then return end
+	-- Already open (not yet marked): a later retry event leaves it as it is.
+	if not due or not wanted() or (f and f:IsShown()) or InCombatLockdown() then return end
 	local UI = Polestar.UI
 	if UI and UI.Welcome and UI.Welcome.Busy and UI.Welcome.Busy() then return end
 	if UI and UI.WhatsNew and UI.WhatsNew.IsShown and UI.WhatsNew.IsShown() then return end
@@ -350,8 +363,6 @@ end
 
 Polestar.OnLogin(function()
 	if ns.tooOld then return end
-	-- Accounts from before the setup page never get it unasked.
-	if PolestarUIDB.setupSeen == nil then PolestarUIDB.setupSeen = ns.fresh and 0 or SEEN end
 	-- Under the gamepad UI every module starts off: nothing to choose unasked.
 	if not wanted() or Polestar.GamepadUI() then return end
 	Polestar.RegisterEvent("PLAYER_REGEN_ENABLED", try)

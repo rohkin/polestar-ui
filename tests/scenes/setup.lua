@@ -1,6 +1,6 @@
 --@ title: Setup: the first-run steps (the layout step)
 --@ roots: PolestarUISetup
--- A first install (no saved data): the setup opens once, 4 s after login, at its first step. Six steps as top
+-- A first install (no saved data): the setup opens 4 s after login, at its first step. Six steps as top
 -- tabs; Next and Back walk them, a step left with Next is checked. The layout step: each layout a choice with
 -- its name, a short line on what it gives and a Use button; the one for the class and specialization marked.
 local ns = PolestarUI
@@ -12,7 +12,13 @@ assert(not (PolestarUISetup and PolestarUISetup:IsShown()), "opened before its d
 stub.advance(2)
 local f = PolestarUISetup
 assert(f and f:IsShown(), "not opened on a fresh install")
-assert(PolestarUIDB.setupSeen == 1, "opening did not mark it seen")
+assert(PolestarUIDB.setupSeen == 0, "opening marked it seen")
+-- A retry event while it is open leaves it as it is.
+local shows = 0
+f:HookScript("OnShow", function() shows = shows + 1 end)
+local title = f.Title
+stub.fire("PLAYER_REGEN_ENABLED")
+assert(shows == 0 and f:IsShown() and title:GetText() == "Screen layout", "reopened while open")
 assert(f:IsVisible() and f:GetParent() == UIParent, "not visible while Polestar is hidden")
 assert(f:GetFrameStrata() == "HIGH", "lost its strata: " .. tostring(f:GetFrameStrata()))
 local listed = false
@@ -71,19 +77,24 @@ assert(f.psStep == 6 and f.footerButtons.right[1].Label:GetText() == "Finish and
 assert(f.psReloadNote:IsShown(), "no reload note")
 assert(f.psSummary[1]:GetText() == "Screen layout: your own", "summary: " .. tostring(f.psSummary[1]:GetText()))
 f:Hide()
-assert(PolestarUIDB.setupSeen == 1, "closing lost seen")
+assert(PolestarUIDB.setupSeen == ns.SETUP_VERSION, "closing did not mark it seen")
 f:Show()
-PolestarUIDB.setupStep = 3
+PolestarUIDB.setupSeen, PolestarUIDB.setupStep = 0, 3
+assert(PolestarUIDB.setupSeen == 0, "marked before a close or Finish")
 stub.RunScript(f.psNext, "OnClick")
-assert(stub.reloaded and PolestarUIDB.setupStep == nil and PolestarUIDB.setupSeen == 1, "Finish did not reload, or kept the step")
+assert(stub.reloaded and PolestarUIDB.setupStep == nil and PolestarUIDB.setupSeen == ns.SETUP_VERSION, "Finish did not reload, kept the step, or did not mark it")
 stub.assertNoErrors()
 --@ panel
 --@ roots: PolestarUISetup
 --@ saved: PolestarUIDB = { modules = {} }
--- An account from before the setup page: never opened unasked; /pui setup opens it at the first step.
+-- An account from before the setup page: due once, as a fresh one. Closed, it counts as seen.
 stub.advance(6)
-assert(PolestarUIDB.setupSeen == 1, "an old account due")
-assert(not (PolestarUISetup and PolestarUISetup:IsShown()), "opened on an old account")
+assert(PolestarUISetup and PolestarUISetup:IsShown(), "not opened on an old account")
+assert(PolestarUIDB.setupSeen == nil, "opening marked it seen")
+PolestarUISetup:Hide()
+assert(PolestarUIDB.setupSeen == PolestarUI.SETUP_VERSION, "closing did not mark it seen")
+stub.fire("PLAYER_REGEN_ENABLED")
+assert(not PolestarUISetup:IsShown(), "came back after closing")
 SlashCmdList.POLESTARUI("setup")
 assert(PolestarUISetup:IsShown() and PolestarUISetup.psStep == 1, "/pui setup did not open it at step 1")
 -- Closed half way, /pui setup carries on there.

@@ -114,7 +114,8 @@ Do not read whole: `grep -n "ns.TopNav" docs/api.md` (or `"H.Bar("`) lands on th
 
 ## Setup.lua
 
-- `ns.ShowSetup(step?)` (Setup.lua): the first-run setup, six steps as top tabs (Layout, Game settings, Chat, Windows, HUD, Finish; Back/Next/Finish), resumed after its own reloads (`PolestarUIDB.setupStep`, stored before a layout or loot window reload, opened at login after the first-run waits); opens once on a fresh install (`ns.fresh`: no PolestarUIDB at login) 4 s after login, waiting out combat, Polestar's Welcome/What's new and the clash prompt; `PolestarUIDB.setupSeen` (1: seen; older accounts are set seen); `/pui setup`.
+- `ns.ShowSetup(step?)` (Setup.lua): the first-run setup, six steps as top tabs (Layout, Game settings, Chat, Windows, HUD, Finish; Back/Next/Finish), resumed after its own reloads (`PolestarUIDB.setupStep`, stored before a layout or loot window reload, opened at login after the first-run waits); opens at login, 4 s on, while due (`PolestarUIDB.setupSeen` below `ns.SETUP_VERSION`, or a stored `setupStep`), waiting out combat, Polestar's Welcome/What's new and the clash prompt; Finish or closing it (not opening) sets `setupSeen` to the version; `/pui setup`.
+- `ns.SETUP_VERSION` (Setup.lua): the setup's version; bump it in a release whose setup changed, and every account gets it again once at the next login.
 
 ## Modules/CharacterPages.lua
 
