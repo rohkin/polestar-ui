@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Screen layouts: each layout now has a picture of the screen it gives you. The setup's first step shows the five as cards (a sketch of the screen, the name, Use; what each gives in its tooltip), and the settings' Layout tab draws the one picked in its dropdown. The sketch is made from the layout itself, so it always matches what Use sets up: bars, chat and loot window, minimap and buffs, cooldowns and cast bar, your frames, the party and boss frames, with parts that show only in fights fainter.
 - Move frames (/pui move): right-click a box of ours for a small panel with sliders, as in the game's Edit Mode: width, height and scale for the unit frames, width and height for the damage meter, scale for the loot window, loot feed and bags. The piece changes as you drag, its top left corner staying put; Reset size, Reset position, its settings and hiding the box are there too, and Revert and Discard also undo a size or scale. The damage meter's boxes are now as large as its windows. The game's own HUD pieces have boxes too: action bars, buffs and debuffs, cooldowns, cast bar, chat, minimap, micro menu, bags, experience bars, quest tracker and the rest of what Edit Mode places. Drag them, or right-click for their size sliders. It changes your active Edit Mode layout, so both always agree; on the game's own Modern or Classic layout, make a layout of your own first. The game menu (Escape) has a "Move frames" button under Polestar's own that opens it; the settings' Layout tab switches it off.
